@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+.env.local
+.env.*.local
+dist
+/generated/prisma
+.env
+
+# Database file lokal
+*.db
+*.db-journal
+
+# Build artifacts
+.turbo

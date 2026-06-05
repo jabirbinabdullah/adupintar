@@ -1,0 +1,33 @@
+{
+  "recommendations": [
+    // AI Assistants
+    "github.copilot",
+    "github.copilot-chat",
+
+    // TypeScript & React
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "ms-vscode.vscode-typescript-next",
+
+    // Error & Code Intelligence
+    "usernamehw.errorlens",
+    "streetsidesoftware.code-spell-checker",
+    "wix.vscode-import-cost",
+
+    // Database & Prisma
+    "Prisma.prisma",
+    "qwtel.sqlite-viewer",
+
+    // Styling (aktif saat Tailwind ditambahkan di Fase 1)
+    "bradlc.vscode-tailwindcss",
+
+    // Git
+    "eamodio.gitlens",
+    "mhutchie.git-graph",
+
+    // Utilities
+    "christian-kohler.path-intellisense",
+    "mikestead.dotenv",
+    "ms-azuretools.vscode-docker"
+  ]
+}

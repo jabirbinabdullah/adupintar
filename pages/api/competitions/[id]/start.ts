@@ -1,0 +1,114 @@
+import type { NextApiRequest, NextApiResponse } from 'next'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import prisma from '@/lib/prisma'
+import type { Registration } from '@prisma/client'
+import { createNotifications } from '@/lib/notifications'
+import type { NextApiResponseServerIO } from '../../socket'
+
+function shuffle<T>(array: T[]): T[] {
+  const result = [...array]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
+export default async function handler(req: NextApiRequest, res: NextApiResponseServerIO) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' })
+  }
+
+  const session = await getServerSession(req, res, authOptions)
+  if (!session) {
+    return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
+  }
+  if (session.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Akses ditolak. Hanya admin yang dapat memulai kompetisi' })
+  }
+
+  const competitionId = String(req.query.id)
+
+  try {
+    const competition = await prisma.competition.findUnique({
+      where: { id: competitionId },
+      include: { registrations: true },
+    })
+
+    if (!competition || competition.status !== 'PENDING') {
+      return res.status(400).json({ error: 'Kompetisi tidak bisa dimulai' })
+    }
+
+    if (competition.format === 'SINGLE_ELIMINATION') {
+      const registrations = shuffle(competition.registrations)
+      const matches = registrations.flatMap((reg, i) => {
+        if (i % 2 !== 0) return []
+        const opponent = registrations[i + 1]
+        return [{
+          competitionId: competition.id,
+          round: 1,
+          participant1Id: reg.id,
+          participant2Id: opponent?.id ?? null,
+          ...(opponent ? {} : { winnerId: reg.id, status: 'FINISHED' as const }),
+        }]
+      })
+
+      await prisma.$transaction([
+        prisma.match.createMany({ data: matches }),
+        prisma.competition.update({ where: { id: competition.id }, data: { status: 'IN_PROGRESS' } }),
+      ])
+
+    } else if (competition.format === 'ROUND_ROBIN') {
+      const regs = competition.registrations
+      if (regs.length < 2) {
+        return res.status(400).json({ error: 'Round robin membutuhkan minimal 2 peserta' })
+      }
+
+      const matches = regs.flatMap((reg: Registration, i: number) =>
+        regs.slice(i + 1).map((opp: Registration) => ({
+          competitionId: competition.id,
+          round: 1,
+          participant1Id: reg.id,
+          participant2Id: opp.id,
+        }))
+      )
+
+      const standings = regs.map((reg: Registration) => ({
+        competitionId: competition.id,
+        registrationId: reg.id,
+      }))
+
+      await prisma.$transaction([
+        prisma.leagueStanding.createMany({ data: standings }),
+        prisma.match.createMany({ data: matches }),
+        prisma.competition.update({ where: { id: competition.id }, data: { status: 'IN_PROGRESS' } }),
+      ])
+
+    } else {
+      return res.status(400).json({ error: 'Format kompetisi ini belum didukung' })
+    }
+
+    // Ambil userId dari semua peserta untuk kirim notifikasi
+    const regsWithUser = await prisma.registration.findMany({
+      where: { competitionId: competition.id },
+      include: { user: true, team: { include: { members: true } } },
+    })
+    const userIds = regsWithUser.flatMap((r) =>
+      r.user ? [r.user.id] : (r.team?.members.map((m) => m.id) ?? [])
+    )
+
+    const io = res.socket?.server?.io
+    await createNotifications(
+      userIds,
+      'COMPETITION_STARTED',
+      `Kompetisi "${competition.name}" telah dimulai! Cek jadwal pertandinganmu.`,
+      io
+    )
+
+    res.status(200).json({ data: { message: 'Kompetisi berhasil dimulai' } })
+  } catch (error) {
+    console.error('Start competition error:', error)
+    res.status(500).json({ error: 'Terjadi kesalahan server' })
+  }
+}

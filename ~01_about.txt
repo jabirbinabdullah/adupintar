@@ -1,0 +1,1 @@
+Aplikasi baru yang dibuat dengan panduan Github Copilot from scratch.
