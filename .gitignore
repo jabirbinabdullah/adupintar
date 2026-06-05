@@ -13,3 +13,8 @@ dist
 
 # Build artifacts
 .turbo
+
+# File sisa development
+~*
+dev.db*
+*.tsbuildinfo
