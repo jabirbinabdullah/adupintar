@@ -9,6 +9,8 @@ const selectClass =
   'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1'
 
+type QuizOption = { id: string; name: string; _count: { questions: number } }
+
 export default function NewCompetitionForm() {
   const router = useRouter()
   const [name, setName] = useState('')
@@ -19,6 +21,15 @@ export default function NewCompetitionForm() {
   const [timePerQuestion, setTimePerQuestion] = useState(30)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [quizOptions, setQuizOptions] = useState<QuizOption[]>([])
+
+  // Muat daftar paket kuis dari API saat tipe berubah ke QUIZ
+  const handleTypeChange = (t: CompetitionType) => {
+    setType(t)
+    if (t === 'QUIZ' && quizOptions.length === 0) {
+      fetch('/api/admin/quizzes').then((r) => r.json()).then((d) => setQuizOptions(d.data ?? []))
+    }
+  }
 
   // State untuk preview & upload poster
   const [posterPreview, setPosterPreview] = useState<string | null>(null)
@@ -159,7 +170,7 @@ export default function NewCompetitionForm() {
           <label htmlFor="type" className={labelClass}>Tipe Kompetisi</label>
           <select
             id="type" value={type}
-            onChange={(e) => setType(e.target.value as CompetitionType)}
+            onChange={(e) => handleTypeChange(e.target.value as CompetitionType)}
             className={selectClass}
           >
             <option value="INDIVIDUAL">Perorangan</option>
@@ -191,9 +202,10 @@ export default function NewCompetitionForm() {
               onChange={(e) => setQuizId(e.target.value)}
               className={selectClass}
             >
-              <option value="">-- Pilih Kuis --</option>
-              <option value="tech-quiz-1">Kuis Teknologi Dasar</option>
-              <option value="science-quiz-1">Kuis Sains Umum</option>
+              <option value="">-- Pilih Paket Kuis --</option>
+              {quizOptions.map((q) => (
+                <option key={q.id} value={q.id}>{q.name} ({q._count.questions} soal)</option>
+              ))}
             </select>
           </div>
           <div>

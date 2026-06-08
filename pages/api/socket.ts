@@ -1,17 +1,92 @@
 import type { Server as NetServer } from 'http'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { Server as ServerIO } from 'socket.io'
-import { quizzes, type Question } from './quizzes'
 import {
   getRoom,
   getOrCreateRoom,
   updateRoom,
   deleteRoom,
+  type RoomQuestion,
 } from '@/lib/roomStore'
 import prisma from '@/lib/prisma'
 import { recordActivity } from '@/lib/activity'
 
 import type { Player } from '@/lib/roomStore'
+
+export type NextApiResponseServerIO = NextApiResponse & {
+  socket: {
+    server: NetServer & { io: ServerIO }
+  }
+}
+
+export const config = { api: { bodyParser: false } }
+
+// Shuffle array (Fisher-Yates)
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+// Kirim soal ke client tanpa jawaban benar
+const forClient = (q: RoomQuestion) => {
+  const { correctAnswer, explanation, ...rest } = q
+  void correctAnswer; void explanation
+  return rest
+}
+
+// Muat soal dari DB berdasarkan quizId (Quiz.id)
+async function loadQuestionsFromDB(quizId: string, shuffleQ: boolean, shuffleOpts: boolean): Promise<RoomQuestion[]> {
+  const quiz = await prisma.quiz.findUnique({
+    where: { id: quizId },
+    include: {
+      questions: {
+        orderBy: { order: 'asc' },
+        include: { question: true },
+      },
+    },
+  })
+  if (!quiz) return []
+
+  let items = quiz.questions
+  if (shuffleQ) items = shuffle(items)
+
+  return items.map((qq) => {
+    const q = qq.question
+    let options = (q.options as string[] | null) ?? ['Benar', 'Salah']
+    if (shuffleOpts && q.type === 'MULTIPLE_CHOICE' && options.length > 1) {
+      // Perlu shuffle options tapi jaga correctAnswer tetap benar
+      const correctIdx = Number(q.correctAnswer)
+      const correctText = options[correctIdx]
+      const shuffled = shuffle(options)
+      const newCorrectIdx = shuffled.indexOf(correctText)
+      options = shuffled
+      return {
+        id: q.id,
+        content: q.content,
+        type: q.type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE',
+        options,
+        correctAnswer: String(newCorrectIdx),
+        points: qq.pointOverride ?? q.points,
+        imageUrl: q.imageUrl,
+        explanation: q.explanation,
+      }
+    }
+    return {
+      id: q.id,
+      content: q.content,
+      type: q.type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE',
+      options,
+      correctAnswer: q.correctAnswer,
+      points: qq.pointOverride ?? q.points,
+      imageUrl: q.imageUrl,
+      explanation: q.explanation,
+    }
+  })
+}
 
 async function resolveQuizMatch(
   matchId: string,
@@ -27,7 +102,6 @@ async function resolveQuizMatch(
   })
   if (!match || match.status === 'FINISHED') return
 
-  // Temukan skor masing-masing peserta berdasarkan userId
   const getScore = (userId: string | null | undefined) => {
     if (!userId) return 0
     const player = players.find((p) => p.userId === userId)
@@ -47,20 +121,6 @@ async function resolveQuizMatch(
     where: { id: matchId },
     data: { status: 'FINISHED', score1, score2, winnerId },
   })
-}
-
-export type NextApiResponseServerIO = NextApiResponse & {
-  socket: {
-    server: NetServer & { io: ServerIO }
-  }
-}
-
-export const config = { api: { bodyParser: false } }
-
-// Strip the answer before sending a question to clients
-const forClient = (q: Question) => {
-  const { correctAnswer, ...rest } = q
-  return rest
 }
 
 const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
@@ -88,7 +148,7 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
 
       const room = await getOrCreateRoom(quizId)
 
-      // Kalau ini room kuis turnamen dan belum ada matchId, ambil dari DB
+      // Ambil timePerQuestion dari match/competition jika ini kuis turnamen
       if (matchId && !room.matchId) {
         const match = await prisma.match.findUnique({
           where: { id: matchId },
@@ -109,88 +169,127 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
     })
 
     // ── start-quiz ────────────────────────────────────────────────────────────
-    socket.on('start-quiz', async (quizId: string) => {
+    socket.on('start-quiz', async ({ quizId, quizDbId }: { quizId: string; quizDbId?: string }) => {
       const room = await getRoom(quizId)
-      const quiz = quizzes.find((q) => q.id === quizId)
-      if (!room || !quiz || room.quizEnded) return
+      if (!room || room.quizEnded) return
 
-      await updateRoom(quizId, (r) => { r.currentQuestionIndex = 0 })
-      io.to(quizId).emit('quiz-started', { timePerQuestion: room.timePerQuestion ?? 30 })
-      io.to(quizId).emit('new-question', forClient(quiz.questions[0]))
+      // Muat soal dari DB jika belum ada di room
+      if (!room.questions || room.questions.length === 0) {
+        const targetQuizId = quizDbId ?? quizId
+
+        // Coba cari Quiz dari DB
+        const quiz = await prisma.quiz.findUnique({ where: { id: targetQuizId } })
+        if (!quiz) {
+          socket.emit('quiz-error', 'Paket soal tidak ditemukan. Pastikan kompetisi sudah dikonfigurasi.')
+          return
+        }
+
+        const questions = await loadQuestionsFromDB(targetQuizId, quiz.shuffleQuestions, quiz.shuffleOptions)
+        if (questions.length === 0) {
+          socket.emit('quiz-error', 'Paket soal kosong. Tambahkan soal terlebih dahulu.')
+          return
+        }
+
+        await updateRoom(quizId, (r) => {
+          r.questions = questions
+          r.currentQuestionIndex = 0
+        })
+
+        const updatedRoom = await getRoom(quizId)
+        if (!updatedRoom?.questions) return
+
+        io.to(quizId).emit('quiz-started', { timePerQuestion: room.timePerQuestion ?? 30, totalQuestions: questions.length })
+        io.to(quizId).emit('new-question', { ...forClient(updatedRoom.questions[0]), index: 0, total: questions.length })
+      } else {
+        // Room sudah punya soal (rejoin)
+        await updateRoom(quizId, (r) => { r.currentQuestionIndex = 0 })
+        io.to(quizId).emit('quiz-started', { timePerQuestion: room.timePerQuestion ?? 30, totalQuestions: room.questions.length })
+        io.to(quizId).emit('new-question', { ...forClient(room.questions[0]), index: 0, total: room.questions.length })
+      }
     })
 
     // ── submit-answer ─────────────────────────────────────────────────────────
     socket.on('submit-answer', async ({ quizId, answerIndex }: { quizId: string; answerIndex: number }) => {
       const room = await getRoom(quizId)
-      const quiz = quizzes.find((q) => q.id === quizId)
-      if (!room || !quiz || room.currentQuestionIndex === -1 || room.quizEnded) return
+      if (!room || !room.questions || room.currentQuestionIndex === -1 || room.quizEnded) return
 
-      const question = quiz.questions[room.currentQuestionIndex]
-      // Simple dedup: only award points if current score is a multiple of 10
-      if (room.scores[socket.id] % 10 !== 0) return
+      // Cegah jawaban ganda per soal per pemain
+      if (room.answeredInCurrent?.includes(socket.id)) return
 
-      if (question.correctAnswer === answerIndex) {
-        room.scores[socket.id] += 10
-        await updateRoom(quizId, (r) => { r.scores[socket.id] = room.scores[socket.id] })
-        socket.emit('answer-result', { correct: true })
-        io.to(quizId).emit('update-scores', room.scores)
-      } else {
-        socket.emit('answer-result', { correct: false })
+      const question = room.questions[room.currentQuestionIndex]
+      const isCorrect = question.correctAnswer === String(answerIndex)
+
+      await updateRoom(quizId, (r) => {
+        if (!r.answeredInCurrent) r.answeredInCurrent = []
+        r.answeredInCurrent.push(socket.id)
+        if (isCorrect) {
+          r.scores[socket.id] = (r.scores[socket.id] ?? 0) + question.points
+        }
+      })
+
+      const updated = await getRoom(quizId)
+      socket.emit('answer-result', {
+        correct: isCorrect,
+        correctAnswer: question.correctAnswer,
+        explanation: question.explanation,
+        yourScore: updated?.scores[socket.id] ?? 0,
+      })
+      if (updated) {
+        io.to(quizId).emit('update-scores', updated.scores)
       }
     })
 
     // ── next-question ─────────────────────────────────────────────────────────
     socket.on('next-question', async (quizId: string) => {
       const room = await getRoom(quizId)
-      const quiz = quizzes.find((q) => q.id === quizId)
-      if (!room || !quiz || room.quizEnded) return
+      if (!room || !room.questions || room.quizEnded) return
 
       const nextIndex = room.currentQuestionIndex + 1
-      if (nextIndex < quiz.questions.length) {
-        await updateRoom(quizId, (r) => { r.currentQuestionIndex = nextIndex })
-        io.to(quizId).emit('new-question', forClient(quiz.questions[nextIndex]))
+      if (nextIndex < room.questions.length) {
+        await updateRoom(quizId, (r) => {
+          r.currentQuestionIndex = nextIndex
+          r.answeredInCurrent = []
+        })
+        const updatedRoom = await getRoom(quizId)
+        if (updatedRoom?.questions) {
+          io.to(quizId).emit('new-question', {
+            ...forClient(updatedRoom.questions[nextIndex]),
+            index: nextIndex,
+            total: updatedRoom.questions.length,
+          })
+        }
       } else {
+        // Kuis selesai
         await updateRoom(quizId, (r) => { r.quizEnded = true })
         io.to(quizId).emit('quiz-finished', room.scores)
 
-        // Simpan hasil kuis ke database untuk semua pemain yang login
+        // Simpan QuizResult ke DB
         const savePromises = room.players
           .filter((p) => p.userId)
           .map((p) => {
             const score = room.scores[p.id] ?? 0
+            // Simpan ke quizResult — gunakan ID Quiz yang sebenarnya jika tersedia dari matchId
             return Promise.all([
-              prisma.quizResult.create({
-                data: { quizId, userId: p.userId!, score },
-              }),
-              recordActivity(p.userId!, 'QUIZ_PLAYED', `${p.name} menyelesaikan kuis "${quizId}" dengan skor ${score}`),
+              prisma.quizResult.create({ data: { quizId, userId: p.userId!, score } }),
+              recordActivity(p.userId!, 'QUIZ_PLAYED', `${p.name} menyelesaikan kuis dengan skor ${score}`),
             ])
           })
         await Promise.all(savePromises).catch(console.error)
 
-        // Jika kuis adalah bagian dari turnamen, tentukan pemenang match otomatis
+        // Tentukan pemenang match turnamen
         if (room.matchId) {
           await resolveQuizMatch(room.matchId, room.scores, room.players).catch(console.error)
         }
       }
     })
 
-    // ── join-user (notifikasi personal) ──────────────────────────────────────
-    socket.on('join-user', (userId: string) => {
-      socket.join(`user:${userId}`)
-    })
-
-    socket.on('leave-user', (userId: string) => {
-      socket.leave(`user:${userId}`)
-    })
+    // ── join-user / leave-user ────────────────────────────────────────────────
+    socket.on('join-user', (userId: string) => { socket.join(`user:${userId}`) })
+    socket.on('leave-user', (userId: string) => { socket.leave(`user:${userId}`) })
 
     // ── join-comp / leave-comp ────────────────────────────────────────────────
-    socket.on('join-comp', (competitionId: string) => {
-      socket.join(`comp:${competitionId}`)
-    })
-
-    socket.on('leave-comp', (competitionId: string) => {
-      socket.leave(`comp:${competitionId}`)
-    })
+    socket.on('join-comp', (competitionId: string) => { socket.join(`comp:${competitionId}`) })
+    socket.on('leave-comp', (competitionId: string) => { socket.leave(`comp:${competitionId}`) })
 
     // ── disconnect ────────────────────────────────────────────────────────────
     socket.on('disconnect', async () => {

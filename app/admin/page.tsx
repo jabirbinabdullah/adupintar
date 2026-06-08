@@ -73,18 +73,10 @@ export default async function AdminDashboardPage() {
           <p className="text-sm text-gray-500 mt-1">Ringkasan statistik platform Adu Pintar</p>
         </div>
         <div className="flex gap-2">
-          <Link
-            href="/admin/competitions"
-            className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
-          >
-            Kelola Kompetisi
-          </Link>
-          <Link
-            href="/admin/users"
-            className="text-sm font-medium px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl transition-colors"
-          >
-            Kelola User
-          </Link>
+          <Link href="/admin/competitions" className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">Kompetisi</Link>
+          <Link href="/admin/quizzes" className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">Paket Kuis</Link>
+          <Link href="/admin/questions" className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">Bank Soal</Link>
+          <Link href="/admin/users" className="text-sm font-medium px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl transition-colors">User</Link>
         </div>
       </div>
 
@@ -100,22 +92,26 @@ export default async function AdminDashboardPage() {
       <MatchChart data={matchChart} />
 
       {/* Akses cepat */}
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Link
-          href="/admin/competitions"
-          className="bg-white border border-gray-200 rounded-2xl p-5 hover:border-brand-300 hover:shadow-sm transition-all group"
-        >
+      <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Link href="/admin/competitions" className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group">
           <div className="text-2xl mb-2">🏆</div>
-          <h3 className="font-semibold text-gray-800 group-hover:text-brand-700">Manajemen Kompetisi</h3>
-          <p className="text-sm text-gray-400 mt-0.5">Buat, mulai, dan kelola kompetisi</p>
+          <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">Kompetisi</h3>
+          <p className="text-xs text-gray-400 mt-0.5">Buat & kelola kompetisi</p>
         </Link>
-        <Link
-          href="/admin/users"
-          className="bg-white border border-gray-200 rounded-2xl p-5 hover:border-brand-300 hover:shadow-sm transition-all group"
-        >
+        <Link href="/admin/questions" className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group">
+          <div className="text-2xl mb-2">📝</div>
+          <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">Bank Soal</h3>
+          <p className="text-xs text-gray-400 mt-0.5">Input & kelola soal kuis</p>
+        </Link>
+        <Link href="/admin/quizzes" className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group">
+          <div className="text-2xl mb-2">🗂️</div>
+          <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">Paket Kuis</h3>
+          <p className="text-xs text-gray-400 mt-0.5">Kurasi & susun paket soal</p>
+        </Link>
+        <Link href="/admin/users" className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group">
           <div className="text-2xl mb-2">👥</div>
-          <h3 className="font-semibold text-gray-800 group-hover:text-brand-700">Manajemen User</h3>
-          <p className="text-sm text-gray-400 mt-0.5">Filter, ban, dan reset password user</p>
+          <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">User</h3>
+          <p className="text-xs text-gray-400 mt-0.5">Filter, ban, reset password</p>
         </Link>
       </div>
     </NavbarWrapper>

@@ -38,7 +38,9 @@ model User {
   chatMessages  ChatMessage[]
   accounts          Account[]
   sessions          Session[]
-  sentInvitations   Invitation[] @relation("SentInvitations")
+  sentInvitations   Invitation[]  @relation("SentInvitations")
+  createdQuestions  Question[]    @relation("CreatedQuestions")
+  createdQuizzes    Quiz[]        @relation("CreatedQuizzes")
 }
 
 // ─── NextAuth OAuth tables ────────────────────────────────────────────────────
@@ -159,6 +161,91 @@ model Team {
   registrations Registration[]
 }
 
+// ─── Sistem Soal & Kuis ──────────────────────────────────────────────────────
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  slug        String     @unique
+  description String?
+  color       String     @default("#6366f1")
+  icon        String     @default("📚")
+
+  parentId    String?
+  parent      Category?  @relation("SubCategory", fields: [parentId], references: [id])
+  children    Category[] @relation("SubCategory")
+
+  questions   Question[]
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model Question {
+  id            String       @id @default(cuid())
+  content       String
+  imageUrl      String?
+  type          QuestionType
+  options       Json?        // string[] — pilihan jawaban
+  correctAnswer String       // "0"-"3" untuk MC, "0"/"1" untuk T/F (index)
+  explanation   String?
+  difficulty    Difficulty
+  points        Int          @default(1)
+  archived      Boolean      @default(false)
+  tags          String[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  categoryId    String
+  category      Category     @relation(fields: [categoryId], references: [id])
+
+  createdById   String
+  createdBy     User         @relation("CreatedQuestions", fields: [createdById], references: [id])
+
+  quizQuestions QuizQuestion[]
+}
+
+model Quiz {
+  id               String        @id @default(cuid())
+  name             String
+  description      String?
+  shuffleQuestions Boolean       @default(true)
+  shuffleOptions   Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  createdById      String
+  createdBy        User          @relation("CreatedQuizzes", fields: [createdById], references: [id])
+
+  questions        QuizQuestion[]
+  competitions     Competition[]
+}
+
+model QuizQuestion {
+  id            String   @id @default(cuid())
+  order         Int
+  pointOverride Int?
+
+  quizId        String
+  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  questionId    String
+  question      Question @relation(fields: [questionId], references: [id])
+
+  @@unique([quizId, questionId])
+  @@index([quizId, order])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 enum CompetitionType {
   INDIVIDUAL
   TEAM
@@ -202,8 +289,10 @@ model Competition {
   status           CompetitionStatus @default(PENDING)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
-  quizId           String?
   timePerQuestion  Int      @default(30)
+
+  quizId           String?
+  quiz             Quiz?    @relation(fields: [quizId], references: [id], onDelete: SetNull)
 
   registrations Registration[]
   matches       Match[]
