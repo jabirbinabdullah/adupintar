@@ -176,7 +176,7 @@ export default function NewCompetitionForm() {
           >
             <option value="SINGLE_ELIMINATION">Sistem Gugur</option>
             <option value="ROUND_ROBIN">Round Robin</option>
-            <option value="HYBRID">Hybrid</option>
+            <option value="HYBRID" disabled>Hybrid (belum tersedia)</option>
           </select>
         </div>
       </div>

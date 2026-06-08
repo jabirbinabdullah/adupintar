@@ -36,8 +36,9 @@ model User {
   followers     Follow[]       @relation("Following")
   activities    ActivityFeed[] @relation("ActivityActor")
   chatMessages  ChatMessage[]
-  accounts      Account[]
-  sessions      Session[]
+  accounts          Account[]
+  sessions          Session[]
+  sentInvitations   Invitation[] @relation("SentInvitations")
 }
 
 // ─── NextAuth OAuth tables ────────────────────────────────────────────────────
@@ -208,6 +209,7 @@ model Competition {
   matches       Match[]
   standings     LeagueStanding[]
   chatMessages  ChatMessage[]
+  invitations   Invitation[]
 }
 
 model Registration {
@@ -247,6 +249,30 @@ model LeagueStanding {
   @@unique([competitionId, registrationId])
 }
 
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+}
+
+model Invitation {
+  id            String           @id @default(cuid())
+  email         String
+  token         String           @unique @default(cuid())
+  status        InvitationStatus @default(PENDING)
+  expiresAt     DateTime
+  createdAt     DateTime         @default(now())
+
+  competitionId String
+  competition   Competition      @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+
+  invitedById   String
+  invitedBy     User             @relation("SentInvitations", fields: [invitedById], references: [id])
+
+  @@index([token])
+  @@index([competitionId])
+}
 
 enum MatchStatus {
   PENDING

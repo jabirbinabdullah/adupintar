@@ -6,6 +6,7 @@ import CompetitionActions from './CompetitionActions'
 import MatchLiveView from './MatchLiveView'
 import CompetitionChat from './CompetitionChat'
 import ShareResult from './ShareResult'
+import InviteButton from './InviteButton'
 
 type EnrichedRegistration = Registration & { user: User | null; team: Team | null }
 type EnrichedMatch = Match & {
@@ -88,8 +89,11 @@ export default async function CompetitionDetailPage({
               <li className="text-sm text-gray-400">Belum ada peserta.</li>
             )}
           </ul>
-          {/* Client component handles the register button interaction */}
-          <CompetitionActions competitionId={competition.id} />
+          <div className="flex items-center gap-3">
+            {/* Client component handles the register button interaction */}
+            <CompetitionActions competitionId={competition.id} />
+            <InviteButton competitionId={competition.id} />
+          </div>
         </div>
       )}
 

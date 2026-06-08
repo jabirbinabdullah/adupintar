@@ -41,6 +41,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     }
 
     if (competition.format === 'SINGLE_ELIMINATION') {
+      if (competition.registrations.length < 2) {
+        return res.status(400).json({ error: 'Single elimination membutuhkan minimal 2 peserta' })
+      }
       const registrations = shuffle(competition.registrations)
       const matches = registrations.flatMap((reg, i) => {
         if (i % 2 !== 0) return []

@@ -21,6 +21,28 @@ export default function AdminCompetitionActions({ competitionId, status }: Props
     }
   }
 
+  const handleFinish = async () => {
+    if (!confirm('Selesaikan kompetisi ini? Semua match yang belum selesai akan diabaikan.')) return
+    const res = await fetch(`/api/competitions/${competitionId}/finish`, { method: 'POST' })
+    if (res.ok) {
+      router.refresh()
+    } else {
+      const data = await res.json()
+      alert(`Error: ${data.error}`)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!confirm('Hapus kompetisi ini? Tindakan ini tidak dapat dibatalkan.')) return
+    const res = await fetch(`/api/competitions/${competitionId}/delete`, { method: 'DELETE' })
+    if (res.ok) {
+      router.refresh()
+    } else {
+      const data = await res.json()
+      alert(`Error: ${data.error}`)
+    }
+  }
+
   return (
     <div className="flex items-center gap-3">
       {status === 'PENDING' && (
@@ -31,6 +53,14 @@ export default function AdminCompetitionActions({ competitionId, status }: Props
           Mulai
         </button>
       )}
+      {status === 'IN_PROGRESS' && (
+        <button
+          onClick={handleFinish}
+          className="text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg transition-colors"
+        >
+          Selesaikan
+        </button>
+      )}
       {status !== 'FINISHED' && (
         <Link
           href={`/admin/competitions/${competitionId}/edit`}
@@ -38,6 +68,14 @@ export default function AdminCompetitionActions({ competitionId, status }: Props
         >
           Edit
         </Link>
+      )}
+      {status === 'PENDING' && (
+        <button
+          onClick={handleDelete}
+          className="text-xs font-semibold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition-colors"
+        >
+          Hapus
+        </button>
       )}
       <Link
         href={`/competitions/${competitionId}`}

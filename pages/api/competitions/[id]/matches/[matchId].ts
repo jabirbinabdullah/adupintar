@@ -159,6 +159,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       await advanceSingleEliminationBracket(competitionId, match.round)
     }
 
+    // Auto-finish round robin jika semua match selesai
+    if (status === 'FINISHED' && match.competition.format === 'ROUND_ROBIN') {
+      const remaining = await prisma.match.count({
+        where: { competitionId, status: { not: 'FINISHED' } },
+      })
+      if (remaining === 0) {
+        await prisma.competition.update({ where: { id: competitionId }, data: { status: 'FINISHED' } })
+      }
+    }
+
     // Broadcast ke semua user yang sedang melihat halaman kompetisi ini
     const io = res.socket?.server?.io
     if (io) {
