@@ -17,7 +17,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const target = (req.query.target as string) ?? 'user'
 
-  const form = formidable({ maxFileSize: 5 * 1024 * 1024 }) // 5 MB
+  const form = formidable({ maxFileSize: 5 * 1024 * 1024, uploadDir: '/tmp', keepExtensions: true }) // 5 MB
   const [, files] = await form.parse(req)
   const file = Array.isArray(files.avatar) ? files.avatar[0] : files.avatar
 

@@ -1,11 +1,10 @@
 /**
- * roomStore — abstraction layer for quiz room state backed by Redis.
+ * roomStore -- abstraction layer for quiz room state backed by Redis.
  *
  * Each quiz room is stored as a single JSON value at key `room:<quizId>`.
  * TTL is set to 2 hours so abandoned rooms are cleaned up automatically.
  *
- * Using JSON serialisation keeps the code simple and avoids Redis hash-field
- * complexity for an object with nested arrays.
+ * Menggunakan @upstash/redis (HTTP/REST) -- cocok untuk Vercel serverless.
  */
 
 import redis from './redis'
@@ -26,30 +25,29 @@ export type Room = {
 
 const key = (quizId: string) => `room:${quizId}`
 
-// ── Read ──────────────────────────────────────────────────────────────────────
+// -- Read ---------------------------------------------------------------------
 
 export async function getRoom(quizId: string): Promise<Room | null> {
-  const raw = await redis.get(key(quizId))
+  const raw = await redis.get<string>(key(quizId))
   if (!raw) return null
   try {
-    return JSON.parse(raw) as Room
+    return (typeof raw === 'string' ? JSON.parse(raw) : raw) as Room
   } catch {
     return null
   }
 }
 
-// ── Write ─────────────────────────────────────────────────────────────────────
+// -- Write --------------------------------------------------------------------
 
 export async function setRoom(quizId: string, room: Room): Promise<void> {
-  // EX sets an expiry — room auto-deletes after TTL_SECONDS with no activity
-  await redis.set(key(quizId), JSON.stringify(room), 'EX', TTL_SECONDS)
+  await redis.set(key(quizId), JSON.stringify(room), { ex: TTL_SECONDS })
 }
 
 export async function deleteRoom(quizId: string): Promise<void> {
   await redis.del(key(quizId))
 }
 
-// ── Convenience helpers ───────────────────────────────────────────────────────
+// -- Convenience helpers ------------------------------------------------------
 
 export async function getOrCreateRoom(quizId: string): Promise<Room> {
   const existing = await getRoom(quizId)

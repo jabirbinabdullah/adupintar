@@ -1,6 +1,6 @@
 /**
  * Rate limiter sederhana berbasis Redis sliding window.
- * Menggunakan Redis yang sudah ada (ioredis) — tidak perlu dependency tambahan.
+ * Menggunakan @upstash/redis -- cocok untuk Vercel serverless.
  *
  * Contoh: max 5 request per 60 detik per IP untuk endpoint login.
  */
@@ -24,12 +24,12 @@ export async function rateLimit(
 
   const pipeline = redis.pipeline()
   pipeline.zremrangebyscore(redisKey, '-inf', windowStart)
-  pipeline.zadd(redisKey, now, `${now}-${Math.random()}`)
+  pipeline.zadd(redisKey, { score: now, member: `${now}-${Math.random()}` })
   pipeline.zcard(redisKey)
   pipeline.expire(redisKey, windowSeconds)
 
   const results = await pipeline.exec()
-  const count = (results?.[2]?.[1] as number) ?? 0
+  const count = (results?.[2] as number) ?? 0
 
   return {
     success: count <= limit,

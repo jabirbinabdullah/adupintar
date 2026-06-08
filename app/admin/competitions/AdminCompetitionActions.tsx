@@ -31,6 +31,14 @@ export default function AdminCompetitionActions({ competitionId, status }: Props
           Mulai
         </button>
       )}
+      {status !== 'FINISHED' && (
+        <Link
+          href={`/admin/competitions/${competitionId}/edit`}
+          className="text-xs font-semibold text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors"
+        >
+          Edit
+        </Link>
+      )}
       <Link
         href={`/competitions/${competitionId}`}
         className="text-xs text-brand-600 hover:underline font-medium"

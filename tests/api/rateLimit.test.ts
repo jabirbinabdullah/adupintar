@@ -22,21 +22,22 @@ describe('rateLimit()', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
   it('returns success=true ketika di bawah batas', async () => {
-    mockExec.mockResolvedValue([[null, 1], [null, 1], [null, 3], [null, 1]])
+    // @upstash/redis pipeline.exec() mengembalikan nilai langsung (bukan [error, value])
+    mockExec.mockResolvedValue([1, 1, 3, 1])
     const result = await rateLimit('test:ip', 5, 60)
     expect(result.success).toBe(true)
     expect(result.remaining).toBe(2)
   })
 
   it('returns success=false ketika melebihi batas', async () => {
-    mockExec.mockResolvedValue([[null, 0], [null, 1], [null, 6], [null, 1]])
+    mockExec.mockResolvedValue([0, 1, 6, 1])
     const result = await rateLimit('test:ip', 5, 60)
     expect(result.success).toBe(false)
     expect(result.remaining).toBe(0)
   })
 
   it('returns success=true tepat di batas', async () => {
-    mockExec.mockResolvedValue([[null, 0], [null, 1], [null, 5], [null, 1]])
+    mockExec.mockResolvedValue([0, 1, 5, 1])
     const result = await rateLimit('test:ip', 5, 60)
     expect(result.success).toBe(true)
     expect(result.remaining).toBe(0)

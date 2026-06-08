@@ -1,26 +1,18 @@
-import Redis from 'ioredis'
+import { Redis } from '@upstash/redis'
+
+// Singleton -- same pattern as lib/prisma.ts
+// @upstash/redis menggunakan HTTP/REST, cocok untuk Vercel serverless
 
 // eslint-disable-next-line no-var
 declare global {
   var redis: Redis | undefined
 }
 
-// Singleton — same pattern as lib/prisma.ts
-// Prevents multiple connections during Next.js hot-reload in development
 function createRedisClient(): Redis {
-  const client = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', {
-    // Retry up to 3 times with 500ms delay — avoids crash if Redis restarts
-    maxRetriesPerRequest: 3,
-    retryStrategy: (times) => (times <= 3 ? 500 : null),
-    lazyConnect: true,
+  return new Redis({
+    url: process.env.UPSTASH_REDIS_REST_URL ?? '',
+    token: process.env.UPSTASH_REDIS_REST_TOKEN ?? '',
   })
-
-  client.on('error', (err) => {
-    // Log but don't crash — quiz falls back gracefully if Redis is down
-    console.error('[Redis] connection error:', err.message)
-  })
-
-  return client
 }
 
 const redis = globalThis.redis ?? createRedisClient()
