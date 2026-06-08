@@ -11,7 +11,7 @@ const diffColor: Record<string, string> = {
   HARD:   'bg-red-100 text-red-700',
 }
 const diffLabel: Record<string, string> = { EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' }
-const typeLabel: Record<string, string> = { MULTIPLE_CHOICE: 'PG', TRUE_FALSE: 'B/S' }
+const typeLabel: Record<string, string> = { MULTIPLE_CHOICE: 'PG', TRUE_FALSE: 'B/S', SHORT_ANSWER: 'Isian' }
 
 export default async function QuestionsPage({
   searchParams,
@@ -59,9 +59,17 @@ export default async function QuestionsPage({
             <Link href="/admin" className="hover:text-brand-600">Admin</Link> · Bank Soal · {total} soal
           </p>
         </div>
-        <Link href="/admin/questions/new" className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-lg transition-colors">
-          + Tambah Soal
-        </Link>
+        <div className="flex gap-2">
+          <a href="/api/admin/questions/template" className="px-3 py-2 border border-gray-300 hover:bg-gray-50 text-gray-600 text-sm font-medium rounded-lg transition-colors">
+            ⬇ Template
+          </a>
+          <Link href="/admin/questions/import" className="px-3 py-2 border border-brand-300 bg-brand-50 hover:bg-brand-100 text-brand-700 text-sm font-medium rounded-lg transition-colors">
+            📥 Import XLSX
+          </Link>
+          <Link href="/admin/questions/new" className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-lg transition-colors">
+            + Tambah Soal
+          </Link>
+        </div>
       </div>
 
       <div className="flex gap-5">

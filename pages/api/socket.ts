@@ -38,50 +38,51 @@ const forClient = (q: RoomQuestion) => {
   return rest
 }
 
-// Muat soal dari DB berdasarkan quizId (Quiz.id)
+// Muat soal dari DB berdasarkan quizId — flatten semua tahap
 async function loadQuestionsFromDB(quizId: string, shuffleQ: boolean, shuffleOpts: boolean): Promise<RoomQuestion[]> {
   const quiz = await prisma.quiz.findUnique({
     where: { id: quizId },
     include: {
-      questions: {
+      stages: {
         orderBy: { order: 'asc' },
-        include: { question: true },
+        include: {
+          questions: {
+            orderBy: { order: 'asc' },
+            include: { question: true },
+          },
+        },
       },
     },
   })
   if (!quiz) return []
 
-  let items = quiz.questions
-  if (shuffleQ) items = shuffle(items)
+  // Flatten: urut per tahap, lalu per soal dalam tahap; bawa pointsCorrect dari stage
+  const allItems = quiz.stages.flatMap((stage) => {
+    const items = shuffleQ ? shuffle(stage.questions) : stage.questions
+    return items.map((sq) => ({ sq, stagePointsCorrect: stage.pointsCorrect }))
+  })
 
-  return items.map((qq) => {
-    const q = qq.question
+  return allItems.map(({ sq, stagePointsCorrect }) => {
+    const q = sq.question
     let options = (q.options as string[] | null) ?? ['Benar', 'Salah']
+    let correctAnswer = q.correctAnswer
+
     if (shuffleOpts && q.type === 'MULTIPLE_CHOICE' && options.length > 1) {
-      // Perlu shuffle options tapi jaga correctAnswer tetap benar
       const correctIdx = Number(q.correctAnswer)
       const correctText = options[correctIdx]
       const shuffled = shuffle(options)
       const newCorrectIdx = shuffled.indexOf(correctText)
       options = shuffled
-      return {
-        id: q.id,
-        content: q.content,
-        type: q.type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE',
-        options,
-        correctAnswer: String(newCorrectIdx),
-        points: qq.pointOverride ?? q.points,
-        imageUrl: q.imageUrl,
-        explanation: q.explanation,
-      }
+      correctAnswer = String(newCorrectIdx)
     }
+
     return {
       id: q.id,
       content: q.content,
       type: q.type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE',
       options,
-      correctAnswer: q.correctAnswer,
-      points: qq.pointOverride ?? q.points,
+      correctAnswer,
+      points: stagePointsCorrect,
       imageUrl: q.imageUrl,
       explanation: q.explanation,
     }

@@ -181,6 +181,14 @@ model Category {
 enum QuestionType {
   MULTIPLE_CHOICE
   TRUE_FALSE
+  SHORT_ANSWER
+}
+
+enum StageType {
+  WAJIB      // semua peserta menjawab soal masing-masing, tidak berebut
+  REBUTAN    // pertama menjawab benar (atau tercepat) yang mendapat poin
+  LEMPARAN   // jika salah, soal otomatis dilempat ke lawan
+  CHALLENGE  // alias rebutan, bisa diberi label berbeda
 }
 
 enum Difficulty {
@@ -210,7 +218,7 @@ model Question {
   createdById   String
   createdBy     User         @relation("CreatedQuestions", fields: [createdById], references: [id])
 
-  quizQuestions QuizQuestion[]
+  stageQuestions StageQuestion[]
 }
 
 model Quiz {
@@ -225,23 +233,42 @@ model Quiz {
   createdById      String
   createdBy        User          @relation("CreatedQuizzes", fields: [createdById], references: [id])
 
-  questions        QuizQuestion[]
+  stages           QuizStage[]
   competitions     Competition[]
 }
 
-model QuizQuestion {
-  id            String   @id @default(cuid())
-  order         Int
-  pointOverride Int?
+model QuizStage {
+  id              String    @id @default(cuid())
+  name            String
+  type            StageType @default(WAJIB)
+  order           Int
+  description     String?
+  timePerQuestion Int       @default(30)
+  pointsCorrect   Int       @default(10)   // poin jika menjawab benar
+  pointsWrong     Int       @default(0)    // penalti jika salah (boleh negatif)
+  pointsPass      Int       @default(5)    // poin jika menjawab soal lemparan
+  createdAt       DateTime  @default(now())
 
-  quizId        String
-  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quizId          String
+  quiz            Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
-  questionId    String
-  question      Question @relation(fields: [questionId], references: [id])
+  questions       StageQuestion[]
 
-  @@unique([quizId, questionId])
   @@index([quizId, order])
+}
+
+model StageQuestion {
+  id         String    @id @default(cuid())
+  order      Int
+
+  stageId    String
+  stage      QuizStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+
+  questionId String
+  question   Question  @relation(fields: [questionId], references: [id])
+
+  @@unique([stageId, questionId])
+  @@index([stageId, order])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

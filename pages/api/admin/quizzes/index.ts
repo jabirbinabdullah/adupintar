@@ -20,7 +20,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const quizzes = await prisma.quiz.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
-        _count: { select: { questions: true } },
+        _count: { select: { stages: true } },
         createdBy: { select: { name: true } },
       },
     })

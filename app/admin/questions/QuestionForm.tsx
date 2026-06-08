@@ -48,6 +48,9 @@ export default function QuestionForm({ categories, initial }: { categories: Cate
     if (t === 'TRUE_FALSE') {
       setOptions(['Benar', 'Salah'])
       setCorrectAnswer('0')
+    } else if (t === 'SHORT_ANSWER') {
+      setOptions([])
+      setCorrectAnswer('')
     } else {
       setOptions(['', '', '', ''])
       setCorrectAnswer('0')
@@ -71,7 +74,7 @@ export default function QuestionForm({ categories, initial }: { categories: Cate
 
     const body = {
       content, type,
-      options: type === 'MULTIPLE_CHOICE' ? options : undefined,
+      options: type === 'MULTIPLE_CHOICE' ? options : type === 'TRUE_FALSE' ? ['Benar', 'Salah'] : undefined,
       correctAnswer,
       explanation: explanation || undefined,
       difficulty, points,
@@ -133,37 +136,46 @@ export default function QuestionForm({ categories, initial }: { categories: Cate
       <div>
         <label className={labelClass}>Tipe Soal</label>
         <div className="flex gap-3">
-          {(['MULTIPLE_CHOICE', 'TRUE_FALSE'] as QuestionType[]).map((t) => (
+          {(['MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER'] as QuestionType[]).map((t) => (
             <button key={t} type="button" onClick={() => handleTypeChange(t)}
               className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${type === t ? 'bg-brand-600 text-white border-brand-600' : 'border-gray-300 text-gray-600 hover:bg-gray-50'}`}>
-              {t === 'MULTIPLE_CHOICE' ? 'Pilihan Ganda' : 'Benar / Salah'}
+              {t === 'MULTIPLE_CHOICE' ? 'Pilihan Ganda' : t === 'TRUE_FALSE' ? 'Benar / Salah' : 'Isian Singkat'}
             </button>
           ))}
         </div>
       </div>
 
       {/* Pilihan Jawaban */}
-      <div>
-        <label className={labelClass}>Pilihan Jawaban & Jawaban Benar</label>
-        <div className="space-y-2">
-          {options.map((opt, idx) => (
-            <div key={idx} className="flex items-center gap-3">
-              <button type="button" onClick={() => setCorrectAnswer(String(idx))}
-                className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold flex-shrink-0 transition-colors ${correctAnswer === String(idx) ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 text-gray-400 hover:border-green-400'}`}>
-                {String.fromCharCode(65 + idx)}
-              </button>
-              {type === 'TRUE_FALSE' ? (
-                <span className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700">{opt}</span>
-              ) : (
-                <input value={opt} onChange={(e) => { const o = [...options]; o[idx] = e.target.value; setOptions(o) }}
-                  required className={`flex-1 ${inputClass}`} placeholder={`Pilihan ${String.fromCharCode(65 + idx)}`} />
-              )}
-              {correctAnswer === String(idx) && <span className="text-xs text-green-600 font-medium">✓ Benar</span>}
-            </div>
-          ))}
+      {type === 'SHORT_ANSWER' ? (
+        <div>
+          <label className={labelClass}>Jawaban Benar <span className="text-red-400">*</span></label>
+          <input value={correctAnswer} onChange={(e) => setCorrectAnswer(e.target.value)} required
+            className={inputClass} placeholder="Ketik jawaban yang diterima sebagai benar..." />
+          <p className="text-xs text-gray-400 mt-1">Jawaban peserta akan dibandingkan secara case-insensitive.</p>
         </div>
-        <p className="text-xs text-gray-400 mt-2">Klik lingkaran huruf untuk menandai jawaban benar.</p>
-      </div>
+      ) : (
+        <div>
+          <label className={labelClass}>Pilihan Jawaban & Jawaban Benar</label>
+          <div className="space-y-2">
+            {options.map((opt, idx) => (
+              <div key={idx} className="flex items-center gap-3">
+                <button type="button" onClick={() => setCorrectAnswer(String(idx))}
+                  className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold flex-shrink-0 transition-colors ${correctAnswer === String(idx) ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 text-gray-400 hover:border-green-400'}`}>
+                  {String.fromCharCode(65 + idx)}
+                </button>
+                {type === 'TRUE_FALSE' ? (
+                  <span className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700">{opt}</span>
+                ) : (
+                  <input value={opt} onChange={(e) => { const o = [...options]; o[idx] = e.target.value; setOptions(o) }}
+                    required className={`flex-1 ${inputClass}`} placeholder={`Pilihan ${String.fromCharCode(65 + idx)}`} />
+                )}
+                {correctAnswer === String(idx) && <span className="text-xs text-green-600 font-medium">✓ Benar</span>}
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400 mt-2">Klik lingkaran huruf untuk menandai jawaban benar.</p>
+        </div>
+      )}
 
       {/* Penjelasan */}
       <div>

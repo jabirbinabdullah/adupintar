@@ -23,9 +23,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const quiz = await prisma.quiz.findUnique({
       where: { id },
       include: {
-        questions: {
+        stages: {
           orderBy: { order: 'asc' },
-          include: { question: { include: { category: true } } },
+          include: {
+            questions: {
+              orderBy: { order: 'asc' },
+              include: { question: { include: { category: true } } },
+            },
+          },
         },
       },
     })

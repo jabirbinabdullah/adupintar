@@ -28,17 +28,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!session) return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
   if (session.user.role !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak' })
 
-  const { id } = req.query
-  if (typeof id !== 'string') return res.status(400).json({ error: 'ID tidak valid' })
+  const { stageId } = req.query
+  if (typeof stageId !== 'string') return res.status(400).json({ error: 'ID tidak valid' })
 
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message })
 
-  // Ambil ID soal yang sudah ada di paket (hindari duplikat)
-  const existing = await prisma.quizQuestion.findMany({ where: { quizId: id }, select: { questionId: true } })
+  // Ambil semua soal yang sudah ada di SEMUA stage dalam quiz yang sama (hindari duplikat global)
+  const stage = await prisma.quizStage.findUnique({ where: { id: stageId } })
+  if (!stage) return res.status(404).json({ error: 'Tahap tidak ditemukan' })
+
+  const allStages = await prisma.quizStage.findMany({ where: { quizId: stage.quizId }, select: { id: true } })
+  const allStageIds = allStages.map((s) => s.id)
+
+  const existing = await prisma.stageQuestion.findMany({
+    where: { stageId: { in: allStageIds } }, select: { questionId: true },
+  })
   const existingIds = new Set(existing.map((q) => q.questionId))
 
-  const maxOrder = await prisma.quizQuestion.aggregate({ where: { quizId: id }, _max: { order: true } })
+  const maxOrder = await prisma.stageQuestion.aggregate({ where: { stageId }, _max: { order: true } })
   let nextOrder = (maxOrder._max.order ?? 0) + 1
   let added = 0
 
@@ -54,13 +62,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const picked = shuffle(candidates).slice(0, rule.count)
 
     for (const q of picked) {
-      await prisma.quizQuestion.create({
-        data: { quizId: id, questionId: q.id, order: nextOrder++ },
+      await prisma.stageQuestion.create({
+        data: { stageId, questionId: q.id, order: nextOrder++ },
       })
       existingIds.add(q.id)
       added++
     }
   }
 
-  return res.status(200).json({ data: { added, message: `${added} soal berhasil ditambahkan secara otomatis` } })
+  return res.status(200).json({ data: { added, message: `${added} soal berhasil ditambahkan ke tahap` } })
 }

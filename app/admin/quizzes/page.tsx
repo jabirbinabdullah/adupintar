@@ -12,7 +12,7 @@ export default async function QuizzesPage() {
   const quizzes = await prisma.quiz.findMany({
     orderBy: { createdAt: 'desc' },
     include: {
-      _count: { select: { questions: true } },
+      _count: { select: { stages: true } },
       createdBy: { select: { name: true } },
     },
   })
@@ -47,7 +47,7 @@ export default async function QuizzesPage() {
                   <p className="font-medium text-gray-900">{quiz.name}</p>
                   {quiz.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{quiz.description}</p>}
                 </td>
-                <td className="px-4 py-3 text-gray-600">{quiz._count.questions} soal</td>
+                <td className="px-4 py-3 text-gray-600">{quiz._count.stages} tahap</td>
                 <td className="px-4 py-3 text-gray-500">{quiz.shuffleQuestions ? '✓ Ya' : '– Tidak'}</td>
                 <td className="px-4 py-3 text-gray-500">{quiz.createdBy.name}</td>
                 <td className="px-4 py-3">

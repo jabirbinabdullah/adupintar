@@ -14,9 +14,14 @@ export default async function EditQuizPage({ params }: { params: { id: string } 
     prisma.quiz.findUnique({
       where: { id: params.id },
       include: {
-        questions: {
+        stages: {
           orderBy: { order: 'asc' },
-          include: { question: { include: { category: true } } },
+          include: {
+            questions: {
+              orderBy: { order: 'asc' },
+              include: { question: { include: { category: true } } },
+            },
+          },
         },
       },
     }),
@@ -24,13 +29,14 @@ export default async function EditQuizPage({ params }: { params: { id: string } 
   ])
   if (!quiz) notFound()
 
-  // Ambil soal bank untuk panel kiri (exclude yang sudah ada)
-  const inQuizIds = quiz.questions.map((qq) => qq.questionId)
+  // Kumpulkan semua questionId yang sudah ada di quiz ini (semua stage)
+  const inQuizIds = quiz.stages.flatMap((s) => s.questions.map((sq) => sq.questionId))
+
   const rawBank = await prisma.question.findMany({
     where: { archived: false, id: { notIn: inQuizIds } },
     include: { category: true },
     orderBy: { createdAt: 'desc' },
-    take: 50,
+    take: 100,
   })
   const bankQuestions = rawBank.map((q) => ({ ...q, options: q.options as string[] | null }))
 
@@ -48,6 +54,13 @@ export default async function EditQuizPage({ params }: { params: { id: string } 
         quiz={quiz}
         initialBankQuestions={bankQuestions}
         categories={categories}
+        initialStages={quiz.stages.map((s) => ({
+          ...s,
+          questions: s.questions.map((sq) => ({
+            ...sq,
+            question: { ...sq.question, options: sq.question.options as string[] | null },
+          })),
+        }))}
       />
     </NavbarWrapper>
   )
