@@ -24,6 +24,8 @@ export type RoomQuestion = {
   points: number
   imageUrl: string | null
   explanation: string | null
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
+  timeLimit: number       // detik: EASY=10, MEDIUM=15, HARD=25
 }
 
 export type Room = {

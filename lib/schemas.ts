@@ -44,6 +44,26 @@ export const updateCompetitionSchema = z.object({
 
 export type UpdateCompetitionInput = z.infer<typeof updateCompetitionSchema>
 
+// --- Chat ---
+
+export const sendChatMessageSchema = z.object({
+  content: z
+    .string()
+    .min(1, 'Pesan tidak boleh kosong')
+    .max(500, 'Pesan maksimal 500 karakter')
+    .transform((s) => s.trim()),
+})
+
+export type SendChatMessageInput = z.infer<typeof sendChatMessageSchema>
+
+// --- Route params ---
+
+// Dipakai untuk req.query.id, req.query.stageId, dsb.
+// String(req.query.x) selalu menghasilkan string, tapi bisa "undefined" — ini mencegahnya.
+export const idParamSchema = z.object({
+  id: z.string().min(1, 'ID tidak valid'),
+})
+
 // --- Dev ---
 
 export const makeAdminSchema = z.object({

@@ -69,6 +69,12 @@ export default function AdminCompetitionActions({ competitionId, status }: Props
           Edit
         </Link>
       )}
+      <Link
+        href={`/admin/competitions/${competitionId}/paket-soal`}
+        className="text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg transition-colors"
+      >
+        Paket Soal
+      </Link>
       {status === 'PENDING' && (
         <button
           onClick={handleDelete}

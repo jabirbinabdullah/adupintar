@@ -10,7 +10,7 @@ import Leaderboard from '@/components/Leaderboard'
 type Player = { id: string; name: string }
 type Scores = Record<string, number>
 type GameState = 'lobby' | 'in_progress' | 'finished'
-type ClientQuestion = Omit<Question, 'correctAnswer'>
+type ClientQuestion = Omit<Question, 'correctAnswer'> & { timeLimit?: number; difficulty?: string }
 
 export default function QuizPage() {
   const params = useParams()
@@ -47,7 +47,7 @@ export default function QuizPage() {
       setCurrentQuestion(q)
       setHasAnswered(false)
       setAnswerResult(null)
-      setTimeLeft(timePerQuestion)
+      setTimeLeft(q.timeLimit ?? timePerQuestion)
     })
     socket.on('update-scores', (s: Scores) => setScores(s))
     socket.on('answer-result', ({ correct }: { correct: boolean }) => setAnswerResult(correct))
@@ -155,8 +155,8 @@ export default function QuizPage() {
                 <p className="text-lg font-semibold text-gray-900 flex-1">
                   {currentQuestion.text}
                 </p>
-                {timeLeft !== null && (
-                  <span className={`ml-4 text-2xl font-bold tabular-nums ${timeLeft <= 5 ? 'text-red-500' : 'text-brand-600'}`}>
+                {timeLeft !== null && timeLeft <= 10 && (
+                  <span className={`ml-4 text-2xl font-bold tabular-nums transition-colors ${timeLeft <= 5 ? 'text-red-600 animate-pulse' : 'text-orange-500'}`}>
                     {timeLeft}s
                   </span>
                 )}

@@ -31,6 +31,8 @@ function shuffle<T>(arr: T[]): T[] {
   return a
 }
 
+const DIFFICULTY_TIME: Record<string, number> = { EASY: 10, MEDIUM: 15, HARD: 25 }
+
 // Kirim soal ke client tanpa jawaban benar
 const forClient = (q: RoomQuestion) => {
   const { correctAnswer, explanation, ...rest } = q
@@ -76,6 +78,7 @@ async function loadQuestionsFromDB(quizId: string, shuffleQ: boolean, shuffleOpt
       correctAnswer = String(newCorrectIdx)
     }
 
+    const difficulty = q.difficulty as 'EASY' | 'MEDIUM' | 'HARD'
     return {
       id: q.id,
       content: q.content,
@@ -85,6 +88,8 @@ async function loadQuestionsFromDB(quizId: string, shuffleQ: boolean, shuffleOpt
       points: stagePointsCorrect,
       imageUrl: q.imageUrl,
       explanation: q.explanation,
+      difficulty,
+      timeLimit: DIFFICULTY_TIME[difficulty] ?? 15,
     }
   })
 }
