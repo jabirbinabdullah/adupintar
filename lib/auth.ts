@@ -13,10 +13,14 @@ export async function authenticateUser(email: string, password: string) {
   const user = await prisma.user.findUnique({ where: { email } })
   if (!user) return null
   // User OAuth tidak memiliki password — tolak login via Credentials
-  if (!user.password) throw new Error('Akun ini terdaftar via Google/Facebook. Silakan login menggunakan tombol tersebut.')
+  if (!user.password)
+    throw new Error(
+      'Akun ini terdaftar via Google/Facebook. Silakan login menggunakan tombol tersebut.'
+    )
   const match = await bcrypt.compare(password, user.password)
   if (!match) return null
-  if (user.banned) throw new Error('Akun Anda telah dinonaktifkan. Hubungi admin untuk informasi lebih lanjut.')
+  if (user.banned)
+    throw new Error('Akun Anda telah dinonaktifkan. Hubungi admin untuk informasi lebih lanjut.')
   return { id: user.id, email: user.email, name: user.name, role: user.role }
 }
 
@@ -30,7 +34,7 @@ export const authOptions: NextAuthOptions = {
     CredentialsProvider({
       name: 'credentials',
       credentials: {
-        email:    { label: 'Email',    type: 'email'    },
+        email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
       authorize: async (credentials, req) => {
@@ -46,7 +50,7 @@ export const authOptions: NextAuthOptions = {
     // Setup: https://console.cloud.google.com → APIs & Services → Credentials
     // Authorized redirect URI: https://yourdomain.com/api/auth/callback/google
     GoogleProvider({
-      clientId:     process.env.GOOGLE_CLIENT_ID     ?? '',
+      clientId: process.env.GOOGLE_CLIENT_ID ?? '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
     }),
 
@@ -55,7 +59,7 @@ export const authOptions: NextAuthOptions = {
     // Setup: https://developers.facebook.com → My Apps → Add Product → Facebook Login
     // Valid OAuth Redirect URI: https://yourdomain.com/api/auth/callback/facebook
     FacebookProvider({
-      clientId:     process.env.FACEBOOK_CLIENT_ID     ?? '',
+      clientId: process.env.FACEBOOK_CLIENT_ID ?? '',
       clientSecret: process.env.FACEBOOK_CLIENT_SECRET ?? '',
     }),
   ],
@@ -71,6 +75,7 @@ export const authOptions: NextAuthOptions = {
     // karena provider tidak mengembalikan field custom seperti `role`.
     async jwt({ token, user, account }) {
       if (user) {
+        // Sign-in pertama — isi token dari user object
         const u = user as { id: string; role?: string }
         token.id = u.id
         // `u.role` tersedia dari CredentialsProvider. Untuk OAuth, ambil dari DB.
@@ -85,16 +90,24 @@ export const authOptions: NextAuthOptions = {
           if (dbUser?.banned) throw new Error('Akun Anda telah dinonaktifkan.')
           token.role = (dbUser?.role ?? 'USER') as 'USER' | 'ADMIN'
         }
+        // Simpan provider di token agar bisa ditampilkan di UI jika perlu
+        if (account) token.provider = account.provider
+      } else if (token.id) {
+        // Setiap refresh token — re-cek status banned dari DB agar ban langsung berlaku
+        // tanpa menunggu sesi berakhir.
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id },
+          select: { banned: true },
+        })
+        if (dbUser?.banned) throw new Error('Akun Anda telah dinonaktifkan.')
       }
-      // Simpan provider di token agar bisa ditampilkan di UI jika perlu
-      if (account) token.provider = account.provider
       return token
     },
 
     // session() — dijalankan saat session dibaca oleh getServerSession / useSession.
     async session({ session, token }) {
       if (session.user) {
-        session.user.id   = token.id
+        session.user.id = token.id
         session.user.role = token.role
       }
       return session
