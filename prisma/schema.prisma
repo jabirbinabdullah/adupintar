@@ -397,13 +397,14 @@ enum MatchStatus {
 }
 
 model Match {
-  id        String   @id @default(cuid())
-  round     Int
-  status    MatchStatus @default(PENDING)
-  score1    Int?
-  score2    Int?
-  quizRoomId String?
-  createdAt DateTime @default(now())
+  id           String      @id @default(cuid())
+  round        Int
+  status       MatchStatus @default(PENDING)
+  score1       Int?
+  score2       Int?
+  quizRoomId   String?
+  scheduledAt  DateTime?
+  createdAt    DateTime    @default(now())
 
   competitionId String
   competition   Competition @relation(fields: [competitionId], references: [id])

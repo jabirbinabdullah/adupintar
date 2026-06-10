@@ -50,6 +50,50 @@ async function updateRoundRobinStanding(
   }
 }
 
+// Balikkan standing round robin (untuk koreksi hasil)
+async function reverseRoundRobinStanding(
+  competitionId: string,
+  p1Id: string,
+  p2Id: string,
+  oldWinnerId: string | null
+) {
+  if (oldWinnerId === p1Id) {
+    await Promise.all([
+      prisma.leagueStanding.updateMany({
+        where: { competitionId, registrationId: p1Id },
+        data: { wins: { decrement: 1 }, points: { decrement: 3 }, played: { decrement: 1 } },
+      }),
+      prisma.leagueStanding.updateMany({
+        where: { competitionId, registrationId: p2Id },
+        data: { losses: { decrement: 1 }, played: { decrement: 1 } },
+      }),
+    ])
+  } else if (oldWinnerId === p2Id) {
+    await Promise.all([
+      prisma.leagueStanding.updateMany({
+        where: { competitionId, registrationId: p2Id },
+        data: { wins: { decrement: 1 }, points: { decrement: 3 }, played: { decrement: 1 } },
+      }),
+      prisma.leagueStanding.updateMany({
+        where: { competitionId, registrationId: p1Id },
+        data: { losses: { decrement: 1 }, played: { decrement: 1 } },
+      }),
+    ])
+  } else {
+    // seri
+    await Promise.all([
+      prisma.leagueStanding.updateMany({
+        where: { competitionId, registrationId: p1Id },
+        data: { draws: { decrement: 1 }, points: { decrement: 1 }, played: { decrement: 1 } },
+      }),
+      prisma.leagueStanding.updateMany({
+        where: { competitionId, registrationId: p2Id },
+        data: { draws: { decrement: 1 }, points: { decrement: 1 }, played: { decrement: 1 } },
+      }),
+    ])
+  }
+}
+
 // Cek semua match di round selesai, buat bracket babak berikutnya (single elimination)
 async function advanceSingleEliminationBracket(
   competitionId: string,
@@ -73,6 +117,13 @@ async function advanceSingleEliminationBracket(
   }
 
   const nextRound = currentRound + 1
+
+  // Jangan buat ulang jika sudah ada match di round berikutnya
+  const existingNext = await prisma.match.count({
+    where: { competitionId, round: nextRound },
+  })
+  if (existingNext > 0) return
+
   const nextMatches = winners.flatMap((winnerId, i) => {
     if (i % 2 !== 0) return []
     const opponent = winners[i + 1]
@@ -100,11 +151,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
   const competitionId = String(req.query.id)
   const matchId = String(req.query.matchId)
 
-  const { status, score1, score2, winnerId } = req.body as {
+  const { status, score1, score2, winnerId, scheduledAt, force } = req.body as {
     status?: 'IN_PROGRESS' | 'FINISHED'
     score1?: number
     score2?: number
     winnerId?: string | null
+    scheduledAt?: string | null
+    force?: boolean
   }
 
   try {
@@ -114,19 +167,78 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     })
 
     if (!match) return res.status(404).json({ error: 'Match tidak ditemukan' })
-    if (match.status === 'FINISHED') return res.status(400).json({ error: 'Match sudah selesai' })
+
+    // Blokir edit match selesai kecuali admin memaksa (force override)
+    if (match.status === 'FINISHED' && !force) {
+      return res.status(400).json({ error: 'Match sudah selesai. Gunakan force override untuk koreksi.' })
+    }
+
+    // Jika ini override (force=true pada match FINISHED), balikkan standing lama dulu
+    const isOverride = match.status === 'FINISHED' && force === true
+    if (
+      isOverride &&
+      match.competition.format === 'ROUND_ROBIN' &&
+      match.participant1Id &&
+      match.participant2Id
+    ) {
+      await reverseRoundRobinStanding(
+        competitionId,
+        match.participant1Id,
+        match.participant2Id,
+        match.winnerId
+      )
+    }
 
     const updateData: Record<string, unknown> = {}
     if (status) updateData.status = status
     if (score1 !== undefined) updateData.score1 = score1
     if (score2 !== undefined) updateData.score2 = score2
+    if (scheduledAt !== undefined) updateData.scheduledAt = scheduledAt ? new Date(scheduledAt) : null
 
     if (status === 'FINISHED') {
-      // Validasi pemenang untuk single elimination (harus ada)
       if (match.competition.format === 'SINGLE_ELIMINATION' && !winnerId) {
         return res.status(400).json({ error: 'Single elimination membutuhkan pemenang' })
       }
       if (winnerId !== undefined) updateData.winnerId = winnerId
+    }
+
+    // Jika hanya update jadwal (tidak ada status), langsung simpan
+    if (!status && scheduledAt !== undefined) {
+      const updatedMatch = await prisma.match.update({
+        where: { id: matchId },
+        data: updateData,
+      })
+
+      // Kirim notifikasi jadwal ke kedua peserta
+      const fullMatch = await prisma.match.findUnique({
+        where: { id: matchId },
+        include: {
+          participant1: { include: { user: true, team: { include: { members: true } } } },
+          participant2: { include: { user: true, team: { include: { members: true } } } },
+          competition: true,
+        },
+      })
+
+      if (fullMatch && scheduledAt) {
+        const getUserIds = (reg: typeof fullMatch.participant1) =>
+          reg?.user ? [reg.user.id] : (reg?.team?.members.map((m) => m.id) ?? [])
+        const userIds = [...getUserIds(fullMatch.participant1), ...getUserIds(fullMatch.participant2)]
+        const p1Name = fullMatch.participant1?.user?.name ?? fullMatch.participant1?.team?.name ?? 'TBD'
+        const p2Name = fullMatch.participant2?.user?.name ?? fullMatch.participant2?.team?.name ?? 'TBD'
+        const tgl = new Date(scheduledAt).toLocaleString('id-ID', {
+          day: 'numeric', month: 'long', year: 'numeric',
+          hour: '2-digit', minute: '2-digit',
+        })
+        const io = res.socket?.server?.io
+        await createNotifications(
+          userIds,
+          'MATCH_SCHEDULED',
+          `Match ${p1Name} vs ${p2Name} di kompetisi "${fullMatch.competition.name}" dijadwalkan pada ${tgl}.`,
+          io
+        )
+      }
+
+      return res.status(200).json({ data: updatedMatch })
     }
 
     const updatedMatch = await prisma.match.update({
@@ -155,7 +267,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     }
 
     // Regenerasi bracket single elimination jika semua match round selesai
-    if (status === 'FINISHED' && match.competition.format === 'SINGLE_ELIMINATION') {
+    if (status === 'FINISHED' && match.competition.format === 'SINGLE_ELIMINATION' && !isOverride) {
       await advanceSingleEliminationBracket(competitionId, match.round)
     }
 
@@ -194,19 +306,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       const p2Name = p2Reg?.user?.name ?? p2Reg?.team?.name ?? 'TBD'
       const winnerName = updatedMatch.winner?.user?.name ?? updatedMatch.winner?.team?.name ?? null
 
+      const prefix = isOverride ? '[Koreksi] ' : ''
       const message = winnerName
-        ? `Match ${p1Name} vs ${p2Name} selesai. Pemenang: ${winnerName}!`
-        : `Match ${p1Name} vs ${p2Name} selesai dengan hasil seri.`
+        ? `${prefix}Match ${p1Name} vs ${p2Name} selesai. Pemenang: ${winnerName}!`
+        : `${prefix}Match ${p1Name} vs ${p2Name} selesai dengan hasil seri.`
 
       await createNotifications(affectedUserIds, 'MATCH_FINISHED', message, io ?? undefined)
 
-      // Rekam aktivitas pemenang
-      if (updatedMatch.winner?.userId) {
-        const winnerName = updatedMatch.winner.user?.name ?? 'Pemenang'
+      if (!isOverride && updatedMatch.winner?.userId) {
+        const wName = updatedMatch.winner.user?.name ?? 'Pemenang'
         await recordActivity(
           updatedMatch.winner.userId,
           'WON_MATCH',
-          `${winnerName} menang melawan ${(score1 ?? 0) > (score2 ?? 0) ? p2Name : p1Name} di kompetisi`,
+          `${wName} menang melawan ${(score1 ?? 0) > (score2 ?? 0) ? p2Name : p1Name} di kompetisi`,
           competitionId
         )
       }

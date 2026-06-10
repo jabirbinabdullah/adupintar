@@ -19,6 +19,9 @@ export default async function AdminCompetitionsPage() {
 
   const competitions = await prisma.competition.findMany({
     orderBy: { createdAt: 'desc' },
+    include: {
+      _count: { select: { registrations: true, matches: true } },
+    },
   })
 
   return (
@@ -40,7 +43,7 @@ export default async function AdminCompetitionsPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-gray-500 uppercase text-xs border-b border-gray-200">
             <tr>
-              {['Nama', 'Tipe', 'Format', 'Status', 'Tindakan'].map((h) => (
+              {['Nama', 'Tipe', 'Format', 'Status', 'Peserta', 'Match', 'Tindakan'].map((h) => (
                 <th key={h} className="px-4 py-3 text-left font-semibold">{h}</th>
               ))}
             </tr>
@@ -48,7 +51,11 @@ export default async function AdminCompetitionsPage() {
           <tbody className="divide-y divide-gray-100">
             {competitions.map((comp) => (
               <tr key={comp.id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 font-medium text-gray-900">{comp.name}</td>
+                <td className="px-4 py-3 font-medium text-gray-900">
+                  <Link href={`/admin/competitions/${comp.id}`} className="hover:text-brand-600 hover:underline">
+                    {comp.name}
+                  </Link>
+                </td>
                 <td className="px-4 py-3 text-gray-600">{comp.type}</td>
                 <td className="px-4 py-3 text-gray-600">{comp.format}</td>
                 <td className="px-4 py-3">
@@ -56,6 +63,8 @@ export default async function AdminCompetitionsPage() {
                     {comp.status}
                   </span>
                 </td>
+                <td className="px-4 py-3 text-sm text-gray-600">{comp._count.registrations}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">{comp._count.matches}</td>
                 <td className="px-4 py-3">
                   <AdminCompetitionActions competitionId={comp.id} status={comp.status} />
                 </td>
