@@ -1,0 +1,27 @@
+name: Feature Request
+description: Sarankan fitur baru untuk Adu Pintar
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Punya ide cemerlang? Beri tahu kami!
+  - type: textarea
+    id: summary
+    attributes:
+      label: Ringkasan Fitur
+      description: Apa yang ingin Anda tambahkan?
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Alasan / Motivasi
+      description: Mengapa fitur ini berguna bagi pengguna?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Usulan Implementasi
+      description: Punya ide teknis bagaimana cara mengimplementasikannya?

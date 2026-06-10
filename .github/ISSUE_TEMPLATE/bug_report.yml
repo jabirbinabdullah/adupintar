@@ -1,0 +1,46 @@
+name: Bug Report
+description: Laporkan bug untuk membantu kami meningkatkan platform
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih telah melaporkan bug! Silakan isi detail di bawah ini.
+  - type: textarea
+    id: description
+    attributes:
+      label: Deskripsi Bug
+      description: Jelaskan bug yang Anda temukan secara singkat dan jelas.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Langkah Reproduksi
+      description: Bagaimana cara kami mereproduksi bug ini?
+      placeholder: |
+        1. Buka halaman '...'
+        2. Klik tombol '...'
+        3. Lihat error '...'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Perilaku yang Diharapkan
+      description: Apa yang seharusnya terjadi?
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshot atau Video
+      description: Jika ada, lampirkan bukti visual.
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Lingkungan
+      options:
+        - Local Development
+        - Production (Vercel)
+        - Lainnya

@@ -1,35 +1,54 @@
 # Copilot Instructions — Adu Pintar
 
 ## Project
-Platform kuis multiplayer real-time dan kompetisi. Next.js 13 (Pages Router) + TypeScript strict + Prisma + Socket.io.
+
+Platform kuis multiplayer real-time dan kompetisi tim/individu. Versi: v1.1.0.
+Stack: Next.js 14 (Pages Router) + TypeScript strict + Prisma + PostgreSQL + Socket.io + NextAuth.js.
 
 ## Konvensi yang Harus Diikuti
 
 ### Import
+
 Gunakan path alias, bukan relative path panjang:
+
 - `@/components/...` bukan `../../components/...`
 - `@/lib/prisma` bukan `../../lib/prisma`
 - `@/types` bukan `../../types`
 
 ### TypeScript
+
 - Tidak boleh menggunakan `any` — gunakan tipe yang tepat atau `unknown`
-- Gunakan `type` import untuk tipe: `import type { ... }`
-- Selalu definisikan return type untuk fungsi API handler
+- Gunakan `import type { ... }` untuk tipe
+- Return type fungsi API handler tidak wajib ditulis eksplisit (off di ESLint)
 
 ### API Routes
-- Selalu cek method HTTP di awal (`if (req.method !== 'POST')`)
-- Validasi input akan menggunakan Zod (sedang ditambahkan di Fase 1)
-- Auth: verifikasi JWT dari cookie `token` menggunakan `jsonwebtoken`
-- Selalu kembalikan response dalam format `{ data }` atau `{ error }`
+
+- Selalu cek method HTTP di awal (`if (req.method !== 'POST') return res.status(405).end()`)
+- Validasi input dengan Zod — schema umum ada di `lib/schemas.ts`
+- Auth: gunakan `getServerSession(req, res, authOptions)` dari `next-auth`
+- Selalu kembalikan response dalam format `{ data }` atau `{ error: string }`
+- Jangan expose field `password` dari Prisma — gunakan `select` yang eksplisit
 
 ### Database
+
 - Akses Prisma hanya lewat `import prisma from '@/lib/prisma'`
 - Selalu gunakan try/catch untuk operasi database
-- Gunakan `select` untuk membatasi field yang dikembalikan (jangan expose password)
+- Gunakan `select` untuk membatasi field yang dikembalikan
+
+### Auth
+
+- Session dibaca dengan `getServerSession(req, res, authOptions)` di API route
+- Session dibaca dengan `getServerSession(req, res, authOptions)` di `getServerSideProps`
+- `session.user.id` dan `session.user.role` selalu tersedia (diisi oleh JWT callback di `lib/auth.ts`)
+- **Jangan** verifikasi JWT secara manual — semua auth lewat NextAuth
+
+### Real-time
+
+- State room Socket.io disimpan di Redis via `lib/roomStore.ts`
+- Client menggunakan hook `useSocket` dari `@/hooks/useSocket`
+- **Jangan** migrate Socket.io ke App Router — ada konflik dengan custom server
 
 ### Pesan & Komentar
+
 - Pesan error dan UI dalam Bahasa Indonesia
 - Komentar kode dalam Bahasa Indonesia
-
-### Roadmap
-Project sedang di Fase 1. Prioritas: tambahkan Zod validasi, siapkan migrasi ke PostgreSQL, tambah Tailwind CSS.

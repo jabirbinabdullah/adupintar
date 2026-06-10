@@ -14,6 +14,15 @@ export default defineConfig({
     pool: 'forks',
     forks: { maxForks: 2, minForks: 1 },
     testTimeout: 20000,
+    coverage: {
+      provider: 'v8',
+      thresholds: {
+        lines: 50,
+        functions: 50,
+        branches: 40,
+        statements: 50,
+      },
+    },
     // Alias path agar '@/lib/...' bekerja di dalam test
     alias: {
       '@': path.resolve(__dirname, '.'),
