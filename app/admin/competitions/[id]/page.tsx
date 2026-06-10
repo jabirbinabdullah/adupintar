@@ -5,6 +5,7 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import MatchResultEditor from './MatchResultEditor'
+import BroadcastPanel from './BroadcastPanel'
 
 const statusColor: Record<string, string> = {
   PENDING:     'bg-yellow-100 text-yellow-700',
@@ -88,7 +89,7 @@ export default async function AdminCompetitionDetailPage({
               <p className="text-sm text-gray-500 mt-1 max-w-xl">{competition.description}</p>
             )}
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0 ml-4">
+          <div className="flex items-center gap-2 flex-shrink-0 ml-4 flex-wrap justify-end">
             {competition.status !== 'FINISHED' && (
               <Link
                 href={`/admin/competitions/${competition.id}/edit`}
@@ -97,6 +98,22 @@ export default async function AdminCompetitionDetailPage({
                 Edit
               </Link>
             )}
+            {/* Export XLSX */}
+            <a
+              href={`/api/admin/competitions/${competition.id}/export`}
+              className="text-sm font-medium px-3 py-1.5 bg-green-50 hover:bg-green-100 text-green-700 rounded-lg transition-colors"
+            >
+              ⬇ Export XLSX
+            </a>
+            {/* Live Scoreboard */}
+            <Link
+              href={`/competitions/${competition.id}/scoreboard`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium px-3 py-1.5 bg-gray-950 hover:bg-gray-800 text-white rounded-lg transition-colors"
+            >
+              📺 Live Scoreboard
+            </Link>
             <Link
               href={`/competitions/${competition.id}`}
               className="text-sm font-medium px-3 py-1.5 text-brand-600 bg-brand-50 hover:bg-brand-100 rounded-lg transition-colors"
@@ -134,6 +151,16 @@ export default async function AdminCompetitionDetailPage({
           </p>
         </div>
       </div>
+
+      {/* Broadcast Panel — hanya untuk kompetisi aktif */}
+      {competition.status === 'IN_PROGRESS' && (
+        <div className="mb-6">
+          <BroadcastPanel
+            competitionId={competition.id}
+            participantCount={competition.registrations.length}
+          />
+        </div>
+      )}
 
       {competition.quiz && (
         <div className="mb-6 bg-orange-50 border border-orange-100 rounded-xl px-4 py-3 flex items-center gap-3">
