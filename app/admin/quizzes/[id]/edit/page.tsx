@@ -38,16 +38,32 @@ export default async function EditQuizPage({ params }: { params: { id: string } 
     orderBy: { createdAt: 'desc' },
     take: 100,
   })
-  const bankQuestions = rawBank.map((q) => ({ ...q, options: q.options as string[] | null }))
+  const bankQuestions = rawBank.map((q) => ({
+    ...q,
+    options: q.options as string[] | null,
+    timesAnswered: q.timesAnswered,
+    timesCorrect: q.timesCorrect,
+  }))
 
   return (
     <NavbarWrapper>
       <div className="mb-4">
         <h1 className="text-xl font-bold text-gray-900">Edit Paket: {quiz.name}</h1>
         <p className="text-sm text-gray-500">
-          <Link href="/admin" className="hover:text-brand-600">Admin</Link> ·{' '}
-          <Link href="/admin/quizzes" className="hover:text-brand-600">Paket Kuis</Link> · Edit ·{' '}
-          <Link href={`/admin/quizzes/${quiz.id}/preview`} className="text-brand-600 hover:underline">Pratinjau →</Link>
+          <Link href="/admin" className="hover:text-brand-600">
+            Admin
+          </Link>{' '}
+          ·{' '}
+          <Link href="/admin/quizzes" className="hover:text-brand-600">
+            Paket Kuis
+          </Link>{' '}
+          · Edit ·{' '}
+          <Link
+            href={`/admin/quizzes/${quiz.id}/preview`}
+            className="text-brand-600 hover:underline"
+          >
+            Pratinjau →
+          </Link>
         </p>
       </div>
       <QuizEditor

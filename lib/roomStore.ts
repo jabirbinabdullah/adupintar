@@ -20,12 +20,12 @@ export type RoomQuestion = {
   content: string
   type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE'
   options: string[]
-  correctAnswer: string   // "0"-"3" MC, "0"/"1" T/F
+  correctAnswer: string // "0"-"3" MC, "0"/"1" T/F
   points: number
   imageUrl: string | null
   explanation: string | null
   difficulty: 'EASY' | 'MEDIUM' | 'HARD'
-  timeLimit: number       // detik: EASY=10, MEDIUM=15, HARD=25
+  timeLimit: number // detik: EASY=10, MEDIUM=15, HARD=25
 }
 
 export type Room = {
@@ -34,9 +34,10 @@ export type Room = {
   scores: Scores
   quizEnded: boolean
   matchId?: string
+  competitionId?: string
   timePerQuestion?: number
-  questions?: RoomQuestion[]         // dimuat saat start-quiz dari DB
-  answeredInCurrent?: string[]       // socketId yang sudah menjawab soal saat ini
+  questions?: RoomQuestion[] // dimuat saat start-quiz dari DB
+  answeredInCurrent?: string[] // socketId yang sudah menjawab soal saat ini
 }
 
 const key = (quizId: string) => `room:${quizId}`
