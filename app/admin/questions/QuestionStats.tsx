@@ -75,7 +75,7 @@ export default function QuestionStats({ questionId }: Props) {
         <div className="bg-gray-50 rounded-lg p-3">
           <p className="text-xs text-gray-500 mb-0.5">Rata-rata Waktu</p>
           <p className="text-2xl font-bold text-gray-900">
-            {data.avgTimeSpent !== null ? `${data.avgTimeSpent}d` : '—'}
+            {data.avgTimeSpent !== null ? `${data.avgTimeSpent} dtk` : '—'}
           </p>
           {data.avgTimeSpent !== null && (
             <p className="text-xs text-gray-400 mt-0.5">detik per jawaban</p>

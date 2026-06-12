@@ -2,15 +2,31 @@
 
 import { useState } from 'react'
 import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { GoogleIcon, FacebookIcon } from '@/components/OAuthIcons'
 
+const OAUTH_ERRORS: Record<string, string> = {
+  OAuthAccountNotLinked:
+    'Email ini sudah terdaftar dengan metode login lain. Gunakan metode yang sama saat pertama mendaftar.',
+  FacebookEmailRequired:
+    'Facebook tidak memberikan akses email Anda. Pastikan email sudah terverifikasi di akun Facebook.',
+  OAuthCallback: 'Gagal login via OAuth. Silakan coba lagi.',
+  OAuthCreateAccount: 'Gagal membuat akun baru via OAuth. Silakan coba lagi.',
+}
+
 export default function LoginPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const oauthErrorParam = searchParams?.get('error') ?? null
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(
+    oauthErrorParam
+      ? (OAUTH_ERRORS[oauthErrorParam] ?? 'Terjadi kesalahan saat login. Silakan coba lagi.')
+      : ''
+  )
   const [loading, setLoading] = useState(false)
   const [oauthLoading, setOauthLoading] = useState<'google' | 'facebook' | null>(null)
 

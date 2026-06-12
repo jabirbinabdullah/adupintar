@@ -1,6 +1,7 @@
 import type { Server as NetServer } from 'http'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { Server as ServerIO } from 'socket.io'
+import { getToken } from 'next-auth/jwt'
 import {
   getRoom,
   getOrCreateRoom,
@@ -8,6 +9,7 @@ import {
   deleteRoom,
   type RoomQuestion,
 } from '@/lib/roomStore'
+import redis from '@/lib/redis'
 import prisma from '@/lib/prisma'
 import { recordActivity } from '@/lib/activity'
 
@@ -143,6 +145,20 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
   })
   res.socket.server.io = io
 
+  // Verifikasi session NextAuth pada handshake — simpan userId terverifikasi di socket.data
+  io.use(async (socket, next) => {
+    try {
+      const token = await getToken({
+        req: socket.request as unknown as NextApiRequest,
+        secret: process.env.NEXTAUTH_SECRET!,
+      })
+      socket.data.userId = (token?.sub ?? null) as string | null
+    } catch {
+      socket.data.userId = null
+    }
+    next()
+  })
+
   io.on('connection', (socket) => {
     let currentRoomId: string | null = null
 
@@ -179,7 +195,9 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
           }
         }
 
-        room.players.push({ id: socket.id, name, userId })
+        // Gunakan userId dari session terverifikasi — abaikan nilai dari client
+        const verifiedUserId = (socket.data.userId as string | null | undefined) ?? undefined
+        room.players.push({ id: socket.id, name, userId: verifiedUserId })
         room.scores[socket.id] = 0
         await updateRoom(quizId, () => room)
 
@@ -265,8 +283,10 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
         const room = await getRoom(quizId)
         if (!room || !room.questions || room.currentQuestionIndex === -1 || room.quizEnded) return
 
-        // Cegah jawaban ganda per soal per pemain
-        if (room.answeredInCurrent?.includes(socket.id)) return
+        // Cegah jawaban ganda — atomic Redis NX agar race condition tidak lolos
+        const answerKey = `ans:${quizId}:q${room.currentQuestionIndex}:${socket.id}`
+        const claimed = await redis.set(answerKey, '1', { nx: true, ex: 300 })
+        if (!claimed) return
 
         const question = room.questions[room.currentQuestionIndex]
         const isCorrect = question.correctAnswer === String(answerIndex)
@@ -293,25 +313,34 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
         // Catat jawaban ke DB secara async — tidak menunda respons ke client
         const userId = room.players.find((p) => p.id === socket.id)?.userId
         if (userId) {
-          prisma.questionAnswer
-            .create({
-              data: {
-                questionId: question.id,
-                userId,
-                competitionId: room.competitionId ?? null,
-                isCorrect,
-                timeSpent: timeSpent ?? null,
-              },
-            })
-            .then(() =>
+          // Validasi timeSpent: harus integer positif dalam rentang wajar (1–600 dtk)
+          const safeTimeSpent =
+            typeof timeSpent === 'number' &&
+            Number.isFinite(timeSpent) &&
+            timeSpent > 0 &&
+            timeSpent <= 600
+              ? Math.round(timeSpent)
+              : null
+
+          prisma
+            .$transaction([
+              prisma.questionAnswer.create({
+                data: {
+                  questionId: question.id,
+                  userId,
+                  competitionId: room.competitionId ?? null,
+                  isCorrect,
+                  timeSpent: safeTimeSpent,
+                },
+              }),
               prisma.question.update({
                 where: { id: question.id },
                 data: {
                   timesAnswered: { increment: 1 },
                   timesCorrect: { increment: isCorrect ? 1 : 0 },
                 },
-              })
-            )
+              }),
+            ])
             .catch((err: unknown) => console.error('[stats] gagal catat jawaban:', err))
         }
       }
@@ -368,19 +397,21 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
     })
 
     // ── join-user / leave-user ────────────────────────────────────────────────
+    // Hanya izinkan berlangganan notifikasi milik sendiri
     socket.on('join-user', (userId: string) => {
-      socket.join(`user:${userId}`)
+      if (socket.data.userId === userId) socket.join(`user:${userId}`)
     })
     socket.on('leave-user', (userId: string) => {
-      socket.leave(`user:${userId}`)
+      if (socket.data.userId === userId) socket.leave(`user:${userId}`)
     })
 
     // ── join-comp / leave-comp ────────────────────────────────────────────────
+    // Hanya izinkan user yang sudah login
     socket.on('join-comp', (competitionId: string) => {
-      socket.join(`comp:${competitionId}`)
+      if (socket.data.userId) socket.join(`comp:${competitionId}`)
     })
     socket.on('leave-comp', (competitionId: string) => {
-      socket.leave(`comp:${competitionId}`)
+      if (socket.data.userId) socket.leave(`comp:${competitionId}`)
     })
 
     // ── disconnect ────────────────────────────────────────────────────────────

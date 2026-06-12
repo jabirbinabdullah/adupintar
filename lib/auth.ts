@@ -52,6 +52,7 @@ export const authOptions: NextAuthOptions = {
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+      allowDangerousEmailAccountLinking: true,
     }),
 
     // ─── Facebook OAuth ──────────────────────────────────────────────────────
@@ -61,6 +62,8 @@ export const authOptions: NextAuthOptions = {
     FacebookProvider({
       clientId: process.env.FACEBOOK_CLIENT_ID ?? '',
       clientSecret: process.env.FACEBOOK_CLIENT_SECRET ?? '',
+      // Izinkan link otomatis ke akun credentials jika email sama
+      allowDangerousEmailAccountLinking: true,
     }),
   ],
 
@@ -70,6 +73,16 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: 'jwt' },
 
   callbacks: {
+    // signIn() — dijalankan sebelum user diizinkan masuk.
+    // Facebook phone-only account tidak mengembalikan email — blokir di sini
+    // sebelum PrismaAdapter mencoba createUser dengan email null.
+    async signIn({ account, profile }) {
+      if (account?.provider === 'facebook' && !profile?.email) {
+        return '/login?error=FacebookEmailRequired'
+      }
+      return true
+    },
+
     // jwt() — dijalankan saat token dibuat/diperbarui.
     // Untuk OAuth user, `user.id` dan `user.role` perlu kita set dari database
     // karena provider tidak mengembalikan field custom seperti `role`.
@@ -116,5 +129,6 @@ export const authOptions: NextAuthOptions = {
 
   pages: {
     signIn: '/login',
+    error: '/login',
   },
 }

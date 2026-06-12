@@ -27,29 +27,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   })
   if (!question) return res.status(404).json({ error: 'Soal tidak ditemukan' })
 
-  // Rata-rata waktu jawab
-  const timeAgg = await prisma.questionAnswer.aggregate({
-    where: { questionId: id, timeSpent: { not: null } },
-    _avg: { timeSpent: true },
-  })
-
-  // Jumlah kompetisi unik tempat soal ini dijawab
-  const distinctResult = await prisma.questionAnswer.findMany({
-    where: { questionId: id, competitionId: { not: null } },
-    select: { competitionId: true },
-    distinct: ['competitionId'],
-  })
-
-  // Tren 6 bulan terakhir — hitung per bulan di sisi aplikasi
+  // setDate(1) lebih dulu agar setMonth tidak overflow di bulan ≤ 28 hari
   const sixMonthsAgo = new Date()
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5)
   sixMonthsAgo.setDate(1)
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5)
   sixMonthsAgo.setHours(0, 0, 0, 0)
 
-  const recentAnswers = await prisma.questionAnswer.findMany({
-    where: { questionId: id, answeredAt: { gte: sixMonthsAgo } },
-    select: { isCorrect: true, answeredAt: true },
-  })
+  // Tiga query independen — jalankan paralel
+  const [timeAgg, distinctResult, recentAnswers] = await Promise.all([
+    // Rata-rata waktu jawab
+    prisma.questionAnswer.aggregate({
+      where: { questionId: id, timeSpent: { not: null } },
+      _avg: { timeSpent: true },
+    }),
+    // Jumlah kompetisi unik tempat soal ini dijawab
+    prisma.questionAnswer.findMany({
+      where: { questionId: id, competitionId: { not: null } },
+      select: { competitionId: true },
+      distinct: ['competitionId'],
+    }),
+    // Tren 6 bulan terakhir
+    prisma.questionAnswer.findMany({
+      where: { questionId: id, answeredAt: { gte: sixMonthsAgo } },
+      select: { isCorrect: true, answeredAt: true },
+    }),
+  ])
 
   // Kelompokkan per bulan (YYYY-MM)
   const byMonth: Record<string, { answered: number; correct: number }> = {}
@@ -61,9 +63,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // Pastikan semua 6 bulan terakhir ada di output (meski 0)
+  // setDate(1) dulu agar setMonth tidak overflow ke bulan berikutnya
   const monthlyTrend: QuestionStatsData['monthlyTrend'] = []
   for (let i = 5; i >= 0; i--) {
     const d = new Date()
+    d.setDate(1)
     d.setMonth(d.getMonth() - i)
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
     monthlyTrend.push({ month: key, ...(byMonth[key] ?? { answered: 0, correct: 0 }) })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 
 type Category = { id: string; name: string; icon: string; color: string }
 type Question = {
@@ -86,9 +86,6 @@ export default function QuizEditor({
   const [newStageType, setNewStageType] = useState<StageType>('WAJIB')
 
   const activeStage = stages.find((s) => s.id === activeStageId) ?? null
-
-  // Soal yg sdh ada di semua stage (untuk exclude dari bank)
-  const allQuizQuestionIds = new Set(stages.flatMap((s) => s.questions.map((sq) => sq.question.id)))
 
   // Tambah stage baru
   const addStage = async () => {
@@ -203,9 +200,10 @@ export default function QuizEditor({
     setTimeout(() => setMessage(''), 3000)
   }
 
-  const filteredBank = useCallback(() => {
+  const filteredBank = useMemo(() => {
+    const quizQuestionIds = new Set(stages.flatMap((s) => s.questions.map((sq) => sq.question.id)))
     return bankQuestions.filter((q) => {
-      if (allQuizQuestionIds.has(q.id)) return false
+      if (quizQuestionIds.has(q.id)) return false
       if (filterCat && q.category.id !== filterCat) return false
       if (filterDiff && q.difficulty !== filterDiff) return false
       if (filterType && q.type !== filterType) return false
@@ -222,7 +220,6 @@ export default function QuizEditor({
       }
       return true
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bankQuestions, filterCat, filterDiff, filterType, filterQ, filterAcc, stages])
 
   return (
@@ -231,7 +228,7 @@ export default function QuizEditor({
       <div className="w-5/12 flex flex-col bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="p-3 border-b border-gray-100">
           <p className="font-semibold text-gray-800 text-sm mb-2">
-            Bank Soal ({filteredBank().length})
+            Bank Soal ({filteredBank.length})
           </p>
           <div className="space-y-2">
             <input
@@ -289,7 +286,7 @@ export default function QuizEditor({
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-gray-50">
-          {filteredBank().map((q) => (
+          {filteredBank.map((q) => (
             <div key={q.id} className="px-3 py-2.5 hover:bg-gray-50 flex items-start gap-2">
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-gray-800 line-clamp-2 leading-relaxed">{q.content}</p>
@@ -328,7 +325,7 @@ export default function QuizEditor({
               </button>
             </div>
           ))}
-          {filteredBank().length === 0 && (
+          {filteredBank.length === 0 && (
             <p className="text-center text-gray-400 text-xs py-10">Tidak ada soal yang cocok.</p>
           )}
         </div>

@@ -9,6 +9,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 **Tujuan:** Membuat codebase yang lebih robust, aman, dan maintainable sebelum menambah fitur baru.
 
 ### 1.1 Validasi Input dengan Zod
+
 - [x] Install dan konfigurasi `zod`
 - [x] Tambahkan schema validasi di semua API routes:
   - `POST /api/auth/register` — validasi email, panjang password, nama
@@ -19,6 +20,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 - [x] Kembalikan error message yang informatif ke client
 
 ### 1.2 Migrasi Database ke PostgreSQL
+
 - [x] Setup PostgreSQL lokal (atau pakai Supabase/Neon untuk cloud)
 - [x] Update `DATABASE_URL` di `.env`
 - [x] Update `datasource` di `prisma/schema.prisma` dari `sqlite` ke `postgresql`
@@ -26,6 +28,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 - [x] Uji semua fitur setelah migrasi
 
 ### 1.3 Tambahkan Tailwind CSS
+
 - [x] Install `tailwindcss`, `postcss`, `autoprefixer`
 - [x] Inisialisasi konfigurasi Tailwind
 - [x] Refactor styling inline di semua halaman ke Tailwind classes
@@ -33,6 +36,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 - [x] Prioritas halaman: login, register, competitions/index, quiz/[quizId]
 
 ### 1.4 Unit & Integration Testing
+
 - [x] Setup **Vitest** + **@testing-library/react**
 - [x] Tulis unit test untuk komponen:
   - `QuizCard.tsx`
@@ -49,6 +53,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 **Tujuan:** Modernisasi arsitektur agar lebih scalable dan menggunakan best practice terkini.
 
 ### 2.1 Migrasi ke Next.js App Router
+
 - [x] Upgrade Next.js ke versi 14+
 - [x] Pelajari App Router: `app/` directory, Server Components, `layout.tsx`
 - [x] Migrasi halaman satu per satu (mulai dari yang paling sederhana)
@@ -59,6 +64,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 > karena konflik Socket.io dengan App Router. Keputusan ini disengaja — lihat [Keputusan Router](#keputusan-router) di bawah.
 
 ### 2.2 Redis untuk Socket.io State
+
 - [x] Setup Redis (Upstash cloud)
 - [x] Install `@upstash/redis`
 - [x] Pindahkan in-memory room state di `socket.ts` ke Redis:
@@ -68,9 +74,11 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 - [x] Test skenario server restart — state harus tetap ada
 
 ### 2.3 Ganti Auth dengan NextAuth.js
+
 - [x] Install `next-auth`
 - [x] Setup Credentials Provider (email + password, untuk mempertahankan flow saat ini)
 - [x] Tambahkan OAuth provider (Google)
+- [x] Tambahkan OAuth provider (Facebook)
 - [x] Migrasi session dari JWT cookie manual ke NextAuth session
 - [x] Update semua `getServerSideProps` yang melakukan verifikasi token manual
 
@@ -81,6 +89,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 **Tujuan:** Menambah value aplikasi dengan fitur yang relevan untuk pengguna.
 
 ### 3.1 Hasil Match Real-time
+
 - [x] Tambahkan UI input skor di halaman `competitions/[id].tsx`
 - [x] Buat API route `PUT /api/competitions/[id]/matches/[matchId]` untuk update skor
 - [x] Broadcast update skor ke semua user yang melihat halaman lewat Socket.io
@@ -88,6 +97,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 - [x] Regenerasi bracket untuk babak berikutnya (single elimination)
 
 ### 3.2 Sistem Notifikasi
+
 - [x] Buat model `Notification` di Prisma schema
 - [x] Trigger notifikasi pada event:
   - Kompetisi yang diikuti dimulai
@@ -97,12 +107,14 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 - [x] Kirim notifikasi real-time via Socket.io ke user yang sedang online
 
 ### 3.3 History & Statistik
+
 - [x] Halaman `profile.tsx` diperluas: tampilkan riwayat kompetisi yang diikuti
 - [x] Statistik per user: total kompetisi, win rate, quiz score rata-rata
 - [x] Halaman statistik tim: performa tim di tiap kompetisi
 - [x] Leaderboard global: ranking user berdasarkan total poin/menang
 
 ### 3.4 Upload Gambar (Avatar)
+
 - [x] Setup file storage: Cloudinary
 - [x] Tambahkan field `avatarUrl` di model `User` dan `Team`
 - [x] Tambahkan komponen upload di halaman profil
@@ -115,16 +127,19 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 **Tujuan:** Memperdalam fitur inti dan mempersiapkan app untuk production.
 
 ### 4.1 Persistensi Skor Kuis
+
 - [x] Tambahkan model `QuizResult` di Prisma schema (userId, quizId, score, playedAt)
 - [x] Simpan skor ke database saat kuis selesai (dari socket handler `quiz-finished`)
 - [x] Tampilkan riwayat dan rata-rata skor kuis di halaman profil
 
 ### 4.2 Turnamen Kuis (Gabungan Kuis + Kompetisi)
+
 - [x] Tambahkan tipe kompetisi `QUIZ` — setiap match adalah sesi kuis multiplayer
 - [x] Integrasikan hasil kuis sebagai penentu pemenang match otomatis
 - [x] Timer per pertanyaan (countdown di UI kuis)
 
 ### 4.3 Production-Ready
+
 - [x] Deploy ke Vercel + Neon (PostgreSQL cloud) + Upstash (Redis cloud)
 - [x] Rate limiting di API endpoints kritis (register, login, upload)
 - [x] Error monitoring dengan Sentry
@@ -137,16 +152,19 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 **Tujuan:** Meningkatkan engagement antar pengguna.
 
 ### 5.1 Sistem Pertemanan / Follow
+
 - [x] Model `Follow` (followerId, followingId)
 - [x] Tombol follow di profil user / halaman leaderboard
 - [x] Feed aktivitas: kompetisi yang diikuti teman
 
 ### 5.2 Chat Kompetisi
+
 - [x] Chat room per kompetisi via Socket.io
 - [x] Tampilkan chat di halaman `competitions/[id]`
 - [x] Moderasi: admin bisa hapus pesan
 
 ### 5.3 Share Hasil
+
 - [x] Generate gambar hasil kompetisi (OG image) via Cloudinary
 - [x] Tombol share ke Twitter/X dan copy link
 
@@ -157,10 +175,12 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 **Tujuan:** Kontrol dan visibilitas platform untuk admin.
 
 ### 6.1 Statistik Platform
+
 - [x] Halaman `/admin` dengan metrik: total user, kompetisi aktif, match per hari
 - [x] Grafik sederhana (recharts)
 
 ### 6.2 Manajemen User
+
 - [x] Tabel user di admin dengan filter role
 - [x] Aksi: ban user (tambah field `banned` di User), reset password
 
@@ -173,6 +193,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 **Status saat ini: Pages Router.**
 
 Fase 2 sempat migrasi ke App Router, namun pada Jun 2026 auth dan halaman utama dikembalikan ke Pages Router karena:
+
 - Socket.io custom server tidak kompatibel dengan App Router middleware
 - `getServerSession` dengan `authOptions` dari `[...nextauth].ts` lebih mudah dipakai di `getServerSideProps`
 
@@ -184,15 +205,15 @@ Strategi jangka panjang: tetap Pages Router selama Socket.io masih jadi backbone
 
 Fitur-fitur berikut diimplementasikan selama pengembangan tetapi belum ada di roadmap asli. Detail lengkap ada di `CHANGELOG.md`.
 
-| Fitur | Selesai |
-|-------|---------|
-| Sistem manajemen soal kuis (bank soal, kategori, tingkat kesulitan) | 2 Jun 2026 |
-| Import soal massal dari file XLSX | 3 Jun 2026 |
-| Multi-stage quiz (kuis bertingkat dalam satu sesi) | 3 Jun 2026 |
-| Timer adaptif per tingkat kesulitan | 9 Jun 2026 |
-| Halaman paket soal untuk admin | 9 Jun 2026 |
-| Undangan peserta kompetisi via email (token 7 hari) | sebelum 9 Jun 2026 |
-| OAuth Google via NextAuth | sebelum 9 Jun 2026 |
+| Fitur                                                               | Selesai            |
+| ------------------------------------------------------------------- | ------------------ |
+| Sistem manajemen soal kuis (bank soal, kategori, tingkat kesulitan) | 2 Jun 2026         |
+| Import soal massal dari file XLSX                                   | 3 Jun 2026         |
+| Multi-stage quiz (kuis bertingkat dalam satu sesi)                  | 3 Jun 2026         |
+| Timer adaptif per tingkat kesulitan                                 | 9 Jun 2026         |
+| Halaman paket soal untuk admin                                      | 9 Jun 2026         |
+| Undangan peserta kompetisi via email (token 7 hari)                 | sebelum 9 Jun 2026 |
+| OAuth Google via NextAuth                                           | sebelum 9 Jun 2026 |
 
 ---
 
@@ -210,25 +231,25 @@ Fase 4–6 bisa dikerjakan per item sesuai prioritas.
 
 ## Status
 
-| Fase | Item | Status |
-|------|------|--------|
-| 1 | Validasi Input (Zod) | ✅ Selesai (31 Mei 2026) |
-| 1 | Migrasi ke PostgreSQL | ✅ Selesai (31 Mei 2026) |
-| 1 | Tailwind CSS | ✅ Selesai (31 Mei 2026) |
-| 1 | Testing (Vitest) | ✅ Selesai (31 Mei 2026) |
-| 1 | Amankan /api/dev/make-admin | ✅ Selesai (31 Mei 2026) |
-| 2 | Migrasi App Router | ✅ Selesai (1 Jun 2026) |
-| 2 | Redis untuk Socket state | ✅ Selesai (1 Jun 2026) |
-| 2 | NextAuth.js | ✅ Selesai (1 Jun 2026) |
-| 3 | Match real-time | ✅ Selesai (2 Jun 2026) |
-| 3 | Sistem notifikasi | ✅ Selesai (2 Jun 2026) |
-| 3 | History & statistik | ✅ Selesai (2 Jun 2026) |
-| 3 | Upload avatar | ✅ Selesai (2 Jun 2026) |
-| 4 | Persistensi skor kuis | ✅ Selesai (2 Jun 2026) |
-| 4 | Turnamen kuis | ✅ Selesai (2 Jun 2026) |
-| 4 | Production-ready (deploy, rate limit, Sentry, test) | ✅ Selesai (2 Jun 2026) |
-| 5 | Sistem pertemanan / follow | ✅ Selesai (2 Jun 2026) |
-| 5 | Chat kompetisi | ✅ Selesai (2 Jun 2026) |
-| 5 | Share hasil | ✅ Selesai (2 Jun 2026) |
-| 6 | Statistik platform (admin dashboard) | ✅ Selesai (2 Jun 2026) |
-| 6 | Manajemen user | ✅ Selesai (2 Jun 2026) |
+| Fase | Item                                                | Status                   |
+| ---- | --------------------------------------------------- | ------------------------ |
+| 1    | Validasi Input (Zod)                                | ✅ Selesai (31 Mei 2026) |
+| 1    | Migrasi ke PostgreSQL                               | ✅ Selesai (31 Mei 2026) |
+| 1    | Tailwind CSS                                        | ✅ Selesai (31 Mei 2026) |
+| 1    | Testing (Vitest)                                    | ✅ Selesai (31 Mei 2026) |
+| 1    | Amankan /api/dev/make-admin                         | ✅ Selesai (31 Mei 2026) |
+| 2    | Migrasi App Router                                  | ✅ Selesai (1 Jun 2026)  |
+| 2    | Redis untuk Socket state                            | ✅ Selesai (1 Jun 2026)  |
+| 2    | NextAuth.js                                         | ✅ Selesai (1 Jun 2026)  |
+| 3    | Match real-time                                     | ✅ Selesai (2 Jun 2026)  |
+| 3    | Sistem notifikasi                                   | ✅ Selesai (2 Jun 2026)  |
+| 3    | History & statistik                                 | ✅ Selesai (2 Jun 2026)  |
+| 3    | Upload avatar                                       | ✅ Selesai (2 Jun 2026)  |
+| 4    | Persistensi skor kuis                               | ✅ Selesai (2 Jun 2026)  |
+| 4    | Turnamen kuis                                       | ✅ Selesai (2 Jun 2026)  |
+| 4    | Production-ready (deploy, rate limit, Sentry, test) | ✅ Selesai (2 Jun 2026)  |
+| 5    | Sistem pertemanan / follow                          | ✅ Selesai (2 Jun 2026)  |
+| 5    | Chat kompetisi                                      | ✅ Selesai (2 Jun 2026)  |
+| 5    | Share hasil                                         | ✅ Selesai (2 Jun 2026)  |
+| 6    | Statistik platform (admin dashboard)                | ✅ Selesai (2 Jun 2026)  |
+| 6    | Manajemen user                                      | ✅ Selesai (2 Jun 2026)  |
