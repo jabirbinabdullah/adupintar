@@ -1,12 +1,26 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import SessionProviderWrapper from '@/components/SessionProviderWrapper'
+import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
 import '../styles/globals.css'
 
 export const metadata: Metadata = {
   title: 'Adu Pintar',
   description: 'Platform kuis multiplayer dan manajemen kompetisi',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Adu Pintar',
+  },
+  icons: {
+    apple: '/icons/icon-192.svg',
+  },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#2563eb',
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -16,9 +30,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="id">
       <body>
-        <SessionProviderWrapper session={session}>
-          {children}
-        </SessionProviderWrapper>
+        <SessionProviderWrapper session={session}>{children}</SessionProviderWrapper>
+        <ServiceWorkerRegister />
       </body>
     </html>
   )

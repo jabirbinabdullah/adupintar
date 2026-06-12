@@ -29,19 +29,20 @@ model User {
   avatarUrl String?
   banned    Boolean @default(false)
 
-  registrations   Registration[]
-  notifications   Notification[]
-  quizResults     QuizResult[]
-  following       Follow[]       @relation("Follower")
-  followers       Follow[]       @relation("Following")
-  activities      ActivityFeed[] @relation("ActivityActor")
-  chatMessages    ChatMessage[]
-  accounts        Account[]
-  sessions        Session[]
-  sentInvitations Invitation[]   @relation("SentInvitations")
-  createdQuestions Question[]    @relation("CreatedQuestions")
-  createdQuizzes   Quiz[]        @relation("CreatedQuizzes")
-  questionAnswers  QuestionAnswer[]
+  registrations     Registration[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  quizResults       QuizResult[]
+  following         Follow[]       @relation("Follower")
+  followers         Follow[]       @relation("Following")
+  activities        ActivityFeed[] @relation("ActivityActor")
+  chatMessages      ChatMessage[]
+  accounts          Account[]
+  sessions          Session[]
+  sentInvitations   Invitation[]   @relation("SentInvitations")
+  createdQuestions  Question[]     @relation("CreatedQuestions")
+  createdQuizzes    Quiz[]         @relation("CreatedQuizzes")
+  questionAnswers   QuestionAnswer[]
 }
 
 // ─── NextAuth OAuth tables ────────────────────────────────────────────────────
@@ -146,6 +147,19 @@ model Notification {
   user      User             @relation(fields: [userId], references: [id])
 
   @@index([userId, read])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Team {

@@ -1,12 +1,20 @@
 import prisma from './prisma'
+import { sendPushToUsers } from './webPush'
 import type { NotificationType } from '@prisma/client'
 import type { Server as ServerIO } from 'socket.io'
+
+const NOTIFICATION_TITLES: Record<NotificationType, string> = {
+  COMPETITION_STARTED: 'Kompetisi Dimulai',
+  MATCH_SCHEDULED: 'Pertandingan Dijadwalkan',
+  MATCH_FINISHED: 'Pertandingan Selesai',
+}
 
 export async function createNotifications(
   userIds: string[],
   type: NotificationType,
   message: string,
-  io?: ServerIO
+  io?: ServerIO,
+  pushUrl?: string
 ) {
   if (userIds.length === 0) return
 
@@ -14,10 +22,20 @@ export async function createNotifications(
     data: userIds.map((userId) => ({ userId, type, message })),
   })
 
-  // Push real-time ke user yang sedang online
-  if (io) {
-    for (const userId of userIds) {
-      io.to(`user:${userId}`).emit('new-notification', { type, message })
-    }
-  }
+  // Kirim real-time (Socket.io) dan web push secara paralel
+  await Promise.all([
+    io
+      ? Promise.all(
+          userIds.map((userId) => {
+            io.to(`user:${userId}`).emit('new-notification', { type, message })
+            return Promise.resolve()
+          })
+        )
+      : Promise.resolve(),
+    sendPushToUsers(userIds, {
+      title: NOTIFICATION_TITLES[type],
+      message,
+      url: pushUrl ?? '/',
+    }).catch(() => {}), // Push gagal tidak boleh menggagalkan flow utama
+  ])
 }
