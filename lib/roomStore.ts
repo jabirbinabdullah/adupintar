@@ -12,6 +12,7 @@ import redis from './redis'
 const TTL_SECONDS = 60 * 60 * 2 // 2 hours
 
 export type Player = { id: string; name: string; userId?: string }
+export type Spectator = { id: string; userId?: string; name?: string }
 export type Scores = Record<string, number>
 
 // Soal yang tersimpan di room state (jawaban disertakan untuk penilaian server-side)
@@ -38,6 +39,7 @@ export type Room = {
   timePerQuestion?: number
   questions?: RoomQuestion[] // dimuat saat start-quiz dari DB
   answeredInCurrent?: string[] // socketId yang sudah menjawab soal saat ini
+  spectators?: Spectator[]
 }
 
 const key = (quizId: string) => `room:${quizId}`

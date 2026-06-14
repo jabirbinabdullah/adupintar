@@ -27,8 +27,7 @@ type EnrichedStanding = {
   registration: EnrichedRegistration
 }
 
-const getName = (p: EnrichedRegistration | null) =>
-  p?.user?.name ?? p?.team?.name ?? 'TBD'
+const getName = (p: EnrichedRegistration | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
 
 const getAvatar = (p: EnrichedRegistration | null) =>
   p?.user?.avatarUrl ?? p?.team?.avatarUrl ?? null
@@ -77,14 +76,11 @@ function MatchCard({
   const sendUpdate = async (payload: Record<string, unknown>) => {
     setSaving(true)
     setError('')
-    const res = await fetch(
-      `/api/competitions/${competitionId}/matches/${match.id}`,
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }
-    )
+    const res = await fetch(`/api/competitions/${competitionId}/matches/${match.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
     setSaving(false)
     if (!res.ok) {
       const data = await res.json()
@@ -94,19 +90,14 @@ function MatchCard({
     setOpen(false)
   }
 
-  const handleStart = () =>
-    sendUpdate({ status: 'IN_PROGRESS', score1: 0, score2: 0 })
+  const handleStart = () => sendUpdate({ status: 'IN_PROGRESS', score1: 0, score2: 0 })
 
   const handleFinishElimination = (winnerId: string) =>
     sendUpdate({ status: 'FINISHED', score1, score2, winnerId })
 
   const handleFinishRoundRobin = () => {
     const winnerId =
-      score1 > score2
-        ? match.participant1Id
-        : score2 > score1
-        ? match.participant2Id
-        : null
+      score1 > score2 ? match.participant1Id : score2 > score1 ? match.participant2Id : null
     sendUpdate({ status: 'FINISHED', score1, score2, winnerId })
   }
 
@@ -121,9 +112,7 @@ function MatchCard({
               {match.score1 ?? 0} — {match.score2 ?? 0}
             </span>
           )}
-          {match.status === 'PENDING' && (
-            <span className="text-gray-400 text-xs mx-1">vs</span>
-          )}
+          {match.status === 'PENDING' && <span className="text-gray-400 text-xs mx-1">vs</span>}
           <span>{p2Name}</span>
           <Avatar name={p2Name} url={getAvatar(match.participant2)} size={24} />
         </div>
@@ -137,7 +126,9 @@ function MatchCard({
           {!match.winnerId && match.status === 'FINISHED' && (
             <span className="text-xs text-gray-500 font-medium">Seri</span>
           )}
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor[match.status]}`}>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor[match.status]}`}
+          >
             {statusLabel[match.status]}
           </span>
           {canEdit && (
@@ -153,9 +144,7 @@ function MatchCard({
 
       {open && canEdit && (
         <div className="mt-3 pt-3 border-t border-gray-100">
-          {error && (
-            <p className="text-xs text-red-600 mb-2">{error}</p>
-          )}
+          {error && <p className="text-xs text-red-600 mb-2">{error}</p>}
 
           {match.status === 'PENDING' && !isQuiz && (
             <button
@@ -181,12 +170,20 @@ function MatchCard({
           )}
 
           {match.status === 'IN_PROGRESS' && isQuiz && (
-            <button
-              onClick={() => router.push(`/quiz/${match.id}?matchId=${match.id}`)}
-              className="text-sm px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
-            >
-              Gabung Kuis
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => router.push(`/quiz/${match.id}?matchId=${match.id}`)}
+                className="text-sm px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
+              >
+                Gabung Kuis
+              </button>
+              <button
+                onClick={() => router.push(`/quiz/${match.id}/spectate`)}
+                className="text-sm px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg flex items-center gap-1"
+              >
+                <span>👁</span> Tonton Live
+              </button>
+            </div>
           )}
 
           {match.status === 'IN_PROGRESS' && (
@@ -260,21 +257,25 @@ function LeagueTable({ standings }: { standings: EnrichedStanding[] }) {
         <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
           <tr>
             {['Tim/Peserta', 'Main', 'M', 'S', 'K', 'Poin'].map((h) => (
-              <th key={h} className="px-4 py-2 text-left">{h}</th>
+              <th key={h} className="px-4 py-2 text-left">
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">
-          {[...standings].sort((a, b) => b.points - a.points).map((s) => (
-            <tr key={s.id} className="hover:bg-gray-50">
-              <td className="px-4 py-3 font-medium text-gray-800">{getName(s.registration)}</td>
-              <td className="px-4 py-3 text-gray-600">{s.played}</td>
-              <td className="px-4 py-3 text-green-600 font-medium">{s.wins}</td>
-              <td className="px-4 py-3 text-gray-500">{s.draws}</td>
-              <td className="px-4 py-3 text-red-500">{s.losses}</td>
-              <td className="px-4 py-3 font-bold text-brand-600">{s.points}</td>
-            </tr>
-          ))}
+          {[...standings]
+            .sort((a, b) => b.points - a.points)
+            .map((s) => (
+              <tr key={s.id} className="hover:bg-gray-50">
+                <td className="px-4 py-3 font-medium text-gray-800">{getName(s.registration)}</td>
+                <td className="px-4 py-3 text-gray-600">{s.played}</td>
+                <td className="px-4 py-3 text-green-600 font-medium">{s.wins}</td>
+                <td className="px-4 py-3 text-gray-500">{s.draws}</td>
+                <td className="px-4 py-3 text-red-500">{s.losses}</td>
+                <td className="px-4 py-3 font-bold text-brand-600">{s.points}</td>
+              </tr>
+            ))}
         </tbody>
       </table>
     </div>
@@ -334,16 +335,17 @@ export default function MatchLiveView({
   }, [competitionId, format])
 
   const handleMatchUpdated = (updated: EnrichedMatch) => {
-    setMatches((prev) =>
-      prev.map((m) => (m.id === updated.id ? updated : m))
-    )
+    setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
   }
 
   // Kelompokkan match per babak
-  const rounds = matches.reduce((acc, m) => {
-    ;(acc[m.round] = acc[m.round] ?? []).push(m)
-    return acc
-  }, {} as Record<number, EnrichedMatch[]>)
+  const rounds = matches.reduce(
+    (acc, m) => {
+      ;(acc[m.round] = acc[m.round] ?? []).push(m)
+      return acc
+    },
+    {} as Record<number, EnrichedMatch[]>
+  )
 
   return (
     <div className="space-y-6">

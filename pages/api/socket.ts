@@ -205,8 +205,49 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
       }
     )
 
+    // ── join-spectator ────────────────────────────────────────────────────────
+    socket.on('join-spectator', async ({ quizId, name }: { quizId: string; name?: string }) => {
+      socket.data.isSpectator = true
+      currentRoomId = quizId
+      socket.join(quizId)
+      socket.join(`spectator:${quizId}`)
+
+      const room = await getOrCreateRoom(quizId)
+      if (!room.spectators) room.spectators = []
+      room.spectators.push({
+        id: socket.id,
+        userId: (socket.data.userId as string | undefined) ?? undefined,
+        name,
+      })
+      await updateRoom(quizId, () => room)
+
+      io.to(quizId).emit('update-spectator-count', room.spectators.length)
+
+      // Kirim snapshot state saat ini ke spectator baru
+      if (room.quizEnded) {
+        socket.emit('quiz-finished', room.scores)
+        socket.emit('update-player-list', room.players)
+        socket.emit('update-scores', room.scores)
+      } else if (room.questions && room.currentQuestionIndex >= 0) {
+        socket.emit('quiz-started', {
+          timePerQuestion: room.timePerQuestion ?? 30,
+          totalQuestions: room.questions.length,
+        })
+        socket.emit('update-player-list', room.players)
+        socket.emit('update-scores', room.scores)
+        socket.emit('new-question', {
+          ...forClient(room.questions[room.currentQuestionIndex]),
+          index: room.currentQuestionIndex,
+          total: room.questions.length,
+        })
+      } else {
+        socket.emit('update-player-list', room.players)
+      }
+    })
+
     // ── start-quiz ────────────────────────────────────────────────────────────
     socket.on('start-quiz', async ({ quizId, quizDbId }: { quizId: string; quizDbId?: string }) => {
+      if (socket.data.isSpectator) return
       const room = await getRoom(quizId)
       if (!room || room.quizEnded) return
 
@@ -280,6 +321,7 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
         answerIndex: number
         timeSpent?: number
       }) => {
+        if (socket.data.isSpectator) return
         const room = await getRoom(quizId)
         if (!room || !room.questions || room.currentQuestionIndex === -1 || room.quizEnded) return
 
@@ -348,8 +390,19 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
 
     // ── next-question ─────────────────────────────────────────────────────────
     socket.on('next-question', async (quizId: string) => {
+      if (socket.data.isSpectator) return
       const room = await getRoom(quizId)
       if (!room || !room.questions || room.quizEnded) return
+
+      // Ungkap jawaban soal saat ini ke spectator sebelum advance
+      const currentQ = room.questions[room.currentQuestionIndex]
+      if (currentQ) {
+        io.to(`spectator:${quizId}`).emit('question-reveal', {
+          questionIndex: room.currentQuestionIndex,
+          correctAnswer: currentQ.correctAnswer,
+          explanation: currentQ.explanation,
+        })
+      }
 
       const nextIndex = room.currentQuestionIndex + 1
       if (nextIndex < room.questions.length) {
@@ -419,6 +472,13 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
       if (!currentRoomId) return
       const room = await getRoom(currentRoomId)
       if (!room) return
+
+      if (socket.data.isSpectator) {
+        room.spectators = (room.spectators ?? []).filter((s) => s.id !== socket.id)
+        await updateRoom(currentRoomId, () => room)
+        io.to(currentRoomId).emit('update-spectator-count', room.spectators.length)
+        return
+      }
 
       delete room.scores[socket.id]
       room.players = room.players.filter((p) => p.id !== socket.id)

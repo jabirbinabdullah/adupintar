@@ -33,6 +33,17 @@ export default function QuizPage() {
   const [timePerQuestion, setTimePerQuestion] = useState(30)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [questionTimeLimit, setQuestionTimeLimit] = useState<number | null>(null)
+  const [spectatorCount, setSpectatorCount] = useState(0)
+  const [linkCopied, setLinkCopied] = useState(false)
+
+  const spectatorUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/quiz/${quizId}/spectate` : ''
+
+  const copySpectatorLink = async () => {
+    await navigator.clipboard.writeText(spectatorUrl)
+    setLinkCopied(true)
+    setTimeout(() => setLinkCopied(false), 2000)
+  }
 
   useEffect(() => {
     if (!socket) return
@@ -58,6 +69,7 @@ export default function QuizPage() {
       setScores(s)
       setGameState('finished')
     })
+    socket.on('update-spectator-count', (count: number) => setSpectatorCount(count))
     return () => {
       ;[
         'update-player-list',
@@ -66,6 +78,7 @@ export default function QuizPage() {
         'update-scores',
         'answer-result',
         'quiz-finished',
+        'update-spectator-count',
       ].forEach((e) => socket.off(e))
     }
   }, [socket])
@@ -109,9 +122,17 @@ export default function QuizPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-2xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-gray-900 pb-4 border-b border-gray-200 mb-6 text-center">
-          Kuis: <span className="text-brand-600">{quizId}</span>
-        </h1>
+        <div className="flex items-center justify-between pb-4 border-b border-gray-200 mb-6">
+          <h1 className="text-2xl font-bold text-gray-900 text-center flex-1">
+            Kuis: <span className="text-brand-600">{quizId}</span>
+          </h1>
+          {spectatorCount > 0 && (
+            <span className="text-xs text-gray-400 flex items-center gap-1">
+              <span>👁</span>
+              <span>{spectatorCount} menonton</span>
+            </span>
+          )}
+        </div>
 
         {gameState === 'lobby' && (
           <div className="space-y-6">
@@ -158,6 +179,40 @@ export default function QuizPage() {
                 ))}
               </ul>
             </div>
+
+            {hasJoined && (
+              <div className="bg-gray-50 border border-dashed border-gray-300 rounded-2xl p-4 text-center space-y-2">
+                <p className="text-xs text-gray-500">
+                  Ajak orang lain menonton kuis ini secara live
+                </p>
+                <button
+                  onClick={copySpectatorLink}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700 border border-brand-200 bg-white hover:bg-brand-50 rounded-lg px-3 py-1.5 transition-colors"
+                >
+                  {linkCopied ? (
+                    <>✓ Link disalin!</>
+                  ) : (
+                    <>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-4 h-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+                        />
+                      </svg>
+                      Salin Link Penonton
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
 
             {isHost && hasJoined && (
               <div className="text-center">
