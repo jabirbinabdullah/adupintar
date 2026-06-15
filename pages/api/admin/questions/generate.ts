@@ -2,7 +2,6 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import Anthropic from '@anthropic-ai/sdk'
 import { z } from 'zod'
 
 const requestSchema = z.object({
@@ -56,45 +55,64 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         : `- Setiap soal dijawab dengan teks singkat (1-5 kata)
 - "correctAnswer" berisi jawaban yang diterima`
 
-  const prompt = `Kamu adalah pembuat soal kuis profesional berbahasa Indonesia.
-Buat ${count} soal kuis bertipe ${typeLabel} tentang topik: "${topic}".
+  const userPrompt = `Buat ${count} soal kuis bertipe ${typeLabel} tentang topik: "${topic}".
 Kategori: ${category.name}. Tingkat kesulitan: ${diffLabel}.
 
 ${typeInstructions}
 
-Kembalikan HANYA JSON array berikut (tanpa teks lain):
-[
-  {
-    "content": "teks soal di sini",
-    ${type === 'MULTIPLE_CHOICE' ? '"options": ["Opsi A", "Opsi B", "Opsi C", "Opsi D"],' : ''}
-    "correctAnswer": "${type === 'MULTIPLE_CHOICE' ? 'A/B/C/D' : type === 'TRUE_FALSE' ? 'Benar/Salah' : 'jawaban'}",
-    "explanation": "penjelasan singkat mengapa jawaban ini benar",
-    "points": ${difficulty === 'EASY' ? 1 : difficulty === 'MEDIUM' ? 2 : 3}
-  }
-]
+Kembalikan JSON dengan format berikut:
+{
+  "soal": [
+    {
+      "content": "teks soal di sini",
+      ${type === 'MULTIPLE_CHOICE' ? '"options": ["Opsi A", "Opsi B", "Opsi C", "Opsi D"],' : ''}
+      "correctAnswer": "${type === 'MULTIPLE_CHOICE' ? 'A/B/C/D' : type === 'TRUE_FALSE' ? 'Benar/Salah' : 'jawaban'}",
+      "explanation": "penjelasan singkat mengapa jawaban ini benar",
+      "points": ${difficulty === 'EASY' ? 1 : difficulty === 'MEDIUM' ? 2 : 3}
+    }
+  ]
+}
 
-Pastikan soal:
-- Relevan dengan topik dan kategori
-- Akurat secara faktual
-- Menggunakan bahasa Indonesia yang baik dan benar
-- Tidak ambigu`
+Pastikan soal relevan, akurat secara faktual, menggunakan bahasa Indonesia yang baik, dan tidak ambigu.`
 
   try {
-    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-
-    const message = await client.messages.create({
-      model: 'claude-opus-4-8',
-      max_tokens: 4096,
-      messages: [{ role: 'user', content: prompt }],
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: 'deepseek-chat',
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Kamu adalah pembuat soal kuis profesional berbahasa Indonesia. Kembalikan HANYA JSON sesuai format yang diminta, tanpa teks lain.',
+          },
+          { role: 'user', content: userPrompt },
+        ],
+        response_format: { type: 'json_object' },
+        temperature: 0.7,
+      }),
     })
 
-    const rawText = message.content[0]?.type === 'text' ? message.content[0].text : ''
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}))
+      console.error('[deepseek generate]', err)
+      return res.status(502).json({ error: 'DeepSeek API error. Coba lagi.' })
+    }
 
-    // Ekstrak JSON dari respons
-    const jsonMatch = rawText.match(/\[[\s\S]*\]/)
-    if (!jsonMatch) return res.status(500).json({ error: 'Format respons AI tidak valid' })
+    const data = (await response.json()) as {
+      choices: Array<{ message: { content: string } }>
+    }
+    const content = data.choices[0]?.message?.content ?? ''
+    const parsed2 = JSON.parse(content) as { soal: Array<Record<string, unknown>> }
+    const rawQuestions = parsed2.soal
 
-    const rawQuestions = JSON.parse(jsonMatch[0]) as Array<Record<string, unknown>>
+    if (!Array.isArray(rawQuestions)) {
+      return res.status(500).json({ error: 'Format respons AI tidak valid' })
+    }
 
     // Normalisasi ke format internal
     const questions: GeneratedQuestion[] = rawQuestions.map((q) => {
