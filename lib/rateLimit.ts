@@ -13,11 +13,19 @@ export interface RateLimitResult {
   resetAt: number
 }
 
+const redisConfigured = !!(
+  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+)
+
 export async function rateLimit(
   key: string,
   limit: number,
   windowSeconds: number
 ): Promise<RateLimitResult> {
+  if (!redisConfigured) {
+    return { success: true, remaining: limit, resetAt: Date.now() + windowSeconds * 1000 }
+  }
+
   const now = Date.now()
   const windowStart = now - windowSeconds * 1000
   const redisKey = `rl:${key}`
@@ -38,7 +46,10 @@ export async function rateLimit(
   }
 }
 
-export function rateLimitKey(req: { headers: { [key: string]: string | string[] | undefined } }, prefix: string): string {
+export function rateLimitKey(
+  req: { headers: { [key: string]: string | string[] | undefined } },
+  prefix: string
+): string {
   const forwarded = req.headers['x-forwarded-for']
   const ip = Array.isArray(forwarded) ? forwarded[0] : (forwarded?.split(',')[0] ?? 'unknown')
   return `${prefix}:${ip}`
