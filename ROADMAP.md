@@ -186,6 +186,41 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 
 ---
 
+## Fase 7 — Engagement & Retensi
+
+**Tujuan:** Menjaga user tetap terhubung ke platform di luar sesi browser, dan mengevaluasi jalur monetisasi.
+
+### 7.1 Notifikasi Push
+
+- [x] Web Push API berbasis VAPID (`lib/webPush.ts`)
+- [x] Model `PushSubscription` + endpoint subscribe/unsubscribe
+- [x] Toggle aktif/nonaktif di UI (`components/PushNotificationToggle.tsx`)
+- [x] Integrasi ke `createNotifications` — kirim Socket.io + push secara paralel
+
+### 7.2 Mobile PWA
+
+- [x] Manifest + ikon
+- [x] Service worker: cache-first aset, skip API/socket, fallback offline
+- [x] Halaman `/offline`
+
+### 7.3 Monetisasi
+
+- [ ] Model entry fee kompetisi via Midtrans — **di-skip untuk saat ini** (2026-07-29), belum ada tanggal pengerjaan berikutnya
+
+### Fitur tambahan Fase 7 (di luar rencana awal)
+
+Dikerjakan sekaligus dengan item 7.1–7.2, belum direncanakan sebelumnya:
+
+- [x] Mode spectator kuis real-time (`/quiz/[quizId]/spectate`)
+- [x] Generate soal otomatis dengan AI (DeepSeek API) di halaman admin soal
+- [x] Halaman detail kompetisi admin (peserta, match, klasemen), jadwal match, dan koreksi hasil match
+- [x] Broadcast pengumuman kompetisi + export XLSX + live scoreboard
+- [x] Statistik performa soal (log jawaban, accuracy rate, tren bulanan)
+- [x] Perbaikan keamanan: ban check aktif per refresh session, CSPRNG untuk reset password, validasi JWT pada handshake Socket.io
+- [x] Dev tooling: Husky, commitlint, CI, Dependabot, coverage threshold
+
+---
+
 ---
 
 ## Keputusan Router
@@ -203,7 +238,7 @@ Strategi jangka panjang: tetap Pages Router selama Socket.io masih jadi backbone
 
 ## Fitur di Luar Roadmap Awal
 
-Fitur-fitur berikut diimplementasikan selama pengembangan tetapi belum ada di roadmap asli. Detail lengkap ada di `CHANGELOG.md`.
+Fitur-fitur berikut diimplementasikan selama pengembangan tetapi belum ada di roadmap asli. Detail lengkap ada di `CHANGELOG.md`. Untuk fitur tambahan pasca-Fase 6, lihat subseksi "Fitur tambahan Fase 7" di atas.
 
 | Fitur                                                               | Selesai            |
 | ------------------------------------------------------------------- | ------------------ |
@@ -220,12 +255,12 @@ Fitur-fitur berikut diimplementasikan selama pengembangan tetapi belum ada di ro
 ## Urutan Prioritas
 
 ```
-Fase 1 (Fondasi)  →  Fase 2 (Arsitektur)  →  Fase 3 (Fitur)  →  Fase 4 (Polish)  →  Fase 5 & 6
-   ~3-4 minggu          ~4-6 minggu             ~4-6 minggu         ~3-4 minggu        bebas
+Fase 1 (Fondasi)  →  Fase 2 (Arsitektur)  →  Fase 3 (Fitur)  →  Fase 4 (Polish)  →  Fase 5 & 6  →  Fase 7
+   ~3-4 minggu          ~4-6 minggu             ~4-6 minggu         ~3-4 minggu        bebas         bebas
 ```
 
 Selesaikan Fase 1 sepenuhnya sebelum masuk Fase 2. Fase 3 bisa dikerjakan item per item tanpa urutan ketat.
-Fase 4–6 bisa dikerjakan per item sesuai prioritas.
+Fase 4–6 bisa dikerjakan per item sesuai prioritas. Fase 7 (7.1–7.2) sudah selesai; 7.3 (monetisasi) di-skip sampai ada keputusan lanjut.
 
 ---
 
@@ -253,3 +288,6 @@ Fase 4–6 bisa dikerjakan per item sesuai prioritas.
 | 5    | Share hasil                                         | ✅ Selesai (2 Jun 2026)  |
 | 6    | Statistik platform (admin dashboard)                | ✅ Selesai (2 Jun 2026)  |
 | 6    | Manajemen user                                      | ✅ Selesai (2 Jun 2026)  |
+| 7    | Notifikasi push                                     | ✅ Selesai (12 Jun 2026) |
+| 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026) |
+| 7    | Monetisasi (entry fee via Midtrans)                 | ⏭️ Di-skip (29 Jul 2026) |
