@@ -9,9 +9,48 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ---
 
+## [1.2.0] — 2026-07-29
+
+### Ditambahkan
+
+- **Halaman detail kompetisi admin** — `/admin/competitions/[id]` menampilkan peserta, match per babak/ronde, klasemen Round Robin, dan info paket kuis; tabel daftar kompetisi dapat diklik langsung ke halaman ini.
+- **Jadwal match** — field `scheduledAt` pada model `Match`; admin dapat mengatur tanggal & jam per match, notifikasi `MATCH_SCHEDULED` otomatis terkirim ke kedua pihak.
+- **Koreksi hasil match** — admin dapat override skor match yang sudah `FINISHED` (force override); standing Round Robin dibalik dulu sebelum skor baru diterapkan agar klasemen tetap konsisten, notifikasi dikirim ulang dengan prefix `[Koreksi]`.
+- **Broadcast pengumuman** — admin dapat mengirim notifikasi massal ke seluruh peserta kompetisi (user & anggota tim), tampil sebagai banner real-time via Socket.io di halaman kompetisi.
+- **Export XLSX kompetisi** — unduh workbook 4 sheet (info kompetisi, daftar peserta, hasil match, klasemen) dari halaman detail admin.
+- **Live scoreboard** — halaman `/competitions/[id]/scoreboard` full screen dark mode untuk proyektor/venue, update real-time via Socket.io, banner pengumuman, highlight babak aktif.
+- **Statistik performa soal** — model `QuestionAnswer` mencatat setiap jawaban (isCorrect, timeSpent, competitionId); counter `timesAnswered`/`timesCorrect` di `Question`; endpoint `GET /api/admin/questions/[id]/stats` (accuracy rate, rata-rata waktu jawab, tren bulanan); panel statistik dan badge akurasi di halaman edit soal & quiz editor.
+- **Mode spectator kuis real-time** — penonton dapat bergabung ke sesi kuis tanpa ikut bermain lewat halaman `/quiz/[quizId]/spectate`; host mendapat link berbagi dan counter penonton live.
+- **Generate soal otomatis dengan AI** — admin dapat men-generate soal berdasarkan topik, kategori, tipe, dan tingkat kesulitan; hasil dapat direview/diedit sebelum disimpan ke bank soal (via DeepSeek API).
+- **Mobile PWA** — manifest, ikon, service worker dengan cache-first aset dan fallback offline (`/offline`).
+- **Notifikasi push web** — Web Push API berbasis VAPID; model `PushSubscription`; toggle aktif/nonaktif di UI; notifikasi terkirim paralel lewat Socket.io dan push saat user offline.
+
+### Diubah
+
+- **OAuthIcons** — ikon Google & Facebook yang sebelumnya terduplikasi di halaman login/register diekstrak ke `components/OAuthIcons.tsx`.
+- **Pesan error OAuth** login/register kini spesifik per kode error, bukan pesan generik.
+- **Perhitungan waktu jawab kuis** kini dihitung dari `timeLimit` per soal untuk akurasi yang lebih tepat.
+- Provider AI generate soal direfactor dari Anthropic SDK ke **DeepSeek API** (fetch langsung, tanpa dependency tambahan).
+
+### Diperbaiki
+
+- **Keamanan auth** — status banned user kini dicek ulang dari database setiap refresh token (bukan hanya saat sign-in pertama), sehingga ban dari admin berlaku segera.
+- **Reset password admin** — password sementara kini digenerate dengan `crypto.randomBytes()` (CSPRNG), menggantikan `Math.random()` yang dapat diprediksi.
+- **Validasi session Socket.io** — handshake kini memverifikasi JWT NextAuth.
+
+### Infrastruktur
+
+- Dev tooling: Husky pre-commit (lint-staged), commitlint (Conventional Commits), CI GitHub Actions (lint → type-check → security audit → test), Dependabot mingguan, issue & PR template.
+- Coverage threshold di `vitest.config.ts` (lines/functions/statements 50%, branches 40%).
+- Integration test baru: lifecycle kompetisi (`start`, `finish`), hasil match, import XLSX, dan undangan peserta.
+- Tiga subagent Claude Code (`api-dev`, `frontend-dev`, `db-admin`) ditambahkan untuk mempercepat pengembangan.
+
+---
+
 ## [1.1.0] — 2026-06-09
 
 ### Ditambahkan
+
 - **Timer adaptif per tingkat kesulitan** — soal EASY/MEDIUM/HARD punya batas waktu berbeda; dapat dikonfigurasi per stage kuis.
 - **Halaman paket soal** — admin dapat melihat, membuat, dan mengelola paket soal dari halaman `/admin/quizzes`.
 - **Migrasi auth ke Pages Router** — setelah konflik Socket.io dengan App Router, `[...nextauth].ts` dipindahkan kembali ke `pages/api/auth/`.
@@ -21,6 +60,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 ## [1.0.0] — 2026-06-03
 
 ### Ditambahkan
+
 - **Multi-stage quiz** — satu sesi kuis dapat terdiri dari beberapa stage dengan pool soal, timer, dan poin berbeda per stage.
 - **Import soal massal dari XLSX** — admin dapat mengunggah file Excel berisi soal (kolom: `content`, `type`, `difficulty`, `points`, `category`, `option_a`–`option_d`, `correct_answer`, `explanation`, `tags`). Laporan per-baris dikembalikan (ok/error).
 - **Template XLSX** — endpoint `GET /api/admin/questions/template` mengunduh template siap pakai.
@@ -30,6 +70,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 - **OAuth Google** — login dengan akun Google via NextAuth Credentials + Google Provider.
 
 ### Diubah
+
 - Auth dipindahkan ke NextAuth.js (sebelumnya JWT manual di cookie).
 - Database migrasi dari SQLite ke PostgreSQL (Neon).
 - Semua API routes menggunakan validasi Zod.
@@ -37,6 +78,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 - Redis (Upstash) digunakan untuk state Socket.io room.
 
 ### Infrastruktur
+
 - Deploy ke Vercel + Neon + Upstash.
 - Rate limiting di endpoint register, login, dan upload.
 - Error monitoring dengan Sentry.
@@ -49,6 +91,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 Rilis awal hasil `e56625e` — sistem kompetisi dasar, autentikasi manual JWT, kuis real-time Socket.io, SQLite.
 
 ### Fitur awal
+
 - Register & login dengan JWT cookie manual.
 - Buat dan daftar kompetisi (individu & tim).
 - Sesi kuis multiplayer real-time via Socket.io.
