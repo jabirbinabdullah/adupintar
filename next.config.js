@@ -1,8 +1,15 @@
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- next.config.js dimuat sebagai CommonJS oleh Next.js
 const { withSentryConfig } = require('@sentry/nextjs')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
+      { protocol: 'https', hostname: 'api.dicebear.com' },
+    ],
+  },
 }
 
 module.exports = withSentryConfig(nextConfig, {
