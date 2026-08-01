@@ -219,6 +219,77 @@ Dikerjakan sekaligus dengan item 7.1–7.2, belum direncanakan sebelumnya:
 - [x] Perbaikan keamanan: ban check aktif per refresh session, CSPRNG untuk reset password, validasi JWT pada handshake Socket.io
 - [x] Dev tooling: Husky, commitlint, CI, Dependabot, coverage threshold
 
+> **Catatan (1 Agu 2026):** Item 7.3 (monetisasi entry fee via Midtrans) direvisi menjadi bagian dari
+> strategi freemium hybrid yang lebih luas — lihat [Fase 8.4](#84-monetisasi-freemium-hybrid-revisi-73).
+
+---
+
+## Fase 8 — Gamifikasi, Personalisasi AI & Komunitas
+
+**Tujuan:** Naikkan retensi dan engagement dengan mekanik yang terbukti efektif di platform sejenis, memperdalam fitur AI yang sudah ada jadi personalisasi, dan membuka jalur pertumbuhan lewat konten komunitas — tanpa mengulang kesalahan monetisasi single-channel yang menjatuhkan kompetitor sejenis.
+
+Roadmap ini disusun berdasarkan kajian kompetitor (31 Jul – 1 Agu 2026): Kahoot, Quizizz, Blooket, Gimkit, Duolingo, Challonge/Toornament, Sporcle, serta studi kegagalan QuizUp dan HQ Trivia. Ringkasan kajian ada di subsection [Dasar Riset](#dasar-riset-fase-8) di bawah.
+
+### 8.1 Sistem Gamifikasi & Retensi (XP, Streak, Liga Mingguan)
+
+Terinspirasi dari mekanik Duolingo — streak (loss-aversion) terbukti menaikkan retensi hari-30 hingga 2.4x pada user dengan streak 7+ hari, dan liga mingguan dengan matchmaking berbasis aktivitas (bukan skill absolut) menaikkan penyelesaian sesi ~25%.
+
+- [ ] Model Prisma baru: `UserXp` (userId, totalXp), `XpLog` (source, amount, createdAt), `Streak` (userId, currentStreak, longestStreak, lastActiveDate), `Achievement` + `UserAchievement`
+- [ ] Liga mingguan: cohort otomatis berdasarkan band XP — reuse pola `LeagueStanding` yang sudah ada, tambah `periodStart`/`periodEnd` untuk siklus mingguan
+- [ ] Reminder streak via push sebelum streak hilang di hari berjalan (reuse `lib/webPush.ts`, `lib/notifications.ts`)
+- [ ] Komponen UI: `XpBar`, `StreakIndicator`, `LeagueTable`, `AchievementGrid` — integrasi ke `app/profile/` dan `app/leaderboard/`
+- [ ] API routes: `pages/api/gamification/xp.ts`, `.../streaks.ts`, `.../leagues.ts`, `.../achievements.ts`
+- [ ] Broadcast hasil liga mingguan via Socket.io
+
+### 8.2 AI & Personalisasi Lanjutan
+
+Perluasan dari fitur generate-soal AI (DeepSeek) yang sudah ada — rule-based berbasis data `QuestionAnswer` yang sudah dikumpulkan, bukan full adaptive-testing engine (IRT) dari nol.
+
+- [ ] Refactor client DeepSeek jadi reusable di `lib/ai.ts` (saat ini terikat ke satu endpoint generate-soal admin)
+- [ ] Hint otomatis AI setelah user jawab salah (bukan langsung kasih kunci jawaban)
+- [ ] Rekomendasi latihan personal berbasis agregasi `QuestionAnswer` existing (kategori/soal yang sering salah)
+- [ ] Ringkasan performa mingguan AI-generated dikirim via notifikasi (reuse `lib/notifications.ts` + push)
+- [ ] AI insight bersifat **opt-in** — tidak mengubah default privasi user
+
+### 8.3 Komunitas & Konten Buatan Pengguna (Discovery Kuis Publik)
+
+Terinspirasi dari Sporcle — library besar + konten komunitas jadi motor pertumbuhan jangka panjang, bukan cuma konten dari admin.
+
+- [ ] Field baru di model `Quiz`/paket soal: `isPublic`, kepemilikan eksplisit (`authorId`)
+- [ ] Model baru `QuizRating` (userId, quizId, rating, comment opsional) atau like-count sederhana
+- [ ] Halaman discovery publik: `app/quiz/discover/` — filter kategori, sort populer/rating/terbaru
+- [ ] Moderasi: admin bisa unpublish/flag kuis publik (reuse pola moderasi chat kompetisi di Fase 5.2)
+- [ ] Rate limit submit rating (reuse `lib/rateLimit.ts`)
+
+### 8.4 Monetisasi Freemium Hybrid (Revisi 7.3)
+
+QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa layer monetisasi lain. Tren edtech 2026 menunjukkan model hybrid (freemium + subscription) lebih tahan lama dibanding single-channel.
+
+- [ ] Tier gratis vs **Langganan Organizer** (batas kompetisi aktif/bulan untuk tier gratis; unlimited + export XLSX lanjutan + branding kustom untuk tier berbayar)
+- [ ] Entry fee per-kompetisi tetap tersedia sebagai opsi tambahan (bukan wajib) via Midtrans, khusus kompetisi berhadiah — melanjutkan rencana 7.3 awal sebagai pelengkap, bukan satu-satunya jalur monetisasi
+- [ ] Model baru: `Subscription` (userId/teamId, plan, status, periodEnd)
+- [ ] **Catatan:** item ini perubahan strategi — belum ada keputusan bisnis final soal harga/tier, jadi belum masuk sprint implementasi.
+
+### Dasar Riset Fase 8
+
+Temuan kajian kompetitor yang mendasari prioritas di atas:
+
+| Sumber                   | Temuan relevan                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Duolingo                 | Streak 7+ hari → retensi 2.4x; liga mingguan matchmaking-based → completion +25%         |
+| Kahoot/Quizizz/Blooket   | Variasi mode live vs self-paced; game mode custom menaikkan engagement solo play         |
+| QuizUp (gagal, 2021)     | 80 juta user tapi tutup — monetisasi ads-only tanpa layer premium/subscription           |
+| HQ Trivia (gagal, 2020)  | Over-ekspansi ke banyak spin-off, kehilangan fokus produk inti                           |
+| Sporcle (masih bertahan) | Sukses jangka panjang lewat library besar & konten buatan komunitas                      |
+| Riset monetisasi edtech  | Model hybrid (freemium + subscription) lebih tahan lama dibanding single-channel di 2026 |
+
+### Dipertimbangkan, Belum Diprioritaskan
+
+Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hilang untuk evaluasi Fase 9+):
+
+- **Format turnamen lanjutan (Swiss/double-elimination) + fair-play/anti-cheat** — Challonge/Toornament menunjukkan format bracket lanjutan & auto-scheduling jadi pembeda platform kompetisi serius; deteksi tab-switch/focus-loss relevan untuk kompetisi berhadiah. Layak dievaluasi lagi mengingat Adu Pintar fokus ke kompetisi tim, bukan cuma kuis kasual.
+- **i18n / multi-bahasa** — ditunda karena target pasar masih domestik Indonesia; investasi arsitektur (routing, konten DB) baru sepadan kalau ada rencana ekspansi regional.
+
 ---
 
 ---
@@ -255,39 +326,44 @@ Fitur-fitur berikut diimplementasikan selama pengembangan tetapi belum ada di ro
 ## Urutan Prioritas
 
 ```
-Fase 1 (Fondasi)  →  Fase 2 (Arsitektur)  →  Fase 3 (Fitur)  →  Fase 4 (Polish)  →  Fase 5 & 6  →  Fase 7
-   ~3-4 minggu          ~4-6 minggu             ~4-6 minggu         ~3-4 minggu        bebas         bebas
+Fase 1 (Fondasi)  →  Fase 2 (Arsitektur)  →  Fase 3 (Fitur)  →  Fase 4 (Polish)  →  Fase 5 & 6  →  Fase 7  →  Fase 8
+   ~3-4 minggu          ~4-6 minggu             ~4-6 minggu         ~3-4 minggu        bebas         bebas     bebas
 ```
 
 Selesaikan Fase 1 sepenuhnya sebelum masuk Fase 2. Fase 3 bisa dikerjakan item per item tanpa urutan ketat.
-Fase 4–6 bisa dikerjakan per item sesuai prioritas. Fase 7 (7.1–7.2) sudah selesai; 7.3 (monetisasi) di-skip sampai ada keputusan lanjut.
+Fase 4–6 bisa dikerjakan per item sesuai prioritas. Fase 7 (7.1–7.2) sudah selesai; 7.3 (monetisasi) direvisi
+di Fase 8.4. Fase 8 (8.1–8.3) bisa dikerjakan item per item; 8.4 menunggu keputusan bisnis soal harga/tier.
 
 ---
 
 ## Status
 
-| Fase | Item                                                | Status                   |
-| ---- | --------------------------------------------------- | ------------------------ |
-| 1    | Validasi Input (Zod)                                | ✅ Selesai (31 Mei 2026) |
-| 1    | Migrasi ke PostgreSQL                               | ✅ Selesai (31 Mei 2026) |
-| 1    | Tailwind CSS                                        | ✅ Selesai (31 Mei 2026) |
-| 1    | Testing (Vitest)                                    | ✅ Selesai (31 Mei 2026) |
-| 1    | Amankan /api/dev/make-admin                         | ✅ Selesai (31 Mei 2026) |
-| 2    | Migrasi App Router                                  | ✅ Selesai (1 Jun 2026)  |
-| 2    | Redis untuk Socket state                            | ✅ Selesai (1 Jun 2026)  |
-| 2    | NextAuth.js                                         | ✅ Selesai (1 Jun 2026)  |
-| 3    | Match real-time                                     | ✅ Selesai (2 Jun 2026)  |
-| 3    | Sistem notifikasi                                   | ✅ Selesai (2 Jun 2026)  |
-| 3    | History & statistik                                 | ✅ Selesai (2 Jun 2026)  |
-| 3    | Upload avatar                                       | ✅ Selesai (2 Jun 2026)  |
-| 4    | Persistensi skor kuis                               | ✅ Selesai (2 Jun 2026)  |
-| 4    | Turnamen kuis                                       | ✅ Selesai (2 Jun 2026)  |
-| 4    | Production-ready (deploy, rate limit, Sentry, test) | ✅ Selesai (2 Jun 2026)  |
-| 5    | Sistem pertemanan / follow                          | ✅ Selesai (2 Jun 2026)  |
-| 5    | Chat kompetisi                                      | ✅ Selesai (2 Jun 2026)  |
-| 5    | Share hasil                                         | ✅ Selesai (2 Jun 2026)  |
-| 6    | Statistik platform (admin dashboard)                | ✅ Selesai (2 Jun 2026)  |
-| 6    | Manajemen user                                      | ✅ Selesai (2 Jun 2026)  |
-| 7    | Notifikasi push                                     | ✅ Selesai (12 Jun 2026) |
-| 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026) |
-| 7    | Monetisasi (entry fee via Midtrans)                 | ⏭️ Di-skip (29 Jul 2026) |
+| Fase | Item                                                | Status                                     |
+| ---- | --------------------------------------------------- | ------------------------------------------ |
+| 1    | Validasi Input (Zod)                                | ✅ Selesai (31 Mei 2026)                   |
+| 1    | Migrasi ke PostgreSQL                               | ✅ Selesai (31 Mei 2026)                   |
+| 1    | Tailwind CSS                                        | ✅ Selesai (31 Mei 2026)                   |
+| 1    | Testing (Vitest)                                    | ✅ Selesai (31 Mei 2026)                   |
+| 1    | Amankan /api/dev/make-admin                         | ✅ Selesai (31 Mei 2026)                   |
+| 2    | Migrasi App Router                                  | ✅ Selesai (1 Jun 2026)                    |
+| 2    | Redis untuk Socket state                            | ✅ Selesai (1 Jun 2026)                    |
+| 2    | NextAuth.js                                         | ✅ Selesai (1 Jun 2026)                    |
+| 3    | Match real-time                                     | ✅ Selesai (2 Jun 2026)                    |
+| 3    | Sistem notifikasi                                   | ✅ Selesai (2 Jun 2026)                    |
+| 3    | History & statistik                                 | ✅ Selesai (2 Jun 2026)                    |
+| 3    | Upload avatar                                       | ✅ Selesai (2 Jun 2026)                    |
+| 4    | Persistensi skor kuis                               | ✅ Selesai (2 Jun 2026)                    |
+| 4    | Turnamen kuis                                       | ✅ Selesai (2 Jun 2026)                    |
+| 4    | Production-ready (deploy, rate limit, Sentry, test) | ✅ Selesai (2 Jun 2026)                    |
+| 5    | Sistem pertemanan / follow                          | ✅ Selesai (2 Jun 2026)                    |
+| 5    | Chat kompetisi                                      | ✅ Selesai (2 Jun 2026)                    |
+| 5    | Share hasil                                         | ✅ Selesai (2 Jun 2026)                    |
+| 6    | Statistik platform (admin dashboard)                | ✅ Selesai (2 Jun 2026)                    |
+| 6    | Manajemen user                                      | ✅ Selesai (2 Jun 2026)                    |
+| 7    | Notifikasi push                                     | ✅ Selesai (12 Jun 2026)                   |
+| 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026)                   |
+| 7    | Monetisasi (entry fee via Midtrans)                 | 🔄 Direvisi → Fase 8.4 (1 Agu 2026)        |
+| 8    | Gamifikasi & retensi (XP, streak, liga)             | 📋 Direncanakan (1 Agu 2026)               |
+| 8    | AI & personalisasi lanjutan                         | 📋 Direncanakan (1 Agu 2026)               |
+| 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
+| 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |
