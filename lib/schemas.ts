@@ -24,6 +24,80 @@ export const createTeamSchema = z.object({
     .regex(/^[a-zA-Z0-9 _-]+$/, 'Nama tim hanya boleh mengandung huruf, angka, spasi, _ atau -'),
 })
 
+export const createTeamFromKelasSchema = z.object({
+  kelasId: z.string().min(1, 'Kelas wajib dipilih'),
+  name: z
+    .string()
+    .min(3, 'Nama tim minimal 3 karakter')
+    .max(30, 'Nama tim maksimal 30 karakter')
+    .regex(/^[a-zA-Z0-9 _-]+$/, 'Nama tim hanya boleh mengandung huruf, angka, spasi, _ atau -')
+    .optional(),
+})
+
+// --- Sekolah & Kelas ---
+
+export const createSchoolSchema = z.object({
+  name: z
+    .string()
+    .min(3, 'Nama sekolah minimal 3 karakter')
+    .max(100, 'Nama sekolah maksimal 100 karakter'),
+  npsn: z.string().max(20, 'NPSN maksimal 20 karakter').optional(),
+  address: z.string().max(200, 'Alamat maksimal 200 karakter').optional(),
+})
+
+export const updateSchoolSchema = z.object({
+  name: z
+    .string()
+    .min(3, 'Nama sekolah minimal 3 karakter')
+    .max(100, 'Nama sekolah maksimal 100 karakter')
+    .optional(),
+  npsn: z.string().max(20, 'NPSN maksimal 20 karakter').optional().nullable(),
+  address: z.string().max(200, 'Alamat maksimal 200 karakter').optional().nullable(),
+})
+
+export const createKelasSchema = z.object({
+  name: z
+    .string()
+    .min(2, 'Nama kelas minimal 2 karakter')
+    .max(30, 'Nama kelas maksimal 30 karakter'),
+  nickname: z
+    .string()
+    .min(2, 'Julukan minimal 2 karakter')
+    .max(40, 'Julukan maksimal 40 karakter')
+    .optional(),
+  gradeLevel: z
+    .number()
+    .int()
+    .min(1, 'Tingkat kelas tidak valid')
+    .max(12, 'Tingkat kelas tidak valid'),
+  schoolId: z.string().min(1, 'Sekolah wajib dipilih'),
+})
+
+export const updateKelasSchema = z.object({
+  name: z
+    .string()
+    .min(2, 'Nama kelas minimal 2 karakter')
+    .max(30, 'Nama kelas maksimal 30 karakter')
+    .optional(),
+  nickname: z
+    .string()
+    .min(2, 'Julukan minimal 2 karakter')
+    .max(40, 'Julukan maksimal 40 karakter')
+    .optional()
+    .nullable(),
+  gradeLevel: z
+    .number()
+    .int()
+    .min(1, 'Tingkat kelas tidak valid')
+    .max(12, 'Tingkat kelas tidak valid')
+    .optional(),
+})
+
+export const assignKelasStudentsSchema = z.object({
+  userIds: z.array(z.string().min(1)).min(1, 'Pilih minimal 1 siswa'),
+  action: z.enum(['assign', 'unassign']).default('assign'),
+})
+
 // --- Competition ---
 
 export const createCompetitionSchema = z.object({
@@ -83,4 +157,10 @@ export const makeAdminSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>
 export type LoginInput = z.infer<typeof loginSchema>
 export type CreateTeamInput = z.infer<typeof createTeamSchema>
+export type CreateTeamFromKelasInput = z.infer<typeof createTeamFromKelasSchema>
+export type CreateSchoolInput = z.infer<typeof createSchoolSchema>
+export type UpdateSchoolInput = z.infer<typeof updateSchoolSchema>
+export type CreateKelasInput = z.infer<typeof createKelasSchema>
+export type UpdateKelasInput = z.infer<typeof updateKelasSchema>
+export type AssignKelasStudentsInput = z.infer<typeof assignKelasStudentsSchema>
 export type CreateCompetitionInput = z.infer<typeof createCompetitionSchema>

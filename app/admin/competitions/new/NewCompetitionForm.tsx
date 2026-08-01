@@ -12,6 +12,13 @@ const selectClass =
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1'
 
 type QuizOption = { id: string; name: string; _count: { stages: number } }
+type KelasOption = {
+  id: string
+  name: string
+  nickname: string | null
+  school: { name: string }
+  _count: { students: number }
+}
 
 export default function NewCompetitionForm() {
   const router = useRouter()
@@ -23,6 +30,7 @@ export default function NewCompetitionForm() {
   const [timePerQuestion, setTimePerQuestion] = useState(30)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [selectedKelasIds, setSelectedKelasIds] = useState<string[]>([])
 
   // Muat daftar paket kuis hanya saat tipe QUIZ dipilih — SWR cache key kondisional,
   // jadi kalau form ini dibuka lagi dalam sesi yang sama, daftarnya sudah di-cache.
@@ -31,6 +39,20 @@ export default function NewCompetitionForm() {
     fetcher
   )
   const quizOptions = quizData?.data ?? []
+
+  // Muat daftar kelas hanya saat tipe TEAM dipilih — dipakai untuk membuat
+  // tim otomatis dari roster kelas (mis. class meeting antar kelas).
+  const { data: kelasData } = useSWR<{ data?: KelasOption[] }>(
+    type === 'TEAM' ? '/api/admin/kelas' : null,
+    fetcher
+  )
+  const kelasOptions = kelasData?.data ?? []
+
+  const toggleKelas = (id: string) => {
+    setSelectedKelasIds((prev) =>
+      prev.includes(id) ? prev.filter((k) => k !== id) : [...prev, id]
+    )
+  }
 
   const handleTypeChange = (t: CompetitionType) => setType(t)
 
@@ -87,7 +109,32 @@ export default function NewCompetitionForm() {
 
     const { data: competition } = await res.json()
 
-    // 2. Upload poster jika ada
+    // 2. Buat tim dari kelas yang dipilih (kalau ada) — anggota tim
+    // langsung berisi seluruh siswa kelas tsb, siap didaftarkan ke kompetisi.
+    if (type === 'TEAM' && selectedKelasIds.length > 0) {
+      const failedKelas: string[] = []
+      for (const kelasId of selectedKelasIds) {
+        const teamRes = await fetch('/api/teams/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kelasId }),
+        })
+        if (!teamRes.ok) {
+          const teamData = await teamRes.json()
+          const kelas = kelasOptions.find((k) => k.id === kelasId)
+          failedKelas.push(`${kelas?.name ?? kelasId}: ${teamData.error}`)
+        }
+      }
+      if (failedKelas.length > 0) {
+        setError(
+          `Kompetisi berhasil dibuat, tapi sebagian tim gagal dibuat:\n${failedKelas.join('\n')}`
+        )
+        setLoading(false)
+        return
+      }
+    }
+
+    // 3. Upload poster jika ada
     if (posterData && competition?.id) {
       const posterRes = await fetch(`/api/competitions/${competition.id}/poster`, {
         method: 'POST',
@@ -232,6 +279,50 @@ export default function NewCompetitionForm() {
         </div>
       </div>
 
+      {/* ─── Field khusus TEAM ───────────────────────────────────────── */}
+      {type === 'TEAM' && (
+        <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
+          <label className={labelClass}>
+            Buat tim dari kelas{' '}
+            <span className="text-gray-400 font-normal">(opsional, mis. untuk class meeting)</span>
+          </label>
+          {kelasOptions.length === 0 && (
+            <p className="text-sm text-gray-400">
+              Belum ada kelas.{' '}
+              <Link href="/admin/kelas" className="text-brand-600 hover:underline">
+                Tambahkan kelas
+              </Link>{' '}
+              dulu kalau ingin membuat tim otomatis dari roster kelas.
+            </p>
+          )}
+          <div className="space-y-1 max-h-56 overflow-y-auto">
+            {kelasOptions.map((k) => (
+              <label
+                key={k.id}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer text-sm"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedKelasIds.includes(k.id)}
+                  onChange={() => toggleKelas(k.id)}
+                  className="rounded border-gray-300"
+                />
+                <span className="text-gray-800">{k.name}</span>
+                {k.nickname && <span className="text-xs text-brand-600">({k.nickname})</span>}
+                <span className="text-xs text-gray-400 ml-auto flex-shrink-0">
+                  {k.school.name} · {k._count.students} siswa
+                </span>
+              </label>
+            ))}
+          </div>
+          {selectedKelasIds.length > 0 && (
+            <p className="text-xs text-gray-500 mt-2">
+              {selectedKelasIds.length} tim akan dibuat otomatis setelah kompetisi tersimpan.
+            </p>
+          )}
+        </div>
+      )}
+
       {/* ─── Field khusus QUIZ ───────────────────────────────────────── */}
       {type === 'QUIZ' && (
         <div className="grid grid-cols-2 gap-4 bg-orange-50 border border-orange-100 rounded-xl p-4">
@@ -272,7 +363,7 @@ export default function NewCompetitionForm() {
       )}
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 whitespace-pre-line">
           {error}
         </p>
       )}
