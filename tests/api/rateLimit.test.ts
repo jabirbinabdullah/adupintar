@@ -19,7 +19,9 @@ vi.mock('@/lib/redis', () => ({
 import { rateLimit, rateLimitKey } from '@/lib/rateLimit'
 
 describe('rateLimit()', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('returns success=true ketika di bawah batas', async () => {
     // @upstash/redis pipeline.exec() mengembalikan nilai langsung (bukan [error, value])

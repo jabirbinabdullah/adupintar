@@ -6,9 +6,16 @@ import { z } from 'zod'
 
 const createSchema = z.object({
   name: z.string().min(2).max(50),
-  slug: z.string().min(2).max(50).regex(/^[a-z0-9-]+$/, 'Slug hanya huruf kecil, angka, dan tanda hubung'),
+  slug: z
+    .string()
+    .min(2)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/, 'Slug hanya huruf kecil, angka, dan tanda hubung'),
   description: z.string().max(200).optional(),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
   icon: z.string().max(10).optional(),
   parentId: z.string().optional().nullable(),
 })
@@ -36,7 +43,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { name, slug, description, color, icon, parentId } = parsed.data
     try {
       const category = await prisma.category.create({
-        data: { name, slug, description, color: color ?? '#6366f1', icon: icon ?? '📚', parentId: parentId ?? null },
+        data: {
+          name,
+          slug,
+          description,
+          color: color ?? '#6366f1',
+          icon: icon ?? '📚',
+          parentId: parentId ?? null,
+        },
       })
       return res.status(201).json({ data: category })
     } catch {

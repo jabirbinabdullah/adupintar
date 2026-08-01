@@ -32,7 +32,10 @@ import studentsHandler from '@/pages/api/admin/kelas/[id]/students'
 
 const makeReqRes = (method: string, query: Record<string, string> = {}, body?: unknown) => {
   const req = { method, query, body: body ?? {} } as unknown as NextApiRequest
-  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as NextApiResponse
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+  } as unknown as NextApiResponse
   return { req, res }
 }
 
@@ -40,7 +43,9 @@ const SESSION_USER = { id: 'user-1', role: 'USER' }
 const SESSION_ADMIN = { id: 'admin-1', role: 'ADMIN' }
 
 describe('GET /api/admin/kelas', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 403 jika bukan admin', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
@@ -51,7 +56,16 @@ describe('GET /api/admin/kelas', () => {
 
   it('mengembalikan 200 dengan daftar kelas', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
-    const kelasList = [{ id: 'k1', name: '12-IPS-1', nickname: 'Social Squad 26', gradeLevel: 12, school: { id: 's1', name: 'SMA 1' }, _count: { students: 3 } }]
+    const kelasList = [
+      {
+        id: 'k1',
+        name: '12-IPS-1',
+        nickname: 'Social Squad 26',
+        gradeLevel: 12,
+        school: { id: 's1', name: 'SMA 1' },
+        _count: { students: 3 },
+      },
+    ]
     vi.mocked(prisma.kelas.findMany).mockResolvedValue(kelasList as never)
 
     const { req, res } = makeReqRes('GET')
@@ -63,11 +77,17 @@ describe('GET /api/admin/kelas', () => {
 })
 
 describe('POST /api/admin/kelas', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 400 jika validasi gagal (gradeLevel di luar rentang)', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
-    const { req, res } = makeReqRes('POST', {}, { name: '12-IPS-1', gradeLevel: 20, schoolId: 's1' })
+    const { req, res } = makeReqRes(
+      'POST',
+      {},
+      { name: '12-IPS-1', gradeLevel: 20, schoolId: 's1' }
+    )
     await indexHandler(req, res)
     expect(res.status).toHaveBeenCalledWith(400)
   })
@@ -76,7 +96,11 @@ describe('POST /api/admin/kelas', () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
     vi.mocked(prisma.school.findUnique).mockResolvedValue(null as never)
 
-    const { req, res } = makeReqRes('POST', {}, { name: '12-IPS-1', gradeLevel: 12, schoolId: 's-ghost' })
+    const { req, res } = makeReqRes(
+      'POST',
+      {},
+      { name: '12-IPS-1', gradeLevel: 12, schoolId: 's-ghost' }
+    )
     await indexHandler(req, res)
 
     expect(res.status).toHaveBeenCalledWith(400)
@@ -86,10 +110,20 @@ describe('POST /api/admin/kelas', () => {
   it('membuat kelas baru dengan nickname dan mengembalikan 201', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
     vi.mocked(prisma.school.findUnique).mockResolvedValue({ id: 's1', name: 'SMA 1' } as never)
-    const created = { id: 'k1', name: '12-IPS-1', nickname: 'Social Squad 26', gradeLevel: 12, schoolId: 's1' }
+    const created = {
+      id: 'k1',
+      name: '12-IPS-1',
+      nickname: 'Social Squad 26',
+      gradeLevel: 12,
+      schoolId: 's1',
+    }
     vi.mocked(prisma.kelas.create).mockResolvedValue(created as never)
 
-    const { req, res } = makeReqRes('POST', {}, { name: '12-IPS-1', nickname: 'Social Squad 26', gradeLevel: 12, schoolId: 's1' })
+    const { req, res } = makeReqRes(
+      'POST',
+      {},
+      { name: '12-IPS-1', nickname: 'Social Squad 26', gradeLevel: 12, schoolId: 's1' }
+    )
     await indexHandler(req, res)
 
     expect(res.status).toHaveBeenCalledWith(201)
@@ -101,7 +135,11 @@ describe('POST /api/admin/kelas', () => {
     vi.mocked(prisma.school.findUnique).mockResolvedValue({ id: 's1', name: 'SMA 1' } as never)
     vi.mocked(prisma.kelas.create).mockRejectedValue(new Error('Unique constraint failed'))
 
-    const { req, res } = makeReqRes('POST', {}, { name: '12-IPS-1', gradeLevel: 12, schoolId: 's1' })
+    const { req, res } = makeReqRes(
+      'POST',
+      {},
+      { name: '12-IPS-1', gradeLevel: 12, schoolId: 's1' }
+    )
     await indexHandler(req, res)
 
     expect(res.status).toHaveBeenCalledWith(409)
@@ -109,7 +147,9 @@ describe('POST /api/admin/kelas', () => {
 })
 
 describe('PATCH /api/admin/kelas/[id]', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengupdate nickname dan mengembalikan 200', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
@@ -125,7 +165,9 @@ describe('PATCH /api/admin/kelas/[id]', () => {
 })
 
 describe('DELETE /api/admin/kelas/[id]', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('menolak hapus jika kelas masih punya siswa', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
@@ -151,7 +193,9 @@ describe('DELETE /api/admin/kelas/[id]', () => {
 })
 
 describe('GET /api/admin/kelas/[id]/students', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 404 jika kelas tidak ditemukan', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
@@ -178,7 +222,9 @@ describe('GET /api/admin/kelas/[id]/students', () => {
 })
 
 describe('POST /api/admin/kelas/[id]/students', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 400 jika userIds kosong', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)

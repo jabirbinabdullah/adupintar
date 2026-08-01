@@ -53,7 +53,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
 // Buat tim dari roster kelas — dipakai panitia saat mendaftarkan kelas ke
 // kompetisi TEAM. Nama tim default ke julukan kelas (fallback nama resmi).
-async function createTeamFromKelas(req: NextApiRequest, res: NextApiResponse, role: 'USER' | 'ADMIN') {
+async function createTeamFromKelas(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  role: 'USER' | 'ADMIN'
+) {
   if (role !== 'ADMIN') {
     return res.status(403).json({ error: 'Akses ditolak' })
   }

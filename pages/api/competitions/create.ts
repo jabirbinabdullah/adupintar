@@ -15,7 +15,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
   }
   if (session.user.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Akses ditolak. Hanya admin yang dapat membuat kompetisi' })
+    return res
+      .status(403)
+      .json({ error: 'Akses ditolak. Hanya admin yang dapat membuat kompetisi' })
   }
 
   const body = validate(createCompetitionSchema, req.body, res)

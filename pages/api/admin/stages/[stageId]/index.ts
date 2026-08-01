@@ -41,10 +41,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // Re-urut tahap yang tersisa
     const remaining = await prisma.quizStage.findMany({
-      where: { quizId: stage.quizId }, orderBy: { order: 'asc' },
+      where: { quizId: stage.quizId },
+      orderBy: { order: 'asc' },
     })
     await prisma.$transaction(
-      remaining.map((s, idx) => prisma.quizStage.update({ where: { id: s.id }, data: { order: idx + 1 } }))
+      remaining.map((s, idx) =>
+        prisma.quizStage.update({ where: { id: s.id }, data: { order: idx + 1 } })
+      )
     )
 
     return res.status(200).json({ data: { message: 'Tahap dihapus' } })

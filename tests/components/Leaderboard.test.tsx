@@ -31,8 +31,8 @@ describe('Leaderboard', () => {
     render(<Leaderboard scores={mockScores} players={mockPlayers} />)
     const rows = screen.getAllByRole('row')
     // rows[0] = header, rows[1] = rank 1, dst.
-    expect(rows[1]).toHaveTextContent('Ani')   // skor 50 — tertinggi
-    expect(rows[2]).toHaveTextContent('Budi')  // skor 30
+    expect(rows[1]).toHaveTextContent('Ani') // skor 50 — tertinggi
+    expect(rows[2]).toHaveTextContent('Budi') // skor 30
     expect(rows[3]).toHaveTextContent('Citra') // skor 10 — terendah
   })
 

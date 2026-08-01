@@ -7,9 +7,9 @@ import NavbarWrapper from '@/components/NavbarWrapper'
 import AdminCompetitionActions from './AdminCompetitionActions'
 
 const statusColor: Record<string, string> = {
-  PENDING:     'bg-yellow-100 text-yellow-700',
+  PENDING: 'bg-yellow-100 text-yellow-700',
   IN_PROGRESS: 'bg-green-100 text-green-700',
-  FINISHED:    'bg-gray-100 text-gray-600',
+  FINISHED: 'bg-gray-100 text-gray-600',
 }
 
 export default async function AdminCompetitionsPage() {
@@ -44,7 +44,9 @@ export default async function AdminCompetitionsPage() {
           <thead className="bg-gray-50 text-gray-500 uppercase text-xs border-b border-gray-200">
             <tr>
               {['Nama', 'Tipe', 'Format', 'Status', 'Peserta', 'Match', 'Tindakan'].map((h) => (
-                <th key={h} className="px-4 py-3 text-left font-semibold">{h}</th>
+                <th key={h} className="px-4 py-3 text-left font-semibold">
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -52,14 +54,19 @@ export default async function AdminCompetitionsPage() {
             {competitions.map((comp) => (
               <tr key={comp.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3 font-medium text-gray-900">
-                  <Link href={`/admin/competitions/${comp.id}`} className="hover:text-brand-600 hover:underline">
+                  <Link
+                    href={`/admin/competitions/${comp.id}`}
+                    className="hover:text-brand-600 hover:underline"
+                  >
                     {comp.name}
                   </Link>
                 </td>
                 <td className="px-4 py-3 text-gray-600">{comp.type}</td>
                 <td className="px-4 py-3 text-gray-600">{comp.format}</td>
                 <td className="px-4 py-3">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor[comp.status]}`}>
+                  <span
+                    className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor[comp.status]}`}
+                  >
                     {comp.status}
                   </span>
                 </td>

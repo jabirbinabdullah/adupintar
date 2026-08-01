@@ -49,7 +49,9 @@ export default function NewCompetitionForm() {
   const kelasOptions = kelasData?.data ?? []
 
   const toggleKelas = (id: string) => {
-    setSelectedKelasIds((prev) => (prev.includes(id) ? prev.filter((k) => k !== id) : [...prev, id]))
+    setSelectedKelasIds((prev) =>
+      prev.includes(id) ? prev.filter((k) => k !== id) : [...prev, id]
+    )
   }
 
   const handleTypeChange = (t: CompetitionType) => setType(t)
@@ -124,7 +126,9 @@ export default function NewCompetitionForm() {
         }
       }
       if (failedKelas.length > 0) {
-        setError(`Kompetisi berhasil dibuat, tapi sebagian tim gagal dibuat:\n${failedKelas.join('\n')}`)
+        setError(
+          `Kompetisi berhasil dibuat, tapi sebagian tim gagal dibuat:\n${failedKelas.join('\n')}`
+        )
         setLoading(false)
         return
       }
@@ -279,7 +283,8 @@ export default function NewCompetitionForm() {
       {type === 'TEAM' && (
         <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
           <label className={labelClass}>
-            Buat tim dari kelas <span className="text-gray-400 font-normal">(opsional, mis. untuk class meeting)</span>
+            Buat tim dari kelas{' '}
+            <span className="text-gray-400 font-normal">(opsional, mis. untuk class meeting)</span>
           </label>
           {kelasOptions.length === 0 && (
             <p className="text-sm text-gray-400">
@@ -292,7 +297,10 @@ export default function NewCompetitionForm() {
           )}
           <div className="space-y-1 max-h-56 overflow-y-auto">
             {kelasOptions.map((k) => (
-              <label key={k.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer text-sm">
+              <label
+                key={k.id}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer text-sm"
+              >
                 <input
                   type="checkbox"
                   checked={selectedKelasIds.includes(k.id)}

@@ -33,7 +33,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ...(body.name !== undefined && { name: body.name }),
         ...(body.description !== undefined && { description: body.description ?? null }),
         ...(body.quizId !== undefined && { quizId: body.quizId ?? null }),
-        ...(body.timePerQuestion !== undefined && body.timePerQuestion !== null && { timePerQuestion: body.timePerQuestion }),
+        ...(body.timePerQuestion !== undefined &&
+          body.timePerQuestion !== null && { timePerQuestion: body.timePerQuestion }),
       },
     })
     res.status(200).json({ data: updated })

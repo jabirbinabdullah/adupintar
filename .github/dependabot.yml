@@ -11,14 +11,14 @@ updates:
         patterns:
           - eslint*
           - prettier*
-          - "@types/*"
+          - '@types/*'
           - vitest*
-          - "@testing-library/*"
-          - "@vitejs/*"
+          - '@testing-library/*'
+          - '@vitejs/*'
           - typescript*
           - husky*
           - lint-staged*
-          - "@commitlint/*"
+          - '@commitlint/*'
 
   - package-ecosystem: github-actions
     directory: /

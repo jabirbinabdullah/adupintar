@@ -12,7 +12,9 @@ vi.mock('@/lib/prisma', () => ({
 import prisma from '@/lib/prisma'
 
 describe('QuizResult persistence', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('menyimpan hasil kuis ke database dengan benar', async () => {
     vi.mocked(prisma.quizResult.create).mockResolvedValue({

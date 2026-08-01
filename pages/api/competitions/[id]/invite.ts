@@ -27,7 +27,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       where: { competitionId: id, userId: session.user.id },
     })
     if (!registration) {
-      return res.status(403).json({ error: 'Hanya admin atau peserta terdaftar yang dapat mengundang' })
+      return res
+        .status(403)
+        .json({ error: 'Hanya admin atau peserta terdaftar yang dapat mengundang' })
     }
   }
 
@@ -50,7 +52,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       where: { competitionId: id, userId: existingUser.id },
     })
     if (alreadyRegistered) {
-      return res.status(400).json({ error: 'Pengguna dengan email ini sudah terdaftar di kompetisi' })
+      return res
+        .status(400)
+        .json({ error: 'Pengguna dengan email ini sudah terdaftar di kompetisi' })
     }
   }
 
@@ -59,7 +63,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     where: { competitionId: id, email, status: 'PENDING' },
   })
   if (existingInvite) {
-    return res.status(400).json({ error: 'Undangan untuk email ini sudah terkirim dan masih aktif' })
+    return res
+      .status(400)
+      .json({ error: 'Undangan untuk email ini sudah terkirim dan masih aktif' })
   }
 
   try {

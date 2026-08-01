@@ -84,20 +84,28 @@ export default function CompetitionChat({ competitionId }: { competitionId: stri
       {/* Daftar pesan */}
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {messages.length === 0 && (
-          <p className="text-xs text-gray-400 text-center mt-8">Belum ada pesan. Mulai percakapan!</p>
+          <p className="text-xs text-gray-400 text-center mt-8">
+            Belum ada pesan. Mulai percakapan!
+          </p>
         )}
         {messages.map((m) => {
           const isOwn = m.userId === session?.user?.id
           return (
             <div key={m.id} className={`flex items-start gap-2 ${isOwn ? 'flex-row-reverse' : ''}`}>
               <Avatar name={m.user.name} url={m.user.avatarUrl} size={28} />
-              <div className={`max-w-[70%] group ${isOwn ? 'items-end' : 'items-start'} flex flex-col`}>
+              <div
+                className={`max-w-[70%] group ${isOwn ? 'items-end' : 'items-start'} flex flex-col`}
+              >
                 {!isOwn && (
                   <span className="text-[10px] text-gray-400 mb-0.5 ml-1">{m.user.name}</span>
                 )}
-                <div className={`relative px-3 py-2 rounded-2xl text-sm ${
-                  isOwn ? 'bg-brand-600 text-white rounded-tr-sm' : 'bg-gray-100 text-gray-800 rounded-tl-sm'
-                }`}>
+                <div
+                  className={`relative px-3 py-2 rounded-2xl text-sm ${
+                    isOwn
+                      ? 'bg-brand-600 text-white rounded-tr-sm'
+                      : 'bg-gray-100 text-gray-800 rounded-tl-sm'
+                  }`}
+                >
                   {m.content}
                   {isAdmin && !isOwn && (
                     <button
@@ -109,7 +117,9 @@ export default function CompetitionChat({ competitionId }: { competitionId: stri
                     </button>
                   )}
                 </div>
-                <span className="text-[10px] text-gray-400 mt-0.5 mx-1">{timeLabel(m.createdAt)}</span>
+                <span className="text-[10px] text-gray-400 mt-0.5 mx-1">
+                  {timeLabel(m.createdAt)}
+                </span>
               </div>
             </div>
           )

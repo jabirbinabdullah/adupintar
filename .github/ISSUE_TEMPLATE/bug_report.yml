@@ -1,6 +1,6 @@
 name: Bug Report
 description: Laporkan bug untuk membantu kami meningkatkan platform
-labels: ["bug"]
+labels: ['bug']
 body:
   - type: markdown
     attributes:

@@ -7,7 +7,9 @@ export async function recordActivity(
   description: string,
   competitionId?: string
 ) {
-  return prisma.activityFeed.create({
-    data: { actorId, type, description, competitionId: competitionId ?? null },
-  }).catch(console.error)
+  return prisma.activityFeed
+    .create({
+      data: { actorId, type, description, competitionId: competitionId ?? null },
+    })
+    .catch(console.error)
 }

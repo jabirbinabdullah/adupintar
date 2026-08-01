@@ -27,13 +27,20 @@ export default async function KelasPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Kelas</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            <Link href="/admin" className="hover:text-brand-600">Admin</Link> · Kelas
+            <Link href="/admin" className="hover:text-brand-600">
+              Admin
+            </Link>{' '}
+            · Kelas
           </p>
         </div>
       </div>
       {schools.length === 0 ? (
         <div className="bg-white border border-gray-200 rounded-xl p-10 text-center text-gray-400">
-          Belum ada sekolah. <Link href="/admin/schools" className="text-brand-600 hover:underline">Tambahkan sekolah</Link> terlebih dahulu sebelum membuat kelas.
+          Belum ada sekolah.{' '}
+          <Link href="/admin/schools" className="text-brand-600 hover:underline">
+            Tambahkan sekolah
+          </Link>{' '}
+          terlebih dahulu sebelum membuat kelas.
         </div>
       ) : (
         <KelasManager initialKelasList={kelasList} schools={schools} />

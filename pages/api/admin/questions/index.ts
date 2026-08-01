@@ -29,9 +29,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const where = {
       ...(categoryId && typeof categoryId === 'string' ? { categoryId } : {}),
-      ...(difficulty && typeof difficulty === 'string' ? { difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' } : {}),
-      ...(type && typeof type === 'string' ? { type: type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' } : {}),
-      ...(q && typeof q === 'string' ? { content: { contains: q, mode: 'insensitive' as const } } : {}),
+      ...(difficulty && typeof difficulty === 'string'
+        ? { difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' }
+        : {}),
+      ...(type && typeof type === 'string'
+        ? { type: type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' }
+        : {}),
+      ...(q && typeof q === 'string'
+        ? { content: { contains: q, mode: 'insensitive' as const } }
+        : {}),
       archived: archived === 'true' ? true : false,
     }
 
@@ -46,17 +52,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       prisma.question.count({ where }),
     ])
 
-    return res.status(200).json({ data: { questions, total, page: pageNum, pages: Math.ceil(total / take) } })
+    return res
+      .status(200)
+      .json({ data: { questions, total, page: pageNum, pages: Math.ceil(total / take) } })
   }
 
   if (req.method === 'POST') {
     const parsed = createSchema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message })
-    const { content, type, options, correctAnswer, explanation, difficulty, points, categoryId, tags } = parsed.data
+    const {
+      content,
+      type,
+      options,
+      correctAnswer,
+      explanation,
+      difficulty,
+      points,
+      categoryId,
+      tags,
+    } = parsed.data
 
     // Validasi options untuk MC
     if (type === 'MULTIPLE_CHOICE') {
-      if (!options || options.length < 2) return res.status(400).json({ error: 'Pilihan ganda membutuhkan minimal 2 pilihan' })
+      if (!options || options.length < 2)
+        return res.status(400).json({ error: 'Pilihan ganda membutuhkan minimal 2 pilihan' })
       const answerIdx = Number(correctAnswer)
       if (isNaN(answerIdx) || answerIdx < 0 || answerIdx >= options.length) {
         return res.status(400).json({ error: 'Jawaban benar tidak valid' })
@@ -74,8 +93,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const question = await prisma.question.create({
       data: {
-        content, type,
-        options: type === 'MULTIPLE_CHOICE' ? options : type === 'TRUE_FALSE' ? ['Benar', 'Salah'] : Prisma.JsonNull,
+        content,
+        type,
+        options:
+          type === 'MULTIPLE_CHOICE'
+            ? options
+            : type === 'TRUE_FALSE'
+              ? ['Benar', 'Salah']
+              : Prisma.JsonNull,
         correctAnswer,
         explanation,
         difficulty,

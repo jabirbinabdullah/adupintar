@@ -31,7 +31,10 @@ import handler from '@/pages/api/teams/create'
 
 const makeReqRes = (body?: unknown) => {
   const req = { method: 'POST', query: {}, body: body ?? {} } as unknown as NextApiRequest
-  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as NextApiResponse
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+  } as unknown as NextApiResponse
   return { req, res }
 }
 
@@ -56,7 +59,10 @@ describe('POST /api/teams/create — tim manual (self-service)', () => {
 
   it('mengembalikan 400 jika user sudah punya tim', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'user-1', teamId: 'team-existing' } as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
+      teamId: 'team-existing',
+    } as never)
 
     const { req, res } = makeReqRes({ name: 'Tim Hebat' })
     await handler(req, res)
@@ -122,7 +128,10 @@ describe('POST /api/teams/create — tim dari kelas (admin)', () => {
 
   it('mengembalikan 400 jika kelas belum punya siswa', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
-    vi.mocked(prisma.kelas.findUnique).mockResolvedValue({ ...KELAS_WITH_STUDENTS, students: [] } as never)
+    vi.mocked(prisma.kelas.findUnique).mockResolvedValue({
+      ...KELAS_WITH_STUDENTS,
+      students: [],
+    } as never)
 
     const { req, res } = makeReqRes({ kelasId: 'k1' })
     await handler(req, res)
@@ -184,7 +193,10 @@ describe('POST /api/teams/create — tim dari kelas (admin)', () => {
 
   it('memakai nama resmi kelas kalau tidak ada nickname', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
-    vi.mocked(prisma.kelas.findUnique).mockResolvedValue({ ...KELAS_WITH_STUDENTS, nickname: null } as never)
+    vi.mocked(prisma.kelas.findUnique).mockResolvedValue({
+      ...KELAS_WITH_STUDENTS,
+      nickname: null,
+    } as never)
     vi.mocked(prisma.team.findUnique).mockResolvedValue(null as never)
     vi.mocked(prisma.team.create).mockResolvedValue({ id: 'team-1', name: '12-IPS-1' } as never)
     vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 3 } as never)

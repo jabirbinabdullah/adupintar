@@ -25,7 +25,10 @@ import idHandler from '@/pages/api/admin/schools/[id]'
 
 const makeReqRes = (method: string, query: Record<string, string> = {}, body?: unknown) => {
   const req = { method, query, body: body ?? {} } as unknown as NextApiRequest
-  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as NextApiResponse
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+  } as unknown as NextApiResponse
   return { req, res }
 }
 
@@ -33,7 +36,9 @@ const SESSION_USER = { id: 'user-1', role: 'USER' }
 const SESSION_ADMIN = { id: 'admin-1', role: 'ADMIN' }
 
 describe('GET /api/admin/schools', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 401 jika tidak login', async () => {
     vi.mocked(getServerSession).mockResolvedValue(null)
@@ -51,7 +56,9 @@ describe('GET /api/admin/schools', () => {
 
   it('mengembalikan 200 dengan daftar sekolah', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
-    const schools = [{ id: 's1', name: 'SMA 1', npsn: null, address: null, _count: { kelasList: 2 } }]
+    const schools = [
+      { id: 's1', name: 'SMA 1', npsn: null, address: null, _count: { kelasList: 2 } },
+    ]
     vi.mocked(prisma.school.findMany).mockResolvedValue(schools as never)
 
     const { req, res } = makeReqRes('GET')
@@ -63,7 +70,9 @@ describe('GET /api/admin/schools', () => {
 })
 
 describe('POST /api/admin/schools', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 400 jika nama terlalu pendek', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
@@ -93,7 +102,9 @@ describe('POST /api/admin/schools', () => {
 })
 
 describe('PATCH /api/admin/schools/[id]', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengupdate sekolah dan mengembalikan 200', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
@@ -109,7 +120,9 @@ describe('PATCH /api/admin/schools/[id]', () => {
 })
 
 describe('DELETE /api/admin/schools/[id]', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('menolak hapus jika sekolah masih punya kelas', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)

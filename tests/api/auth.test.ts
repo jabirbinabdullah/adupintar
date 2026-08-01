@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
 vi.mock('@/lib/rateLimit', () => ({
-  rateLimit: vi.fn().mockResolvedValue({ success: true, remaining: 4, resetAt: Date.now() + 60000 }),
+  rateLimit: vi
+    .fn()
+    .mockResolvedValue({ success: true, remaining: 4, resetAt: Date.now() + 60000 }),
   rateLimitKey: vi.fn((req, prefix) => `${prefix}:test`),
 }))
 
@@ -17,7 +19,7 @@ vi.mock('@/lib/prisma', () => ({
 
 vi.mock('bcryptjs', () => ({
   default: { hash: vi.fn().mockResolvedValue('hashed_password') },
-  hash:    vi.fn().mockResolvedValue('hashed_password'),
+  hash: vi.fn().mockResolvedValue('hashed_password'),
 }))
 
 import handler from '@/pages/api/auth/register'
@@ -26,13 +28,26 @@ import { authenticateUser } from '@/lib/auth'
 import * as authModule from '@/lib/auth'
 
 // Helper — buat mock req/res Pages Router style
-function makeReqRes(body: unknown): { req: NextApiRequest; res: NextApiResponse & { _status: number; _json: unknown } } {
-  const req = { method: 'POST', body, headers: { 'x-forwarded-for': '127.0.0.1' } } as unknown as NextApiRequest
+function makeReqRes(body: unknown): {
+  req: NextApiRequest
+  res: NextApiResponse & { _status: number; _json: unknown }
+} {
+  const req = {
+    method: 'POST',
+    body,
+    headers: { 'x-forwarded-for': '127.0.0.1' },
+  } as unknown as NextApiRequest
   const res = Object.assign(
     { _status: 0, _json: undefined as unknown },
     {
-      status(this: { _status: number; _json: unknown }, code: number) { this._status = code; return this },
-      json(this: { _status: number; _json: unknown }, data: unknown) { this._json = data; return this },
+      status(this: { _status: number; _json: unknown }, code: number) {
+        this._status = code
+        return this
+      },
+      json(this: { _status: number; _json: unknown }, data: unknown) {
+        this._json = data
+        return this
+      },
     }
   ) as unknown as NextApiResponse & { _status: number; _json: unknown }
   return { req, res }
@@ -41,7 +56,9 @@ function makeReqRes(body: unknown): { req: NextApiRequest; res: NextApiResponse 
 // ─── Register Handler ─────────────────────────────────────────────────────────
 
 describe('POST /api/auth/register', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('returns 400 when validation fails', async () => {
     const { req, res } = makeReqRes({ name: 'X', email: 'bad', password: '123' })
@@ -55,8 +72,15 @@ describe('POST /api/auth/register', () => {
   })
 
   it('returns 409 when email already exists', async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'x', email: 'budi@example.com' } as never)
-    const { req, res } = makeReqRes({ name: 'Budi', email: 'budi@example.com', password: 'password123' })
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'x',
+      email: 'budi@example.com',
+    } as never)
+    const { req, res } = makeReqRes({
+      name: 'Budi',
+      email: 'budi@example.com',
+      password: 'password123',
+    })
     await handler(req, res)
     expect(res._status).toBe(409)
     expect((res._json as { error: string }).error).toBe('Email sudah terdaftar')
@@ -64,8 +88,16 @@ describe('POST /api/auth/register', () => {
 
   it('returns 201 with user data (no password) on success', async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
-    vi.mocked(prisma.user.create).mockResolvedValue({ id: 'new-id', email: 'budi@example.com', name: 'Budi' } as never)
-    const { req, res } = makeReqRes({ name: 'Budi', email: 'budi@example.com', password: 'password123' })
+    vi.mocked(prisma.user.create).mockResolvedValue({
+      id: 'new-id',
+      email: 'budi@example.com',
+      name: 'Budi',
+    } as never)
+    const { req, res } = makeReqRes({
+      name: 'Budi',
+      email: 'budi@example.com',
+      password: 'password123',
+    })
     await handler(req, res)
     expect(res._status).toBe(201)
     const data = res._json as { data: Record<string, unknown> }
@@ -86,12 +118,17 @@ describe('POST /api/auth/register', () => {
 // lewat authenticateUser yang diekspor, bukan via HTTP endpoint.
 
 const MOCK_USER = {
-  id: 'user-1', email: 'budi@example.com', name: 'Budi',
-  password: 'hashed', role: 'USER' as const,
+  id: 'user-1',
+  email: 'budi@example.com',
+  name: 'Budi',
+  password: 'hashed',
+  role: 'USER' as const,
 }
 
 describe('authenticateUser()', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('returns null when email or password is empty', async () => {
     const result = await authenticateUser('', '')
@@ -112,8 +149,10 @@ describe('authenticateUser()', () => {
 
   it('returns user object with id and role on success', async () => {
     vi.spyOn(authModule, 'authenticateUser').mockResolvedValueOnce({
-      id: MOCK_USER.id, email: MOCK_USER.email,
-      name: MOCK_USER.name, role: MOCK_USER.role,
+      id: MOCK_USER.id,
+      email: MOCK_USER.email,
+      name: MOCK_USER.name,
+      role: MOCK_USER.role,
     })
     const result = await authModule.authenticateUser(MOCK_USER.email, 'pw')
     expect(result).toMatchObject({ id: 'user-1', email: 'budi@example.com', role: 'USER' })

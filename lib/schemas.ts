@@ -37,28 +37,60 @@ export const createTeamFromKelasSchema = z.object({
 // --- Sekolah & Kelas ---
 
 export const createSchoolSchema = z.object({
-  name: z.string().min(3, 'Nama sekolah minimal 3 karakter').max(100, 'Nama sekolah maksimal 100 karakter'),
+  name: z
+    .string()
+    .min(3, 'Nama sekolah minimal 3 karakter')
+    .max(100, 'Nama sekolah maksimal 100 karakter'),
   npsn: z.string().max(20, 'NPSN maksimal 20 karakter').optional(),
   address: z.string().max(200, 'Alamat maksimal 200 karakter').optional(),
 })
 
 export const updateSchoolSchema = z.object({
-  name: z.string().min(3, 'Nama sekolah minimal 3 karakter').max(100, 'Nama sekolah maksimal 100 karakter').optional(),
+  name: z
+    .string()
+    .min(3, 'Nama sekolah minimal 3 karakter')
+    .max(100, 'Nama sekolah maksimal 100 karakter')
+    .optional(),
   npsn: z.string().max(20, 'NPSN maksimal 20 karakter').optional().nullable(),
   address: z.string().max(200, 'Alamat maksimal 200 karakter').optional().nullable(),
 })
 
 export const createKelasSchema = z.object({
-  name: z.string().min(2, 'Nama kelas minimal 2 karakter').max(30, 'Nama kelas maksimal 30 karakter'),
-  nickname: z.string().min(2, 'Julukan minimal 2 karakter').max(40, 'Julukan maksimal 40 karakter').optional(),
-  gradeLevel: z.number().int().min(1, 'Tingkat kelas tidak valid').max(12, 'Tingkat kelas tidak valid'),
+  name: z
+    .string()
+    .min(2, 'Nama kelas minimal 2 karakter')
+    .max(30, 'Nama kelas maksimal 30 karakter'),
+  nickname: z
+    .string()
+    .min(2, 'Julukan minimal 2 karakter')
+    .max(40, 'Julukan maksimal 40 karakter')
+    .optional(),
+  gradeLevel: z
+    .number()
+    .int()
+    .min(1, 'Tingkat kelas tidak valid')
+    .max(12, 'Tingkat kelas tidak valid'),
   schoolId: z.string().min(1, 'Sekolah wajib dipilih'),
 })
 
 export const updateKelasSchema = z.object({
-  name: z.string().min(2, 'Nama kelas minimal 2 karakter').max(30, 'Nama kelas maksimal 30 karakter').optional(),
-  nickname: z.string().min(2, 'Julukan minimal 2 karakter').max(40, 'Julukan maksimal 40 karakter').optional().nullable(),
-  gradeLevel: z.number().int().min(1, 'Tingkat kelas tidak valid').max(12, 'Tingkat kelas tidak valid').optional(),
+  name: z
+    .string()
+    .min(2, 'Nama kelas minimal 2 karakter')
+    .max(30, 'Nama kelas maksimal 30 karakter')
+    .optional(),
+  nickname: z
+    .string()
+    .min(2, 'Julukan minimal 2 karakter')
+    .max(40, 'Julukan maksimal 40 karakter')
+    .optional()
+    .nullable(),
+  gradeLevel: z
+    .number()
+    .int()
+    .min(1, 'Tingkat kelas tidak valid')
+    .max(12, 'Tingkat kelas tidak valid')
+    .optional(),
 })
 
 export const assignKelasStudentsSchema = z.object({
@@ -69,16 +101,25 @@ export const assignKelasStudentsSchema = z.object({
 // --- Competition ---
 
 export const createCompetitionSchema = z.object({
-  name: z.string().min(3, 'Nama kompetisi minimal 3 karakter').max(100, 'Nama kompetisi maksimal 100 karakter'),
+  name: z
+    .string()
+    .min(3, 'Nama kompetisi minimal 3 karakter')
+    .max(100, 'Nama kompetisi maksimal 100 karakter'),
   description: z.string().max(500, 'Deskripsi maksimal 500 karakter').optional(),
   type: z.nativeEnum(CompetitionType, { error: () => ({ message: 'Tipe kompetisi tidak valid' }) }),
-  format: z.nativeEnum(CompetitionFormat, { error: () => ({ message: 'Format kompetisi tidak valid' }) }),
+  format: z.nativeEnum(CompetitionFormat, {
+    error: () => ({ message: 'Format kompetisi tidak valid' }),
+  }),
   quizId: z.string().optional(),
   timePerQuestion: z.number().int().min(10).max(120).optional(),
 })
 
 export const updateCompetitionSchema = z.object({
-  name: z.string().min(3, 'Nama kompetisi minimal 3 karakter').max(100, 'Nama kompetisi maksimal 100 karakter').optional(),
+  name: z
+    .string()
+    .min(3, 'Nama kompetisi minimal 3 karakter')
+    .max(100, 'Nama kompetisi maksimal 100 karakter')
+    .optional(),
   description: z.string().max(500, 'Deskripsi maksimal 500 karakter').optional().nullable(),
   quizId: z.string().optional().nullable(),
   timePerQuestion: z.number().int().min(10).max(120).optional().nullable(),

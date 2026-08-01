@@ -23,7 +23,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === 'DELETE') {
     const count = await prisma.kelas.count({ where: { schoolId: id } })
     if (count > 0) {
-      return res.status(400).json({ error: `Sekolah ini masih memiliki ${count} kelas. Hapus atau pindahkan kelas terlebih dahulu.` })
+      return res.status(400).json({
+        error: `Sekolah ini masih memiliki ${count} kelas. Hapus atau pindahkan kelas terlebih dahulu.`,
+      })
     }
     await prisma.school.delete({ where: { id } })
     return res.status(200).json({ data: { message: 'Sekolah berhasil dihapus' } })

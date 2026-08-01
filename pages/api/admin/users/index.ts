@@ -17,10 +17,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     where: {
       ...(role && role !== 'ALL' ? { role: role as 'USER' | 'ADMIN' } : {}),
       ...(banned === 'true' ? { banned: true } : banned === 'false' ? { banned: false } : {}),
-      ...(q ? { OR: [
-        { name: { contains: String(q), mode: 'insensitive' } },
-        { email: { contains: String(q), mode: 'insensitive' } },
-      ]} : {}),
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: String(q), mode: 'insensitive' } },
+              { email: { contains: String(q), mode: 'insensitive' } },
+            ],
+          }
+        : {}),
     },
     select: {
       id: true,

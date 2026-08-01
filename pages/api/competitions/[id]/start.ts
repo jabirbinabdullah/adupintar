@@ -25,7 +25,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
   }
   if (session.user.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Akses ditolak. Hanya admin yang dapat memulai kompetisi' })
+    return res
+      .status(403)
+      .json({ error: 'Akses ditolak. Hanya admin yang dapat memulai kompetisi' })
   }
 
   const competitionId = String(req.query.id)
@@ -48,20 +50,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       const matches = registrations.flatMap((reg, i) => {
         if (i % 2 !== 0) return []
         const opponent = registrations[i + 1]
-        return [{
-          competitionId: competition.id,
-          round: 1,
-          participant1Id: reg.id,
-          participant2Id: opponent?.id ?? null,
-          ...(opponent ? {} : { winnerId: reg.id, status: 'FINISHED' as const }),
-        }]
+        return [
+          {
+            competitionId: competition.id,
+            round: 1,
+            participant1Id: reg.id,
+            participant2Id: opponent?.id ?? null,
+            ...(opponent ? {} : { winnerId: reg.id, status: 'FINISHED' as const }),
+          },
+        ]
       })
 
       await prisma.$transaction([
         prisma.match.createMany({ data: matches }),
-        prisma.competition.update({ where: { id: competition.id }, data: { status: 'IN_PROGRESS' } }),
+        prisma.competition.update({
+          where: { id: competition.id },
+          data: { status: 'IN_PROGRESS' },
+        }),
       ])
-
     } else if (competition.format === 'ROUND_ROBIN') {
       const regs = competition.registrations
       if (regs.length < 2) {
@@ -85,9 +91,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       await prisma.$transaction([
         prisma.leagueStanding.createMany({ data: standings }),
         prisma.match.createMany({ data: matches }),
-        prisma.competition.update({ where: { id: competition.id }, data: { status: 'IN_PROGRESS' } }),
+        prisma.competition.update({
+          where: { id: competition.id },
+          data: { status: 'IN_PROGRESS' },
+        }),
       ])
-
     } else {
       return res.status(400).json({ error: 'Format kompetisi ini belum didukung' })
     }
