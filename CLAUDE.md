@@ -6,35 +6,37 @@ Platform kuis multiplayer real-time dan manajemen kompetisi tim/individu. Versi 
 
 ## Tech Stack
 
-| Layer            | Teknologi                                                                   |
-| ---------------- | --------------------------------------------------------------------------- |
-| Framework        | Next.js 14 — **Pages Router** (lihat [Keputusan Router](#keputusan-router)) |
-| Language         | TypeScript strict mode                                                      |
-| Database         | PostgreSQL via Prisma ORM (hosted: Neon)                                    |
-| Auth             | NextAuth.js 4 — Credentials + Google + Facebook OAuth                       |
-| Real-time        | Socket.io 4.x (server custom di `pages/api/socket.ts`)                      |
-| State Socket     | Redis via Upstash (`lib/redis.ts`, `lib/roomStore.ts`)                      |
-| Styling          | Tailwind CSS 4                                                              |
-| Validasi         | Zod 4 — semua API route wajib validasi input                                |
-| Upload           | Cloudinary (avatar user & gambar soal)                                      |
-| Email            | Nodemailer via SMTP (undangan kompetisi)                                    |
-| Error monitoring | Sentry                                                                      |
-| Testing          | Vitest + Testing Library                                                    |
-| Deploy           | Vercel + Neon + Upstash                                                     |
+| Layer            | Teknologi                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| Framework        | Next.js 14 — App Router (UI) + Pages Router (API only, lihat [Keputusan Router](#keputusan-router)) |
+| Language         | TypeScript strict mode                                                                              |
+| Database         | PostgreSQL via Prisma ORM (hosted: Neon)                                                            |
+| Auth             | NextAuth.js 4 — Credentials + Google + Facebook OAuth                                               |
+| Real-time        | Socket.io 4.x (server custom di `pages/api/socket.ts`)                                              |
+| State Socket     | Redis via Upstash (`lib/redis.ts`, `lib/roomStore.ts`)                                              |
+| Styling          | Tailwind CSS 4                                                                                      |
+| Validasi         | Zod 4 — semua API route wajib validasi input                                                        |
+| Upload           | Cloudinary (avatar user & gambar soal)                                                              |
+| Email            | Nodemailer via SMTP (undangan kompetisi)                                                            |
+| Error monitoring | Sentry                                                                                              |
+| Testing          | Vitest + Testing Library                                                                            |
+| Deploy           | Vercel + Neon + Upstash                                                                             |
 
 ## Keputusan Router
 
-**Tetap menggunakan Pages Router**, bukan App Router.
+**Hybrid**: seluruh UI ada di `app/` (App Router asli — tiap `app/**/page.tsx` adalah async Server Component, bukan komponen yang di-import), sementara `pages/api/` tetap dipakai khusus untuk API routes karena Socket.io custom server butuh Pages API runtime dan tidak bisa jalan sebagai App Router route handler.
 
-App Router sempat diimplementasikan (Fase 2) tetapi dikembalikan ke Pages Router pada Jun 2026 karena Socket.io custom server tidak kompatibel dengan App Router middleware. `getServerSession(authOptions)` lebih mudah dipakai di `getServerSideProps`.
+Kedua router ini hidup berdampingan tanpa konflik: App Router menangani semua route UI (`/`, `/competitions`, `/admin/*`, dst.), Pages Router hanya menangani `/api/*` (termasuk `pages/api/socket.ts`). Tidak ada file `.tsx` UI di `pages/` — jangan tambahkan `getServerSideProps` di sana, itu pola App Router lama yang sudah tidak dipakai.
 
-Direktori `app/` memang ada di repo ini — isinya komponen UI halaman yang di-import oleh Pages Router, **bukan** App Router pages.
+`getServerSession(authOptions)` dipanggil langsung di Server Component (tanpa `req`/`res`) — lihat [Pola Auth](#pola-auth).
+
+**Penting untuk performa:** karena semua halaman adalah Server Component yang query Prisma langsung saat render, setiap route dengan query harus punya `loading.tsx` di direktori yang sama supaya Next.js bisa streaming fallback instan alih-alih memblokir klik navigasi sampai query selesai (lihat `components/skeletons/Skeleton.tsx` untuk primitive yang sudah ada).
 
 ## Struktur Direktori
 
 ```
 pages/
-  api/                    # API routes Next.js
+  api/                    # API routes Next.js (satu-satunya isi pages/ — tidak ada .tsx UI)
     auth/
       [...nextauth].ts    # NextAuth handler
       register.ts         # Registrasi manual
@@ -49,14 +51,16 @@ pages/
     socket.ts             # Socket.io server
     feed.ts
     quizzes.ts
-app/                      # Komponen halaman (bukan App Router pages)
+app/                      # App Router asli — semua route UI (page.tsx = Server Component async)
+  layout.tsx, loading.tsx # Root layout & fallback streaming
   admin/                  # UI admin: categories, competitions, questions, quizzes, users
   competitions/[id]/      # UI detail kompetisi: chat, live match, invite, share
   profile/                # UI profil & upload avatar
-  quiz/[quizId]/          # UI sesi kuis real-time
+  quiz/[quizId]/          # UI sesi kuis real-time (client component, socket.io)
   leaderboard/, feed/     # UI sosial
   login/, register/       # UI auth
 components/               # Komponen reusable lintas halaman
+  skeletons/               # Primitive skeleton untuk loading.tsx tiap route
 lib/
   prisma.ts               # Singleton Prisma client
   auth.ts                 # authOptions NextAuth (Credentials + Google + Facebook)
@@ -101,24 +105,25 @@ tests/
 - **Import tipe:** selalu `import type { ... }`
 - **Prisma:** akses hanya lewat `import prisma from '@/lib/prisma'`
 - **Validasi:** semua API route wajib validasi input dengan Zod (schema di `lib/schemas.ts` atau inline)
-- **Auth check:** `getServerSideProps` → `getServerSession(req, res, authOptions)`
+- **Auth check:** di Server Component (`app/**/page.tsx`) → `getServerSession(authOptions)`; di API route (`pages/api/**`) → `getServerSession(req, res, authOptions)`
 - **Response format:** selalu `{ data }` atau `{ error: string }`
 - **Secret:** tidak boleh ada di kode — gunakan `.env`
 
 ## Pola Auth
 
 ```ts
-// Cek session di getServerSideProps
+// Cek session di Server Component (app/**/page.tsx)
 import { getServerSession } from 'next-auth'
+import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 
-export const getServerSideProps = async ({ req, res }) => {
-  const session = await getServerSession(req, res, authOptions)
-  if (!session) return { redirect: { destination: '/login', permanent: false } }
+export default async function Page() {
+  const session = await getServerSession(authOptions)
+  if (!session) redirect('/login')
   // session.user.id, session.user.role tersedia
 }
 
-// Cek session di API route
+// Cek session di API route (pages/api/**)
 const session = await getServerSession(req, res, authOptions)
 if (!session) return res.status(401).json({ error: 'Tidak terautentikasi' })
 if (session.user.role !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak' })
@@ -156,5 +161,6 @@ npx prisma generate                        # regenerate Prisma client
 - Jangan simpan secret di kode — gunakan `.env`
 - Jangan akses Prisma langsung — selalu lewat `lib/prisma.ts`
 - Endpoint `/api/dev/make-admin` hanya boleh di environment development
-- Jangan migrate ke App Router selama Socket.io custom server masih dipakai
+- Jangan pindahkan `pages/api/socket.ts` (atau route API lain) ke App Router route handler — Socket.io custom server butuh Pages API runtime
+- Jangan tambahkan route/query Prisma baru di `app/**/page.tsx` tanpa `loading.tsx` di direktori yang sama — tanpa itu klik navigasi akan terasa freeze sampai query selesai
 - Jangan expose field `password` dari Prisma — selalu gunakan `select` yang eksplisit
