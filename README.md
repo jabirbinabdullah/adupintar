@@ -43,6 +43,20 @@ npm run dev
 
 Buka `http://localhost:3000`.
 
+### Data Seed (opsional, untuk testing lokal)
+
+Untuk mengisi database dengan data dummy (user, tim, kategori, soal, paket kuis, kompetisi lengkap dengan match/standing/chat, dst.) demi simulasi dan pengujian fitur:
+
+```bash
+npx prisma db seed
+```
+
+Skrip ini **menghapus** data lama di tabel yang di-seed lalu membuat ulang dari nol — jangan dijalankan ke database production. Skala data: ±120 user, 27 tim, 240 soal, 15 paket kuis, 36 kompetisi.
+
+Semua user hasil seed memakai password yang sama: **`Password123!`**. Salah satu akun admin tetap tersedia dengan email **`admin@test.com`**.
+
+Detail lengkap generator data ada di `prisma/seed.ts`.
+
 ### Variabel Lingkungan Wajib
 
 ```env
@@ -147,6 +161,7 @@ npm run dev                              # Dev server (port 3000)
 npm test                                 # Jalankan semua test
 npx prisma studio                        # GUI database
 npx prisma migrate dev --name <nama>     # Buat migration baru
+npx prisma db seed                       # Isi database dengan data dummy (testing lokal)
 ```
 
 ## Standar Pengembangan
