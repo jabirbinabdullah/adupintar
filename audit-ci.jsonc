@@ -1,0 +1,22 @@
+// audit-ci.jsonc
+// Gerbang keamanan CI: gagal untuk kerentanan high/critical baru, kecuali yang
+// di-allowlist eksplisit di bawah dengan alasan tercatat.
+{
+  "$schema": "https://raw.githubusercontent.com/IBM/audit-ci/main/docs/schema.json",
+  "high": true,
+  "critical": true,
+  "allowlist": [
+    // next@14 — kerentanan high hanya beres lewat upgrade major ke next@16.
+    // Sudah dilacak terpisah oleh PR dependabot #7 (bump next 14.2.35 -> 16.2.9)
+    // supaya breaking change App Router bisa ditest & direview sendiri,
+    // bukan tercampur dengan fix CI lain. Hapus baris ini setelah PR itu merge.
+    "next",
+    // postcss — transitive dependency dari next, ikut beres begitu next di-upgrade.
+    "postcss",
+    // xlsx (SheetJS) — Prototype Pollution & ReDoS, "No fix available" dari upstream.
+    // Risiko diterima: hanya dipakai di endpoint admin-only (guard role ADMIN) untuk
+    // import/export/template soal — pages/api/admin/questions/{import,template}.ts
+    // dan pages/api/admin/competitions/[id]/export.ts.
+    "xlsx",
+  ],
+}
