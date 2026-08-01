@@ -18,7 +18,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const competition = await prisma.competition.findUnique({ where: { id } })
   if (!competition) return res.status(404).json({ error: 'Kompetisi tidak ditemukan' })
   if (competition.status !== 'IN_PROGRESS') {
-    return res.status(400).json({ error: 'Hanya kompetisi yang sedang berlangsung yang dapat diselesaikan' })
+    return res
+      .status(400)
+      .json({ error: 'Hanya kompetisi yang sedang berlangsung yang dapat diselesaikan' })
   }
 
   try {

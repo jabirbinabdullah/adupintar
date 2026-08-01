@@ -5,10 +5,10 @@ import { useState } from 'react'
 type Props = { competitionId: string; participantCount: number }
 
 export default function BroadcastPanel({ competitionId, participantCount }: Props) {
-  const [open, setOpen]       = useState(false)
+  const [open, setOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
-  const [result, setResult]   = useState<{ sent?: number; error?: string } | null>(null)
+  const [result, setResult] = useState<{ sent?: number; error?: string } | null>(null)
 
   const handleSend = async () => {
     if (message.trim().length < 5) {
@@ -53,7 +53,10 @@ export default function BroadcastPanel({ competitionId, participantCount }: Prop
           </p>
         </div>
         <button
-          onClick={() => { setOpen(false); setResult(null) }}
+          onClick={() => {
+            setOpen(false)
+            setResult(null)
+          }}
           className="text-purple-400 hover:text-purple-700 text-lg leading-none"
         >
           ×
@@ -76,9 +79,7 @@ export default function BroadcastPanel({ competitionId, participantCount }: Prop
             ✓ Terkirim ke {result.sent} peserta
           </span>
         )}
-        {result?.error && (
-          <span className="text-xs text-red-600">{result.error}</span>
-        )}
+        {result?.error && <span className="text-xs text-red-600">{result.error}</span>}
 
         <button
           onClick={handleSend}

@@ -47,7 +47,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const quiz = await prisma.quiz.findUnique({ where: { id } })
     if (!quiz) return res.status(404).json({ error: 'Paket kuis tidak ditemukan' })
 
-    const maxOrder = await prisma.quizStage.aggregate({ where: { quizId: id }, _max: { order: true } })
+    const maxOrder = await prisma.quizStage.aggregate({
+      where: { quizId: id },
+      _max: { order: true },
+    })
     const nextOrder = (maxOrder._max.order ?? 0) + 1
 
     const stage = await prisma.quizStage.create({

@@ -22,10 +22,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Re-urut soal yang tersisa
   const remaining = await prisma.stageQuestion.findMany({
-    where: { stageId }, orderBy: { order: 'asc' },
+    where: { stageId },
+    orderBy: { order: 'asc' },
   })
   await prisma.$transaction(
-    remaining.map((q, idx) => prisma.stageQuestion.update({ where: { id: q.id }, data: { order: idx + 1 } }))
+    remaining.map((q, idx) =>
+      prisma.stageQuestion.update({ where: { id: q.id }, data: { order: idx + 1 } })
+    )
   )
 
   return res.status(200).json({ data: { message: 'Soal dihapus dari tahap' } })

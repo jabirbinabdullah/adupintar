@@ -5,11 +5,15 @@ import prisma from '@/lib/prisma'
 import { z } from 'zod'
 
 const schema = z.object({
-  rules: z.array(z.object({
-    categoryId: z.string().optional(),
-    difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']).optional(),
-    count: z.number().int().min(1).max(50),
-  })).min(1),
+  rules: z
+    .array(
+      z.object({
+        categoryId: z.string().optional(),
+        difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']).optional(),
+        count: z.number().int().min(1).max(50),
+      })
+    )
+    .min(1),
 })
 
 function shuffle<T>(arr: T[]): T[] {
@@ -38,15 +42,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const stage = await prisma.quizStage.findUnique({ where: { id: stageId } })
   if (!stage) return res.status(404).json({ error: 'Tahap tidak ditemukan' })
 
-  const allStages = await prisma.quizStage.findMany({ where: { quizId: stage.quizId }, select: { id: true } })
+  const allStages = await prisma.quizStage.findMany({
+    where: { quizId: stage.quizId },
+    select: { id: true },
+  })
   const allStageIds = allStages.map((s) => s.id)
 
   const existing = await prisma.stageQuestion.findMany({
-    where: { stageId: { in: allStageIds } }, select: { questionId: true },
+    where: { stageId: { in: allStageIds } },
+    select: { questionId: true },
   })
   const existingIds = new Set(existing.map((q) => q.questionId))
 
-  const maxOrder = await prisma.stageQuestion.aggregate({ where: { stageId }, _max: { order: true } })
+  const maxOrder = await prisma.stageQuestion.aggregate({
+    where: { stageId },
+    _max: { order: true },
+  })
   let nextOrder = (maxOrder._max.order ?? 0) + 1
   let added = 0
 
@@ -70,5 +81,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
-  return res.status(200).json({ data: { added, message: `${added} soal berhasil ditambahkan ke tahap` } })
+  return res
+    .status(200)
+    .json({ data: { added, message: `${added} soal berhasil ditambahkan ke tahap` } })
 }

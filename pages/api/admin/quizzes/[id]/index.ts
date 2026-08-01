@@ -47,7 +47,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === 'DELETE') {
     const inUse = await prisma.competition.findFirst({ where: { quizId: id } })
-    if (inUse) return res.status(400).json({ error: 'Paket kuis sedang digunakan oleh kompetisi. Lepaskan relasi terlebih dahulu.' })
+    if (inUse)
+      return res.status(400).json({
+        error: 'Paket kuis sedang digunakan oleh kompetisi. Lepaskan relasi terlebih dahulu.',
+      })
     await prisma.quiz.delete({ where: { id } })
     return res.status(200).json({ data: { message: 'Paket kuis berhasil dihapus' } })
   }

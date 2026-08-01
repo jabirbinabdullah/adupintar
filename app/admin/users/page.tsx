@@ -33,7 +33,10 @@ export default async function AdminUsersPage() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Link href="/admin" className="text-sm text-gray-400 hover:text-brand-600 transition-colors">
+            <Link
+              href="/admin"
+              className="text-sm text-gray-400 hover:text-brand-600 transition-colors"
+            >
               ← Dashboard
             </Link>
           </div>

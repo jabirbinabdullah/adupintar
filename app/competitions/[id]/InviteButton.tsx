@@ -37,7 +37,10 @@ export default function InviteButton({ competitionId }: Props) {
   return (
     <>
       <button
-        onClick={() => { setOpen(true); setMessage(null) }}
+        onClick={() => {
+          setOpen(true)
+          setMessage(null)
+        }}
         className="text-sm font-medium text-brand-600 border border-brand-300 hover:bg-brand-50 px-3 py-1.5 rounded-lg transition-colors"
       >
         + Undang Pemain
@@ -46,7 +49,9 @@ export default function InviteButton({ competitionId }: Props) {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={(e) => { if (e.target === e.currentTarget) setOpen(false) }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false)
+          }}
         >
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6">
             <div className="flex items-center justify-between mb-4">
@@ -61,7 +66,10 @@ export default function InviteButton({ competitionId }: Props) {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="invite-email" className="block text-sm font-medium text-gray-700 mb-1">
+                <label
+                  htmlFor="invite-email"
+                  className="block text-sm font-medium text-gray-700 mb-1"
+                >
                   Alamat Email
                 </label>
                 <input
@@ -76,11 +84,13 @@ export default function InviteButton({ competitionId }: Props) {
               </div>
 
               {message && (
-                <p className={`text-sm rounded-lg px-3 py-2 ${
-                  message.type === 'success'
-                    ? 'text-green-700 bg-green-50 border border-green-200'
-                    : 'text-red-600 bg-red-50 border border-red-200'
-                }`}>
+                <p
+                  className={`text-sm rounded-lg px-3 py-2 ${
+                    message.type === 'success'
+                      ? 'text-green-700 bg-green-50 border border-green-200'
+                      : 'text-red-600 bg-red-50 border border-red-200'
+                  }`}
+                >
                   {message.text}
                 </p>
               )}

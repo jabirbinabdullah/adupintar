@@ -6,9 +6,9 @@ vi.mock('next-auth', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({
   default: {
-    user:         { count: vi.fn() },
-    competition:  { count: vi.fn() },
-    match:        { count: vi.fn(), findMany: vi.fn() },
+    user: { count: vi.fn() },
+    competition: { count: vi.fn() },
+    match: { count: vi.fn(), findMany: vi.fn() },
     registration: { count: vi.fn() },
   },
 }))
@@ -19,15 +19,20 @@ import handler from '@/pages/api/admin/stats'
 
 const makeReqRes = (method = 'GET') => {
   const req = { method } as unknown as NextApiRequest
-  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as NextApiResponse
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+  } as unknown as NextApiResponse
   return { req, res }
 }
 
-const SESSION_USER  = { id: 'user-1', role: 'USER'  }
+const SESSION_USER = { id: 'user-1', role: 'USER' }
 const SESSION_ADMIN = { id: 'admin-1', role: 'ADMIN' }
 
 describe('GET /api/admin/stats', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 405 untuk POST', async () => {
     const { req, res } = makeReqRes('POST')
@@ -53,11 +58,11 @@ describe('GET /api/admin/stats', () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
     vi.mocked(prisma.user.count).mockResolvedValue(4)
     vi.mocked(prisma.competition.count)
-      .mockResolvedValueOnce(3)   // total
-      .mockResolvedValueOnce(2)   // active (IN_PROGRESS)
+      .mockResolvedValueOnce(3) // total
+      .mockResolvedValueOnce(2) // active (IN_PROGRESS)
     vi.mocked(prisma.match.count)
-      .mockResolvedValueOnce(5)   // total
-      .mockResolvedValueOnce(3)   // finished
+      .mockResolvedValueOnce(5) // total
+      .mockResolvedValueOnce(3) // finished
     vi.mocked(prisma.registration.count).mockResolvedValue(6)
     vi.mocked(prisma.match.findMany).mockResolvedValue([])
 
@@ -67,11 +72,11 @@ describe('GET /api/admin/stats', () => {
     expect(res.status).toHaveBeenCalledWith(200)
     const json = vi.mocked(res.json).mock.calls[0][0]
     expect(json.data).toMatchObject({
-      totalUsers:         4,
-      totalCompetitions:  3,
+      totalUsers: 4,
+      totalCompetitions: 3,
       activeCompetitions: 2,
-      totalMatches:       5,
-      finishedMatches:    3,
+      totalMatches: 5,
+      finishedMatches: 3,
       totalRegistrations: 6,
     })
     expect(json.data.matchChart).toHaveLength(7) // 7 hari terakhir

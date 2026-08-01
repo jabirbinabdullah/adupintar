@@ -50,7 +50,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const sheetName = wb.SheetNames[0]
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName])
 
-  if (rows.length === 0) return res.status(400).json({ error: 'File kosong atau tidak ada baris data.' })
+  if (rows.length === 0)
+    return res.status(400).json({ error: 'File kosong atau tidak ada baris data.' })
 
   // Muat semua kategori untuk lookup
   const categories = await prisma.category.findMany({ select: { id: true, name: true } })
@@ -71,28 +72,60 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const categoryName = getStr('category')
     const explanation = getStr('explanation') || undefined
     const tagsRaw = getStr('tags')
-    const tags = tagsRaw ? tagsRaw.split(',').map((t) => t.trim()).filter(Boolean) : []
+    const tags = tagsRaw
+      ? tagsRaw
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : []
 
     // Validasi dasar
-    if (!content) { results.push({ row: rowNum, status: 'error', message: 'Kolom content kosong' }); continue }
+    if (!content) {
+      results.push({ row: rowNum, status: 'error', message: 'Kolom content kosong' })
+      continue
+    }
     if (!['MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER'].includes(type)) {
-      results.push({ row: rowNum, status: 'error', message: `Tipe tidak valid: ${type}`, content }); continue
+      results.push({ row: rowNum, status: 'error', message: `Tipe tidak valid: ${type}`, content })
+      continue
     }
     if (!['EASY', 'MEDIUM', 'HARD'].includes(difficulty)) {
-      results.push({ row: rowNum, status: 'error', message: `Difficulty tidak valid: ${difficulty}`, content }); continue
+      results.push({
+        row: rowNum,
+        status: 'error',
+        message: `Difficulty tidak valid: ${difficulty}`,
+        content,
+      })
+      continue
     }
     const points = isNaN(pointsRaw) || pointsRaw < 1 || pointsRaw > 10 ? 1 : pointsRaw
 
     const catId = catMap.get(categoryName.toLowerCase())
     if (!catId) {
-      results.push({ row: rowNum, status: 'error', message: `Kategori tidak ditemukan: ${categoryName}`, content }); continue
+      results.push({
+        row: rowNum,
+        status: 'error',
+        message: `Kategori tidak ditemukan: ${categoryName}`,
+        content,
+      })
+      continue
     }
 
     // Susun options
     let options: string[] = []
     if (type === 'MULTIPLE_CHOICE') {
-      const a = getStr('option_a'), b = getStr('option_b'), c = getStr('option_c'), d = getStr('option_d')
-      if (!a || !b) { results.push({ row: rowNum, status: 'error', message: 'MC butuh minimal option_a dan option_b', content }); continue }
+      const a = getStr('option_a'),
+        b = getStr('option_b'),
+        c = getStr('option_c'),
+        d = getStr('option_d')
+      if (!a || !b) {
+        results.push({
+          row: rowNum,
+          status: 'error',
+          message: 'MC butuh minimal option_a dan option_b',
+          content,
+        })
+        continue
+      }
       options = [a, b, c, d].filter(Boolean)
     } else if (type === 'TRUE_FALSE') {
       options = ['Benar', 'Salah']
@@ -101,7 +134,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const correctRaw = getStr('correct_answer')
     const correctAnswer = parseCorrectAnswer(type, correctRaw, options)
     if (correctAnswer === null) {
-      results.push({ row: rowNum, status: 'error', message: `Jawaban benar tidak valid: ${correctRaw}`, content }); continue
+      results.push({
+        row: rowNum,
+        status: 'error',
+        message: `Jawaban benar tidak valid: ${correctRaw}`,
+        content,
+      })
+      continue
     }
 
     try {
@@ -122,7 +161,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       inserted++
       results.push({ row: rowNum, status: 'ok', content })
     } catch {
-      results.push({ row: rowNum, status: 'error', message: 'Gagal menyimpan ke database', content })
+      results.push({
+        row: rowNum,
+        status: 'error',
+        message: 'Gagal menyimpan ke database',
+        content,
+      })
     }
   }
 

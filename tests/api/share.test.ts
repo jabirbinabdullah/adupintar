@@ -11,29 +11,34 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 vi.mock('@/lib/shareImage', () => ({
-  generateShareImageUrl: vi.fn().mockReturnValue('https://res.cloudinary.com/demo/image/upload/test.jpg'),
+  generateShareImageUrl: vi
+    .fn()
+    .mockReturnValue('https://res.cloudinary.com/demo/image/upload/test.jpg'),
 }))
 
 import prisma from '@/lib/prisma'
 import handler from '@/pages/api/competitions/[id]/share'
 
 const makeReqRes = (method: string, id: string) => {
-  const req  = { method, query: { id } } as unknown as NextApiRequest
-  const res  = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as NextApiResponse
+  const req = { method, query: { id } } as unknown as NextApiRequest
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+  } as unknown as NextApiResponse
   return { req, res }
 }
 
 const COMP_ID = 'comp-se-1'
 
 const MOCK_COMPETITION_FINISHED = {
-  id:   COMP_ID,
+  id: COMP_ID,
   name: 'Turnamen Test SE',
   matches: [
     {
-      id:       'match-1',
-      status:   'FINISHED',
+      id: 'match-1',
+      status: 'FINISHED',
       winnerId: 'reg-1',
-      round:    1,
+      round: 1,
       winner: {
         user: { name: 'Pemain Satu' },
         team: null,
@@ -43,13 +48,15 @@ const MOCK_COMPETITION_FINISHED = {
 }
 
 const MOCK_COMPETITION_NO_MATCHES = {
-  id:      COMP_ID,
-  name:    'Turnamen Kosong',
+  id: COMP_ID,
+  name: 'Turnamen Kosong',
   matches: [],
 }
 
 describe('GET /api/competitions/[id]/share', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 405 untuk metode selain GET', async () => {
     const { req, res } = makeReqRes('POST', COMP_ID)

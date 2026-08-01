@@ -23,7 +23,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (!file) return res.status(400).json({ error: 'Tidak ada file yang dikirim' })
 
-  const mimeOk = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.mimetype ?? '')
+  const mimeOk = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(
+    file.mimetype ?? ''
+  )
   if (!mimeOk) return res.status(400).json({ error: 'Format file harus JPG, PNG, WebP, atau GIF' })
 
   try {

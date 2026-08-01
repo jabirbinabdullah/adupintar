@@ -37,9 +37,14 @@ export default async function PaketSoalPage({ params }: { params: { id: string }
       <div className="mb-5">
         <h1 className="text-xl font-bold text-gray-900">Paket Soal</h1>
         <p className="text-sm text-gray-500 mt-0.5">
-          <Link href="/admin" className="hover:text-brand-600">Admin</Link> ·{' '}
-          <Link href="/admin/competitions" className="hover:text-brand-600">Kompetisi</Link> ·{' '}
-          <span className="text-gray-700">{competition.name}</span> · Paket Soal
+          <Link href="/admin" className="hover:text-brand-600">
+            Admin
+          </Link>{' '}
+          ·{' '}
+          <Link href="/admin/competitions" className="hover:text-brand-600">
+            Kompetisi
+          </Link>{' '}
+          · <span className="text-gray-700">{competition.name}</span> · Paket Soal
         </p>
       </div>
 
@@ -47,13 +52,15 @@ export default async function PaketSoalPage({ params }: { params: { id: string }
         competitionId={competition.id}
         competitionName={competition.name}
         quizId={competition.quizId}
-        initialStages={competition.quiz?.stages.map((s) => ({
-          ...s,
-          questions: s.questions.map((sq) => ({
-            ...sq,
-            question: { ...sq.question, options: sq.question.options as string[] | null },
-          })),
-        })) ?? []}
+        initialStages={
+          competition.quiz?.stages.map((s) => ({
+            ...s,
+            questions: s.questions.map((sq) => ({
+              ...sq,
+              question: { ...sq.question, options: sq.question.options as string[] | null },
+            })),
+          })) ?? []
+        }
         categories={categories}
       />
     </NavbarWrapper>

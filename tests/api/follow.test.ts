@@ -7,7 +7,7 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({
   default: {
     follow: {
-      create:     vi.fn(),
+      create: vi.fn(),
       deleteMany: vi.fn(),
     },
     user: {
@@ -32,18 +32,20 @@ const makeReqRes = (method: string, userId: string) => {
 
   const res = {
     status: vi.fn().mockReturnThis(),
-    json:   vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
   } as unknown as NextApiResponse
 
   return { req, res }
 }
 
-const SESSION_USER  = { id: 'user-me',     name: 'Saya',      role: 'USER'  }
-const SESSION_ADMIN = { id: 'user-admin',  name: 'Admin',     role: 'ADMIN' }
-const TARGET_USER   = { id: 'user-target', name: 'Target',    role: 'USER'  }
+const SESSION_USER = { id: 'user-me', name: 'Saya', role: 'USER' }
+const SESSION_ADMIN = { id: 'user-admin', name: 'Admin', role: 'ADMIN' }
+const TARGET_USER = { id: 'user-target', name: 'Target', role: 'USER' }
 
 describe('POST /api/users/[userId]/follow', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 401 jika tidak login', async () => {
     vi.mocked(getServerSession).mockResolvedValue(null)
@@ -89,7 +91,9 @@ describe('POST /api/users/[userId]/follow', () => {
 })
 
 describe('DELETE /api/users/[userId]/follow', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 401 jika tidak login', async () => {
     vi.mocked(getServerSession).mockResolvedValue(null)

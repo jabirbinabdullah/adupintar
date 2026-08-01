@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { NextApiRequest, NextApiResponse } from 'next'
+import type { NextApiRequest } from 'next'
+import type { NextApiResponseServerIO } from '@/pages/api/socket'
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -31,11 +32,11 @@ import { createNotifications } from '@/lib/notifications'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function makeRes(): NextApiResponse & { _status: number; _json: unknown } {
+function makeRes(): NextApiResponseServerIO & { _status: number; _json: unknown } {
   const res = {
     _status: 0,
     _json: undefined as unknown,
-    socket: null,
+    socket: { server: { io: undefined } },
     status(code: number) {
       this._status = code
       return this
@@ -45,7 +46,7 @@ function makeRes(): NextApiResponse & { _status: number; _json: unknown } {
       return this
     },
   }
-  return res as unknown as NextApiResponse & { _status: number; _json: unknown }
+  return res as unknown as NextApiResponseServerIO & { _status: number; _json: unknown }
 }
 
 function makeReq(

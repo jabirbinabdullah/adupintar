@@ -29,7 +29,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (competition.type === 'TEAM') {
       if (!user.teamId) {
-        return res.status(400).json({ error: 'Kompetisi ini untuk tim. Bergabunglah dengan tim terlebih dahulu' })
+        return res
+          .status(400)
+          .json({ error: 'Kompetisi ini untuk tim. Bergabunglah dengan tim terlebih dahulu' })
       }
       const existing = await prisma.registration.findFirst({
         where: { competitionId: competition.id, teamId: user.teamId },
@@ -37,7 +39,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (existing) {
         return res.status(409).json({ error: 'Tim Anda sudah terdaftar di kompetisi ini' })
       }
-      await prisma.registration.create({ data: { competitionId: competition.id, teamId: user.teamId } })
+      await prisma.registration.create({
+        data: { competitionId: competition.id, teamId: user.teamId },
+      })
     } else {
       const existing = await prisma.registration.findFirst({
         where: { competitionId: competition.id, userId: user.id },

@@ -19,7 +19,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       })
 
       // Rekam aktivitas follow target agar muncul di feed follower
-      const target = await prisma.user.findUnique({ where: { id: targetId }, select: { name: true } })
+      const target = await prisma.user.findUnique({
+        where: { id: targetId },
+        select: { name: true },
+      })
       if (target) {
         await prisma.activityFeed.create({
           data: {

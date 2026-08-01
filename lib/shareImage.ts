@@ -18,8 +18,7 @@ export function generateShareImageUrl(params: {
 
   const { competitionName, winnerName, score } = params
 
-  const encode = (text: string) =>
-    encodeURIComponent(text.slice(0, 40).replace(/,/g, ' '))
+  const encode = (text: string) => encodeURIComponent(text.slice(0, 40).replace(/,/g, ' '))
 
   const titleText = encode(competitionName)
   const winnerText = encode(`Pemenang: ${winnerName}`)

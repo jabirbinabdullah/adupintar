@@ -25,15 +25,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     const result = await cloudinary.uploader.upload(imageData, {
-      folder:         'adupintar/competition-posters',
-      public_id:      `comp-${competitionId}`,
-      overwrite:      true,
+      folder: 'adupintar/competition-posters',
+      public_id: `comp-${competitionId}`,
+      overwrite: true,
       transformation: [{ width: 800, height: 450, crop: 'fill', quality: 'auto' }],
     })
 
     const competition = await prisma.competition.update({
       where: { id: competitionId },
-      data:  { posterUrl: result.secure_url },
+      data: { posterUrl: result.secure_url },
       select: { id: true, posterUrl: true },
     })
 

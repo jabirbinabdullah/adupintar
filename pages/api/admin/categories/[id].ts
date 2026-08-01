@@ -7,7 +7,10 @@ import { z } from 'zod'
 const updateSchema = z.object({
   name: z.string().min(2).max(50).optional(),
   description: z.string().max(200).optional().nullable(),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
   icon: z.string().max(10).optional(),
 })
 
@@ -28,7 +31,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === 'DELETE') {
     const count = await prisma.question.count({ where: { categoryId: id } })
-    if (count > 0) return res.status(400).json({ error: `Kategori ini masih memiliki ${count} soal. Pindahkan atau hapus soal terlebih dahulu.` })
+    if (count > 0)
+      return res.status(400).json({
+        error: `Kategori ini masih memiliki ${count} soal. Pindahkan atau hapus soal terlebih dahulu.`,
+      })
     await prisma.category.delete({ where: { id } })
     return res.status(200).json({ data: { message: 'Kategori berhasil dihapus' } })
   }

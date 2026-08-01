@@ -8,38 +8,61 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     user: {
       findMany: vi.fn(),
-      update:   vi.fn(),
+      update: vi.fn(),
     },
   },
 }))
 vi.mock('bcryptjs', () => ({
   default: { hash: vi.fn().mockResolvedValue('hashed') },
-  hash:    vi.fn().mockResolvedValue('hashed'),
+  hash: vi.fn().mockResolvedValue('hashed'),
 }))
 
 import { getServerSession } from 'next-auth'
 import prisma from '@/lib/prisma'
-import listHandler   from '@/pages/api/admin/users/index'
-import banHandler    from '@/pages/api/admin/users/[userId]/ban'
-import resetHandler  from '@/pages/api/admin/users/[userId]/reset-password'
+import listHandler from '@/pages/api/admin/users/index'
+import banHandler from '@/pages/api/admin/users/[userId]/ban'
+import resetHandler from '@/pages/api/admin/users/[userId]/reset-password'
 
 const makeReqRes = (method: string, query: Record<string, string> = {}, body?: unknown) => {
   const req = { method, query, body: body ?? {} } as unknown as NextApiRequest
-  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as NextApiResponse
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+  } as unknown as NextApiResponse
   return { req, res }
 }
 
-const SESSION_USER  = { id: 'user-1',  role: 'USER'  }
+const SESSION_USER = { id: 'user-1', role: 'USER' }
 const SESSION_ADMIN = { id: 'admin-1', role: 'ADMIN' }
 
 const MOCK_USERS = [
-  { id: 'user-1', name: 'Budi', email: 'budi@x.com', role: 'USER', banned: false, createdAt: new Date(), avatarUrl: null, _count: { registrations: 2 } },
-  { id: 'user-2', name: 'Ani',  email: 'ani@x.com',  role: 'USER', banned: true,  createdAt: new Date(), avatarUrl: null, _count: { registrations: 0 } },
+  {
+    id: 'user-1',
+    name: 'Budi',
+    email: 'budi@x.com',
+    role: 'USER',
+    banned: false,
+    createdAt: new Date(),
+    avatarUrl: null,
+    _count: { registrations: 2 },
+  },
+  {
+    id: 'user-2',
+    name: 'Ani',
+    email: 'ani@x.com',
+    role: 'USER',
+    banned: true,
+    createdAt: new Date(),
+    avatarUrl: null,
+    _count: { registrations: 0 },
+  },
 ]
 
 // ─── GET /api/admin/users ─────────────────────────────────────────────────────
 describe('GET /api/admin/users', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 405 untuk POST', async () => {
     const { req, res } = makeReqRes('POST')
@@ -118,7 +141,9 @@ describe('GET /api/admin/users', () => {
 
 // ─── POST & DELETE /api/admin/users/[userId]/ban ──────────────────────────────
 describe('Ban / Unban user', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 403 jika bukan admin', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
@@ -145,7 +170,7 @@ describe('Ban / Unban user', () => {
     expect(res.json).toHaveBeenCalledWith({ banned: true })
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-2' },
-      data:  { banned: true },
+      data: { banned: true },
     })
   })
 
@@ -160,7 +185,7 @@ describe('Ban / Unban user', () => {
     expect(res.json).toHaveBeenCalledWith({ banned: false })
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-2' },
-      data:  { banned: false },
+      data: { banned: false },
     })
   })
 
@@ -174,7 +199,9 @@ describe('Ban / Unban user', () => {
 
 // ─── POST /api/admin/users/[userId]/reset-password ────────────────────────────
 describe('Reset password user', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 405 untuk GET', async () => {
     const { req, res } = makeReqRes('GET', { userId: 'user-2' })
@@ -212,7 +239,7 @@ describe('Reset password user', () => {
 
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-2' },
-      data:  { password: 'hashed' },
+      data: { password: 'hashed' },
     })
   })
 

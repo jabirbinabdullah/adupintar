@@ -1,4 +1,10 @@
-import type { CompetitionFormat, CompetitionStatus, CompetitionType, MatchStatus, Role } from '@prisma/client'
+import type {
+  CompetitionFormat,
+  CompetitionStatus,
+  CompetitionType,
+  MatchStatus,
+  Role,
+} from '@prisma/client'
 
 // Re-export Prisma enums untuk dipakai di seluruh project
 export type { CompetitionFormat, CompetitionStatus, CompetitionType, MatchStatus, Role }

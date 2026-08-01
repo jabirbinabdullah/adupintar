@@ -22,18 +22,25 @@ export default function Layout({ children }: Props) {
             Adu Pintar
           </Link>
           <div className="flex items-center gap-5">
-            <Link href="/" className={navLink}>Kuis</Link>
-            <Link href="/competitions" className={navLink}>Kompetisi</Link>
-            <Link href="/profile" className={navLink}>Profil</Link>
-            <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-red-500 transition-colors">
+            <Link href="/" className={navLink}>
+              Kuis
+            </Link>
+            <Link href="/competitions" className={navLink}>
+              Kompetisi
+            </Link>
+            <Link href="/profile" className={navLink}>
+              Profil
+            </Link>
+            <button
+              onClick={handleLogout}
+              className="text-sm text-gray-400 hover:text-red-500 transition-colors"
+            >
               Keluar
             </button>
           </div>
         </div>
       </nav>
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-8">
-        {children}
-      </main>
+      <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-8">{children}</main>
     </div>
   )
 }

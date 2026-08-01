@@ -5,10 +5,15 @@ import prisma from '@/lib/prisma'
 import * as XLSX from 'xlsx'
 
 const fmt = (d: Date | null | undefined) =>
-  d ? new Date(d).toLocaleString('id-ID', {
-    day: 'numeric', month: 'long', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  }) : '-'
+  d
+    ? new Date(d).toLocaleString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '-'
 
 const pName = (reg: { user: { name: string } | null; team: { name: string } | null } | null) =>
   reg?.user?.name ?? reg?.team?.name ?? 'TBD'
@@ -35,7 +40,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           include: {
             participant1: { include: { user: true, team: true } },
             participant2: { include: { user: true, team: true } },
-            winner:       { include: { user: true, team: true } },
+            winner: { include: { user: true, team: true } },
           },
           orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
         },
@@ -53,26 +58,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // ── Sheet 1: Info Kompetisi ────────────────────────────────────────────────
     const infoRows = [
       ['Nama Kompetisi', competition.name],
-      ['Deskripsi',      competition.description ?? '-'],
-      ['Tipe',           competition.type],
-      ['Format',         competition.format],
-      ['Status',         competition.status],
-      ['Paket Kuis',     competition.quiz?.name ?? '-'],
-      ['Dibuat',         fmt(competition.createdAt)],
-      ['Diperbarui',     fmt(competition.updatedAt)],
+      ['Deskripsi', competition.description ?? '-'],
+      ['Tipe', competition.type],
+      ['Format', competition.format],
+      ['Status', competition.status],
+      ['Paket Kuis', competition.quiz?.name ?? '-'],
+      ['Dibuat', fmt(competition.createdAt)],
+      ['Diperbarui', fmt(competition.updatedAt)],
       [],
-      ['Total Peserta',  competition.registrations.length],
-      ['Total Match',    competition.matches.length],
-      ['Match Selesai',  competition.matches.filter((m) => m.status === 'FINISHED').length],
+      ['Total Peserta', competition.registrations.length],
+      ['Total Match', competition.matches.length],
+      ['Match Selesai', competition.matches.filter((m) => m.status === 'FINISHED').length],
     ]
     const wsInfo = XLSX.utils.aoa_to_sheet(infoRows)
     wsInfo['!cols'] = [{ wch: 20 }, { wch: 40 }]
     XLSX.utils.book_append_sheet(wb, wsInfo, 'Info Kompetisi')
 
     // ── Sheet 2: Daftar Peserta ────────────────────────────────────────────────
-    const pesertaHeader = competition.type === 'TEAM'
-      ? ['No', 'Nama Tim', 'Ketua', 'Jumlah Anggota', 'Tanggal Daftar']
-      : ['No', 'Nama', 'Email', 'Tanggal Daftar']
+    const pesertaHeader =
+      competition.type === 'TEAM'
+        ? ['No', 'Nama Tim', 'Ketua', 'Jumlah Anggota', 'Tanggal Daftar']
+        : ['No', 'Nama', 'Email', 'Tanggal Daftar']
 
     const pesertaRows = competition.registrations.map((r, idx) => {
       if (competition.type === 'TEAM' && r.team) {
@@ -84,12 +90,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           fmt(r.createdAt),
         ]
       }
-      return [
-        idx + 1,
-        r.user?.name ?? '-',
-        r.user?.email ?? '-',
-        fmt(r.createdAt),
-      ]
+      return [idx + 1, r.user?.name ?? '-', r.user?.email ?? '-', fmt(r.createdAt)]
     })
 
     const wsPeserta = XLSX.utils.aoa_to_sheet([pesertaHeader, ...pesertaRows])
@@ -98,8 +99,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // ── Sheet 3: Hasil Match ──────────────────────────────────────────────────
     const matchHeader = [
-      'Babak/Ronde', 'Peserta 1', 'Skor 1', 'Skor 2', 'Peserta 2',
-      'Pemenang', 'Status', 'Dijadwalkan',
+      'Babak/Ronde',
+      'Peserta 1',
+      'Skor 1',
+      'Skor 2',
+      'Peserta 2',
+      'Pemenang',
+      'Status',
+      'Dijadwalkan',
     ]
     const matchRows = competition.matches.map((m) => [
       m.round,
@@ -107,15 +114,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       m.score1 ?? '-',
       m.score2 ?? '-',
       pName(m.participant2),
-      m.winner ? pName(m.winner) : (m.status === 'FINISHED' ? 'Seri' : '-'),
+      m.winner ? pName(m.winner) : m.status === 'FINISHED' ? 'Seri' : '-',
       m.status,
       fmt((m as typeof m & { scheduledAt?: Date | null }).scheduledAt),
     ])
 
     const wsMatch = XLSX.utils.aoa_to_sheet([matchHeader, ...matchRows])
     wsMatch['!cols'] = [
-      { wch: 12 }, { wch: 22 }, { wch: 8 }, { wch: 8 },
-      { wch: 22 }, { wch: 22 }, { wch: 12 }, { wch: 22 },
+      { wch: 12 },
+      { wch: 22 },
+      { wch: 8 },
+      { wch: 8 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 12 },
+      { wch: 22 },
     ]
     XLSX.utils.book_append_sheet(wb, wsMatch, 'Hasil Match')
 
@@ -133,8 +146,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ])
       const wsStand = XLSX.utils.aoa_to_sheet([standHeader, ...standRows])
       wsStand['!cols'] = [
-        { wch: 10 }, { wch: 25 }, { wch: 12 },
-        { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 },
+        { wch: 10 },
+        { wch: 25 },
+        { wch: 12 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
       ]
       XLSX.utils.book_append_sheet(wb, wsStand, 'Klasemen')
     }
@@ -144,7 +162,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const safeName = competition.name.replace(/[^a-z0-9]/gi, '_').slice(0, 40)
     const filename = `kompetisi_${safeName}_${Date.now()}.xlsx`
 
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.setHeader('Content-Length', buffer.length)
     return res.status(200).send(buffer)

@@ -69,17 +69,27 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
     }
   }
 
-  const handleSchedule = () =>
-    callApi({ scheduledAt: scheduledAt || null })
+  const handleSchedule = () => callApi({ scheduledAt: scheduledAt || null })
 
   const handleFinish = (force = false) =>
-    callApi({ status: 'FINISHED', score1, score2, winnerId: winnerId || null, ...(force ? { force: true } : {}) })
+    callApi({
+      status: 'FINISHED',
+      score1,
+      score2,
+      winnerId: winnerId || null,
+      ...(force ? { force: true } : {}),
+    })
 
   // ── Tampilan match FINISHED ─────────────────────────────────────────────
   if (match.status === 'FINISHED' && mode === 'idle') {
     return (
       <button
-        onClick={() => { setScore1(match.score1 ?? 0); setScore2(match.score2 ?? 0); setWinnerId(match.winnerId ?? ''); setMode('override') }}
+        onClick={() => {
+          setScore1(match.score1 ?? 0)
+          setScore2(match.score2 ?? 0)
+          setWinnerId(match.winnerId ?? '')
+          setMode('override')
+        }}
         className="text-xs font-medium px-2.5 py-1 rounded-lg bg-gray-100 text-gray-500 hover:bg-yellow-100 hover:text-yellow-700 transition-colors"
       >
         Koreksi Hasil
@@ -91,16 +101,24 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
   if (mode === 'override') {
     return (
       <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 shadow-sm space-y-3 min-w-[280px]">
-        <p className="text-xs font-semibold text-yellow-700">⚠️ Koreksi Hasil — {p1} vs {p2}</p>
+        <p className="text-xs font-semibold text-yellow-700">
+          ⚠️ Koreksi Hasil — {p1} vs {p2}
+        </p>
         <p className="text-xs text-yellow-600">
           Standing klasemen akan dibalikkan dan dihitung ulang.
         </p>
         <ScoreWinnerFields
-          p1={p1} p2={p2}
-          participant1={match.participant1} participant2={match.participant2}
-          score1={score1} score2={score2} winnerId={winnerId}
+          p1={p1}
+          p2={p2}
+          participant1={match.participant1}
+          participant2={match.participant2}
+          score1={score1}
+          score2={score2}
+          winnerId={winnerId}
           format={format}
-          onScore1={setScore1} onScore2={setScore2} onWinner={setWinnerId}
+          onScore1={setScore1}
+          onScore2={setScore2}
+          onWinner={setWinnerId}
         />
         <div className="flex gap-2 pt-1">
           <button
@@ -110,7 +128,10 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
           >
             {loading ? '...' : 'Simpan Koreksi'}
           </button>
-          <button onClick={() => setMode('idle')} className="px-3 py-1.5 bg-white border border-gray-200 text-gray-600 text-xs rounded-lg hover:bg-gray-50 transition-colors">
+          <button
+            onClick={() => setMode('idle')}
+            className="px-3 py-1.5 bg-white border border-gray-200 text-gray-600 text-xs rounded-lg hover:bg-gray-50 transition-colors"
+          >
             Batal
           </button>
         </div>
@@ -143,7 +164,9 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
     return (
       <div className="bg-white border border-blue-200 rounded-xl p-4 shadow-sm space-y-3 min-w-[260px]">
         <p className="text-xs font-semibold text-blue-700">📅 Jadwalkan Match</p>
-        <p className="text-xs text-gray-500">{p1} vs {p2}</p>
+        <p className="text-xs text-gray-500">
+          {p1} vs {p2}
+        </p>
         <div>
           <label className="text-xs text-gray-500">Tanggal &amp; Jam</label>
           <input
@@ -161,7 +184,10 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
           >
             {loading ? '...' : 'Simpan & Kirim Notifikasi'}
           </button>
-          <button onClick={() => setMode('idle')} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs rounded-lg transition-colors">
+          <button
+            onClick={() => setMode('idle')}
+            className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs rounded-lg transition-colors"
+          >
             Batal
           </button>
         </div>
@@ -172,13 +198,21 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
   // ── Form input hasil ────────────────────────────────────────────────────
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-3 min-w-[280px]">
-      <p className="text-xs font-semibold text-gray-600">{p1} vs {p2}</p>
+      <p className="text-xs font-semibold text-gray-600">
+        {p1} vs {p2}
+      </p>
       <ScoreWinnerFields
-        p1={p1} p2={p2}
-        participant1={match.participant1} participant2={match.participant2}
-        score1={score1} score2={score2} winnerId={winnerId}
+        p1={p1}
+        p2={p2}
+        participant1={match.participant1}
+        participant2={match.participant2}
+        score1={score1}
+        score2={score2}
+        winnerId={winnerId}
         format={format}
-        onScore1={setScore1} onScore2={setScore2} onWinner={setWinnerId}
+        onScore1={setScore1}
+        onScore2={setScore2}
+        onWinner={setWinnerId}
       />
       <div className="flex gap-2 pt-1">
         <button
@@ -188,7 +222,10 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
         >
           {loading ? '...' : 'Selesaikan Match'}
         </button>
-        <button onClick={() => setMode('idle')} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs rounded-lg transition-colors">
+        <button
+          onClick={() => setMode('idle')}
+          className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs rounded-lg transition-colors"
+        >
           Batal
         </button>
       </div>
@@ -198,14 +235,29 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
 
 // ── Sub-komponen reusable untuk input skor + pemenang ─────────────────────
 function ScoreWinnerFields({
-  p1, p2, participant1, participant2,
-  score1, score2, winnerId, format,
-  onScore1, onScore2, onWinner,
+  p1,
+  p2,
+  participant1,
+  participant2,
+  score1,
+  score2,
+  winnerId,
+  format,
+  onScore1,
+  onScore2,
+  onWinner,
 }: {
-  p1: string; p2: string
-  participant1: Participant | null; participant2: Participant | null
-  score1: number; score2: number; winnerId: string; format: string
-  onScore1: (v: number) => void; onScore2: (v: number) => void; onWinner: (v: string) => void
+  p1: string
+  p2: string
+  participant1: Participant | null
+  participant2: Participant | null
+  score1: number
+  score2: number
+  winnerId: string
+  format: string
+  onScore1: (v: number) => void
+  onScore2: (v: number) => void
+  onWinner: (v: string) => void
 }) {
   return (
     <>
@@ -213,7 +265,9 @@ function ScoreWinnerFields({
         <div className="flex-1">
           <label className="text-xs text-gray-500">{p1}</label>
           <input
-            type="number" min={0} value={score1}
+            type="number"
+            min={0}
+            value={score1}
             onChange={(e) => onScore1(Number(e.target.value))}
             className="w-full mt-0.5 px-2 py-1.5 border border-gray-300 rounded-lg text-sm text-center"
           />
@@ -222,7 +276,9 @@ function ScoreWinnerFields({
         <div className="flex-1">
           <label className="text-xs text-gray-500">{p2}</label>
           <input
-            type="number" min={0} value={score2}
+            type="number"
+            min={0}
+            value={score2}
             onChange={(e) => onScore2(Number(e.target.value))}
             className="w-full mt-0.5 px-2 py-1.5 border border-gray-300 rounded-lg text-sm text-center"
           />

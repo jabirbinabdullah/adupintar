@@ -16,20 +16,15 @@ type EnrichedMatch = Match & {
 }
 type EnrichedStanding = LeagueStanding & { registration: EnrichedRegistration }
 
-const getName = (p: EnrichedRegistration | null) =>
-  p?.user?.name ?? p?.team?.name ?? 'TBD'
+const getName = (p: EnrichedRegistration | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
 
 const statusColor: Record<string, string> = {
-  PENDING:     'bg-yellow-100 text-yellow-700',
+  PENDING: 'bg-yellow-100 text-yellow-700',
   IN_PROGRESS: 'bg-green-100 text-green-700',
-  FINISHED:    'bg-gray-100 text-gray-600',
+  FINISHED: 'bg-gray-100 text-gray-600',
 }
 
-export default async function CompetitionDetailPage({
-  params,
-}: {
-  params: { id: string }
-}) {
+export default async function CompetitionDetailPage({ params }: { params: { id: string } }) {
   const competition = await prisma.competition.findUnique({
     where: { id: params.id },
     include: {
@@ -39,7 +34,7 @@ export default async function CompetitionDetailPage({
         include: {
           participant1: { include: { user: true, team: true } },
           participant2: { include: { user: true, team: true } },
-          winner:       { include: { user: true, team: true } },
+          winner: { include: { user: true, team: true } },
         },
       },
       standings: {
@@ -63,14 +58,14 @@ export default async function CompetitionDetailPage({
             <span className="text-xs bg-orange-100 text-orange-700 font-medium px-2 py-0.5 rounded-full">
               {competition.format}
             </span>
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor[competition.status]}`}>
+            <span
+              className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor[competition.status]}`}
+            >
               {competition.status}
             </span>
           </div>
         </div>
-        {competition.status === 'FINISHED' && (
-          <ShareResult competitionId={competition.id} />
-        )}
+        {competition.status === 'FINISHED' && <ShareResult competitionId={competition.id} />}
       </div>
 
       {competition.status === 'PENDING' && (

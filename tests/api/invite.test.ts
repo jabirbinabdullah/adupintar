@@ -38,13 +38,23 @@ function makeRes(): NextApiResponse & { _status: number; _json: unknown } {
   const res = {
     _status: 0,
     _json: undefined as unknown,
-    status(code: number) { this._status = code; return this },
-    json(data: unknown) { this._json = data; return this },
+    status(code: number) {
+      this._status = code
+      return this
+    },
+    json(data: unknown) {
+      this._json = data
+      return this
+    },
   }
   return res as unknown as NextApiResponse & { _status: number; _json: unknown }
 }
 
-function makeReq(body: unknown, query: Record<string, string> = {}, method = 'POST'): NextApiRequest {
+function makeReq(
+  body: unknown,
+  query: Record<string, string> = {},
+  method = 'POST'
+): NextApiRequest {
   return { method, body, query, headers: {} } as unknown as NextApiRequest
 }
 
@@ -123,7 +133,8 @@ describe('POST /api/competitions/[id]/invite', () => {
 
   it('menolak jika kompetisi bukan PENDING', async () => {
     vi.mocked(prisma.competition.findUnique).mockResolvedValue({
-      ...PENDING_COMPETITION, status: 'ACTIVE',
+      ...PENDING_COMPETITION,
+      status: 'ACTIVE',
     } as never)
     const res = makeRes()
     await sendInviteHandler(makeReq({ email: 'x@test.com' }, { id: 'comp-1' }), res)
@@ -141,7 +152,10 @@ describe('POST /api/competitions/[id]/invite', () => {
   })
 
   it('menolak jika undangan aktif sudah ada untuk email tersebut', async () => {
-    vi.mocked(prisma.invitation.findFirst).mockResolvedValue({ id: 'inv-1', status: 'PENDING' } as never)
+    vi.mocked(prisma.invitation.findFirst).mockResolvedValue({
+      id: 'inv-1',
+      status: 'PENDING',
+    } as never)
     const res = makeRes()
     await sendInviteHandler(makeReq({ email: 'x@test.com' }, { id: 'comp-1' }), res)
     expect(res._status).toBe(400)
@@ -173,7 +187,9 @@ describe('POST /api/invite/[token]/accept', () => {
     vi.mocked(getServerSession).mockResolvedValue(USER_SESSION as never)
     vi.mocked(prisma.invitation.findUnique).mockResolvedValue(VALID_INVITATION as never)
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
-      id: 'user-1', name: 'Peserta', teamId: null,
+      id: 'user-1',
+      name: 'Peserta',
+      teamId: null,
     } as never)
     vi.mocked(prisma.registration.findFirst).mockResolvedValue(null)
     vi.mocked(prisma.$transaction).mockResolvedValue([{}, {}] as never)
@@ -201,7 +217,8 @@ describe('POST /api/invite/[token]/accept', () => {
 
   it('menolak undangan yang sudah digunakan (status ACCEPTED)', async () => {
     vi.mocked(prisma.invitation.findUnique).mockResolvedValue({
-      ...VALID_INVITATION, status: 'ACCEPTED',
+      ...VALID_INVITATION,
+      status: 'ACCEPTED',
     } as never)
     const res = makeRes()
     await acceptInviteHandler(makeReq({}, { token: 'tok-abc' }), res)
@@ -248,7 +265,9 @@ describe('POST /api/invite/[token]/accept', () => {
       competition: { ...PENDING_COMPETITION, type: 'TEAM' },
     } as never)
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
-      id: 'user-1', name: 'Peserta', teamId: null,
+      id: 'user-1',
+      name: 'Peserta',
+      teamId: null,
     } as never)
     const res = makeRes()
     await acceptInviteHandler(makeReq({}, { token: 'tok-abc' }), res)
