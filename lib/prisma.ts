@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 
-// eslint-disable-next-line no-var
 declare global {
+  // eslint-disable-next-line no-var -- ambient global declarations require `var`, `let`/`const` are not valid here
   var prisma: PrismaClient | undefined
 }
 

@@ -3,8 +3,8 @@ import { Redis } from '@upstash/redis'
 // Singleton -- same pattern as lib/prisma.ts
 // @upstash/redis menggunakan HTTP/REST, cocok untuk Vercel serverless
 
-// eslint-disable-next-line no-var
 declare global {
+  // eslint-disable-next-line no-var -- ambient global declarations require `var`, `let`/`const` are not valid here
   var redis: Redis | undefined
 }
 

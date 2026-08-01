@@ -73,10 +73,10 @@ export default function ImportForm() {
           <li>Isi data soal sesuai kolom yang tersedia (lihat sheet Petunjuk)</li>
           <li>Simpan file, lalu upload di sini</li>
         </ol>
-        <a href="/api/admin/questions/template"
+        <Link href="/api/admin/questions/template"
           className="inline-block mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors">
           ⬇ Download Template XLSX
-        </a>
+        </Link>
       </div>
 
       {/* Upload area */}
