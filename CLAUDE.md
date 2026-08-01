@@ -2,7 +2,7 @@
 
 ## Gambaran Umum
 
-Platform kuis multiplayer real-time dan manajemen kompetisi tim/individu. Versi saat ini: **v1.1.0**.
+Platform kuis multiplayer real-time dan manajemen kompetisi tim/individu. Versi saat ini: **v1.2.0**.
 
 ## Tech Stack
 

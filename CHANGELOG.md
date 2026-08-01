@@ -7,6 +7,24 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
+### Ditambahkan
+
+- **Skrip seed data** (`prisma/seed.ts`, `npx prisma db seed`) — mengisi ~120 user, 27 tim, 15 kategori, 240 soal, 15 paket kuis, dan 36 kompetisi (lengkap dengan registrasi, bracket/round-robin, standing, chat, undangan, notifikasi, follow, activity feed, quiz result) untuk simulasi & pengujian fitur; konten soal/deskripsi pakai template Bahasa Indonesia terlokalisasi. Dev dependency baru: `tsx`, `@faker-js/faker`.
+
+### Diperbaiki
+
+- **Rate limit** tidak lagi melempar error saat env Upstash Redis belum dikonfigurasi — fallback ke `success: true` agar dev lokal tanpa Redis tidak terhambat.
+- **Avatar eksternal 500 di `/leaderboard`** — `next.config.js` belum punya `images.remotePatterns` sama sekali; ditambahkan whitelist `res.cloudinary.com` (produksi) dan `api.dicebear.com` (avatar seed dev).
+- **Test rate-limit** kini men-set env Upstash di `tests/setup.ts` agar `rateLimit.test.ts` menguji jalur rate-limiting asli (di-mock lewat `@/lib/redis`), bukan diam-diam lewat jalur fallback di atas.
+
+### Infrastruktur
+
+- Patch dependency dengan kerentanan keamanan: `next-auth` 4.24.14 → 4.24.15 (kritis: bypass validasi OAuth state/PKCE cookie, homoglyph pada normalisasi email), serta patch minor `socket.io`/`socket.io-client`, `prisma`/`@prisma/client`/`@prisma/adapter-pg`, `pg`, `nodemailer`. `npm audit fix` penuh sengaja tidak dijalankan — akan membump `@opentelemetry/*` ke versi yang merusak `@sentry/node-core`; `xlsx` dan `next` tetap di versi lama karena fix hanya tersedia via major bump yang berbenturan dengan keputusan Pages Router.
+
+### Dokumentasi
+
+- README didokumentasikan kredensial default skrip seed (`admin@test.com` / `Password123!`), yang sebelumnya hanya ada di source dan console log saat script jalan.
+
 ---
 
 ## [1.2.0] — 2026-07-29
