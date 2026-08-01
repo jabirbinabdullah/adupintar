@@ -1,24 +1,26 @@
-import { useEffect, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
+import { useEffect, useState } from 'react'
+import type { Socket } from 'socket.io-client'
+import { io } from 'socket.io-client'
 
 const useSocket = () => {
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null)
 
   useEffect(() => {
     const socketIo = io({
-        path: '/api/socket',
-    });
+      path: '/api/socket',
+      transports: ['websocket', 'polling'],
+    })
 
-    setSocket(socketIo);
+    setSocket(socketIo)
 
     function cleanup() {
-      socketIo.disconnect();
+      socketIo.disconnect()
     }
 
-    return cleanup;
-  }, []);
+    return cleanup
+  }, [])
 
-  return socket;
-};
+  return socket
+}
 
-export default useSocket;
+export default useSocket
