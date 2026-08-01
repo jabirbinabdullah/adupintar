@@ -12,6 +12,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const { id } = req.query
   if (typeof id !== 'string') return res.status(400).json({ error: 'ID tidak valid' })
 
+  if (req.method === 'GET') {
+    const kelas = await prisma.kelas.findUnique({ where: { id } })
+    if (!kelas) return res.status(404).json({ error: 'Kelas tidak ditemukan' })
+
+    const students = await prisma.user.findMany({
+      where: { kelasId: id },
+      select: { id: true, name: true, email: true, avatarUrl: true },
+      orderBy: { name: 'asc' },
+    })
+    return res.status(200).json({ data: students })
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
