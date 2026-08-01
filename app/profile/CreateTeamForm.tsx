@@ -34,17 +34,23 @@ export default function CreateTeamForm() {
           Nama Tim
         </label>
         <input
-          id="team-name" type="text" value={name} required
+          id="team-name"
+          type="text"
+          value={name}
+          required
           onChange={(e) => setName(e.target.value)}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
           placeholder="Nama tim baru"
         />
       </div>
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
+        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          {error}
+        </p>
       )}
       <button
-        type="submit" disabled={loading}
+        type="submit"
+        disabled={loading}
         className="px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
       >
         {loading ? 'Membuat...' : 'Buat Tim'}

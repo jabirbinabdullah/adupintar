@@ -75,8 +75,7 @@ export default async function ProfilePage() {
     { wins: 0, draws: 0, losses: 0, total: 0 }
   )
 
-  const winRate =
-    stats.total > 0 ? Math.round((stats.wins / stats.total) * 100) : 0
+  const winRate = stats.total > 0 ? Math.round((stats.wins / stats.total) * 100) : 0
 
   // Statistik tim jika user anggota tim
   let teamStandings: Array<{
@@ -122,7 +121,7 @@ export default async function ProfilePage() {
         </div>
         <div className="space-y-2">
           {[
-            { label: 'Nama',  value: user.name  },
+            { label: 'Nama', value: user.name },
             { label: 'Email', value: user.email },
           ].map(({ label, value }) => (
             <div key={label} className="flex justify-between text-sm">
@@ -132,7 +131,9 @@ export default async function ProfilePage() {
           ))}
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">Role</span>
-            <span className={`font-semibold ${user.role === 'ADMIN' ? 'text-purple-600' : 'text-gray-700'}`}>
+            <span
+              className={`font-semibold ${user.role === 'ADMIN' ? 'text-purple-600' : 'text-gray-700'}`}
+            >
               {user.role}
             </span>
           </div>
@@ -178,8 +179,12 @@ export default async function ProfilePage() {
             {user.registrations.map((reg) => {
               const allMatches = [...reg.matchesAsP1, ...reg.matchesAsP2]
               const wins = allMatches.filter((m) => m.winnerId === reg.id).length
-              const draws = allMatches.filter((m) => m.status === 'FINISHED' && m.winnerId === null).length
-              const losses = allMatches.filter((m) => m.status === 'FINISHED' && m.winnerId !== null && m.winnerId !== reg.id).length
+              const draws = allMatches.filter(
+                (m) => m.status === 'FINISHED' && m.winnerId === null
+              ).length
+              const losses = allMatches.filter(
+                (m) => m.status === 'FINISHED' && m.winnerId !== null && m.winnerId !== reg.id
+              ).length
 
               return (
                 <div
@@ -189,7 +194,9 @@ export default async function ProfilePage() {
                   <div>
                     <p className="text-sm font-medium text-gray-800">{reg.competition.name}</p>
                     <div className="flex gap-2 mt-1">
-                      <span className="text-xs text-gray-400">{formatLabel[reg.competition.format] ?? reg.competition.format}</span>
+                      <span className="text-xs text-gray-400">
+                        {formatLabel[reg.competition.format] ?? reg.competition.format}
+                      </span>
                       {allMatches.length > 0 && (
                         <span className="text-xs text-gray-400">
                           {wins}M {draws}S {losses}K
@@ -197,7 +204,9 @@ export default async function ProfilePage() {
                       )}
                     </div>
                   </div>
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${compStatusColor[reg.competition.status]}`}>
+                  <span
+                    className={`text-xs font-medium px-2 py-0.5 rounded-full ${compStatusColor[reg.competition.status]}`}
+                  >
                     {compStatusLabel[reg.competition.status]}
                   </span>
                 </div>
@@ -218,7 +227,9 @@ export default async function ProfilePage() {
               <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
                 <tr>
                   {['Kuis', 'Skor', 'Tanggal'].map((h) => (
-                    <th key={h} className="px-4 py-2 text-left">{h}</th>
+                    <th key={h} className="px-4 py-2 text-left">
+                      {h}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -229,7 +240,9 @@ export default async function ProfilePage() {
                     <td className="px-4 py-3 font-bold text-brand-600">{r.score}</td>
                     <td className="px-4 py-3 text-gray-500">
                       {new Date(r.playedAt).toLocaleDateString('id-ID', {
-                        day: 'numeric', month: 'short', year: 'numeric',
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
                       })}
                     </td>
                   </tr>
@@ -241,7 +254,9 @@ export default async function ProfilePage() {
             <p className="text-xs text-gray-400 mt-1 text-right">
               Rata-rata skor:{' '}
               <span className="font-semibold text-gray-600">
-                {Math.round(user.quizResults.reduce((s, r) => s + r.score, 0) / user.quizResults.length)}
+                {Math.round(
+                  user.quizResults.reduce((s, r) => s + r.score, 0) / user.quizResults.length
+                )}
               </span>
             </p>
           )}
@@ -269,8 +284,7 @@ export default async function ProfilePage() {
         )}
         {user.team && !user.ledTeam && (
           <p className="text-sm text-gray-700">
-            Anda anggota tim{' '}
-            <span className="font-semibold text-brand-600">{user.team.name}</span>
+            Anda anggota tim <span className="font-semibold text-brand-600">{user.team.name}</span>
           </p>
         )}
         {!user.teamId && (
@@ -292,7 +306,9 @@ export default async function ProfilePage() {
               <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
                 <tr>
                   {['Kompetisi', 'Main', 'M', 'S', 'K', 'Poin'].map((h) => (
-                    <th key={h} className="px-4 py-2 text-left">{h}</th>
+                    <th key={h} className="px-4 py-2 text-left">
+                      {h}
+                    </th>
                   ))}
                 </tr>
               </thead>

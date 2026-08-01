@@ -1,19 +1,28 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Tailwind v4: custom theme didefinisikan di sini dengan CSS variables */
 @theme {
-  --color-brand-50:  #eff6ff;
+  --color-brand-50: #eff6ff;
   --color-brand-500: #3b82f6;
   --color-brand-600: #2563eb;
   --color-brand-700: #1d4ed8;
 }
 
 @layer base {
-  html, body, #__next {
+  html,
+  body,
+  #__next {
     height: 100%;
   }
   body {
-    font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    font-family:
+      Inter,
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      'Helvetica Neue',
+      Arial;
     @apply bg-gray-50 text-gray-900 antialiased;
   }
 }

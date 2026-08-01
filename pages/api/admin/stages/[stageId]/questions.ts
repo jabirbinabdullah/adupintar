@@ -9,7 +9,7 @@ const addSchema = z.object({
 })
 
 const reorderSchema = z.object({
-  order: z.array(z.string()),  // array of StageQuestion IDs in new order
+  order: z.array(z.string()), // array of StageQuestion IDs in new order
 })
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -28,10 +28,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { questionId } = parsed.data
 
     const question = await prisma.question.findFirst({ where: { id: questionId, archived: false } })
-    if (!question) return res.status(404).json({ error: 'Soal tidak ditemukan atau sudah diarsipkan' })
+    if (!question)
+      return res.status(404).json({ error: 'Soal tidak ditemukan atau sudah diarsipkan' })
 
     const maxOrder = await prisma.stageQuestion.aggregate({
-      where: { stageId }, _max: { order: true },
+      where: { stageId },
+      _max: { order: true },
     })
     const nextOrder = (maxOrder._max.order ?? 0) + 1
 

@@ -24,8 +24,14 @@ function makeRes(): NextApiResponse & { _status: number; _json: unknown } {
   const res = {
     _status: 0,
     _json: undefined as unknown,
-    status(code: number) { this._status = code; return this },
-    json(data: unknown) { this._json = data; return this },
+    status(code: number) {
+      this._status = code
+      return this
+    },
+    json(data: unknown) {
+      this._json = data
+      return this
+    },
   }
   return res as unknown as NextApiResponse & { _status: number; _json: unknown }
 }
@@ -131,7 +137,11 @@ describe('POST /api/admin/questions/import', () => {
     const res = makeRes()
     await handler(makeReq({ fileBase64: base64 }), res)
     expect(res._status).toBe(200)
-    const data = (res._json as { data: { inserted: number; failed: number; errors: { row: number; message: string }[] } }).data
+    const data = (
+      res._json as {
+        data: { inserted: number; failed: number; errors: { row: number; message: string }[] }
+      }
+    ).data
     expect(data.inserted).toBe(0)
     expect(data.failed).toBe(1)
     expect(data.errors[0].message).toMatch(/tipe tidak valid/i)

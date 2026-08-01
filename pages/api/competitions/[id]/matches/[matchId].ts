@@ -95,10 +95,7 @@ async function reverseRoundRobinStanding(
 }
 
 // Cek semua match di round selesai, buat bracket babak berikutnya (single elimination)
-async function advanceSingleEliminationBracket(
-  competitionId: string,
-  currentRound: number
-) {
+async function advanceSingleEliminationBracket(competitionId: string, currentRound: number) {
   const allInRound = await prisma.match.findMany({
     where: { competitionId, round: currentRound },
   })
@@ -127,13 +124,15 @@ async function advanceSingleEliminationBracket(
   const nextMatches = winners.flatMap((winnerId, i) => {
     if (i % 2 !== 0) return []
     const opponent = winners[i + 1]
-    return [{
-      competitionId,
-      round: nextRound,
-      participant1Id: winnerId,
-      participant2Id: opponent ?? null,
-      ...(opponent ? {} : { winnerId, status: 'FINISHED' as const }),
-    }]
+    return [
+      {
+        competitionId,
+        round: nextRound,
+        participant1Id: winnerId,
+        participant2Id: opponent ?? null,
+        ...(opponent ? {} : { winnerId, status: 'FINISHED' as const }),
+      },
+    ]
   })
 
   await prisma.match.createMany({ data: nextMatches })
@@ -146,7 +145,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
 
   const session = await getServerSession(req, res, authOptions)
   if (!session) return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
-  if (session.user.role !== 'ADMIN') return res.status(403).json({ error: 'Hanya admin yang dapat mengupdate hasil match' })
+  if (session.user.role !== 'ADMIN')
+    return res.status(403).json({ error: 'Hanya admin yang dapat mengupdate hasil match' })
 
   const competitionId = String(req.query.id)
   const matchId = String(req.query.matchId)
@@ -170,7 +170,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
 
     // Blokir edit match selesai kecuali admin memaksa (force override)
     if (match.status === 'FINISHED' && !force) {
-      return res.status(400).json({ error: 'Match sudah selesai. Gunakan force override untuk koreksi.' })
+      return res
+        .status(400)
+        .json({ error: 'Match sudah selesai. Gunakan force override untuk koreksi.' })
     }
 
     // Jika ini override (force=true pada match FINISHED), balikkan standing lama dulu
@@ -193,7 +195,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     if (status) updateData.status = status
     if (score1 !== undefined) updateData.score1 = score1
     if (score2 !== undefined) updateData.score2 = score2
-    if (scheduledAt !== undefined) updateData.scheduledAt = scheduledAt ? new Date(scheduledAt) : null
+    if (scheduledAt !== undefined)
+      updateData.scheduledAt = scheduledAt ? new Date(scheduledAt) : null
 
     if (status === 'FINISHED') {
       if (match.competition.format === 'SINGLE_ELIMINATION' && !winnerId) {
@@ -222,12 +225,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       if (fullMatch && scheduledAt) {
         const getUserIds = (reg: typeof fullMatch.participant1) =>
           reg?.user ? [reg.user.id] : (reg?.team?.members.map((m) => m.id) ?? [])
-        const userIds = [...getUserIds(fullMatch.participant1), ...getUserIds(fullMatch.participant2)]
-        const p1Name = fullMatch.participant1?.user?.name ?? fullMatch.participant1?.team?.name ?? 'TBD'
-        const p2Name = fullMatch.participant2?.user?.name ?? fullMatch.participant2?.team?.name ?? 'TBD'
+        const userIds = [
+          ...getUserIds(fullMatch.participant1),
+          ...getUserIds(fullMatch.participant2),
+        ]
+        const p1Name =
+          fullMatch.participant1?.user?.name ?? fullMatch.participant1?.team?.name ?? 'TBD'
+        const p2Name =
+          fullMatch.participant2?.user?.name ?? fullMatch.participant2?.team?.name ?? 'TBD'
         const tgl = new Date(scheduledAt).toLocaleString('id-ID', {
-          day: 'numeric', month: 'long', year: 'numeric',
-          hour: '2-digit', minute: '2-digit',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
         })
         const io = res.socket?.server?.io
         await createNotifications(
@@ -277,7 +288,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
         where: { competitionId, status: { not: 'FINISHED' } },
       })
       if (remaining === 0) {
-        await prisma.competition.update({ where: { id: competitionId }, data: { status: 'FINISHED' } })
+        await prisma.competition.update({
+          where: { id: competitionId },
+          data: { status: 'FINISHED' },
+        })
       }
     }
 

@@ -12,18 +12,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Header kolom
   const headers = [
-    'content',        // teks soal (wajib)
-    'type',           // MULTIPLE_CHOICE | TRUE_FALSE | SHORT_ANSWER
-    'option_a',       // pilihan A (untuk MC)
-    'option_b',       // pilihan B (untuk MC)
-    'option_c',       // pilihan C (untuk MC, opsional)
-    'option_d',       // pilihan D (untuk MC, opsional)
+    'content', // teks soal (wajib)
+    'type', // MULTIPLE_CHOICE | TRUE_FALSE | SHORT_ANSWER
+    'option_a', // pilihan A (untuk MC)
+    'option_b', // pilihan B (untuk MC)
+    'option_c', // pilihan C (untuk MC, opsional)
+    'option_d', // pilihan D (untuk MC, opsional)
     'correct_answer', // A/B/C/D untuk MC · Benar/Salah untuk T/F · teks untuk SA
-    'explanation',    // penjelasan jawaban (opsional)
-    'difficulty',     // EASY | MEDIUM | HARD
-    'points',         // angka 1-10
-    'category',       // nama kategori persis (case-insensitive)
-    'tags',           // tag dipisah koma (opsional)
+    'explanation', // penjelasan jawaban (opsional)
+    'difficulty', // EASY | MEDIUM | HARD
+    'points', // angka 1-10
+    'category', // nama kategori persis (case-insensitive)
+    'tags', // tag dipisah koma (opsional)
   ]
 
   const exampleRows = [
@@ -75,8 +75,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Lebar kolom
   ws['!cols'] = [
-    { wch: 60 }, { wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 },
-    { wch: 18 }, { wch: 40 }, { wch: 10 }, { wch: 8 }, { wch: 20 }, { wch: 25 },
+    { wch: 60 },
+    { wch: 18 },
+    { wch: 25 },
+    { wch: 25 },
+    { wch: 25 },
+    { wch: 25 },
+    { wch: 18 },
+    { wch: 40 },
+    { wch: 10 },
+    { wch: 8 },
+    { wch: 20 },
+    { wch: 25 },
   ]
 
   const wb = XLSX.utils.book_new()

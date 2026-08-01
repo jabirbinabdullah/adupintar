@@ -27,16 +27,25 @@ export const createTeamSchema = z.object({
 // --- Competition ---
 
 export const createCompetitionSchema = z.object({
-  name: z.string().min(3, 'Nama kompetisi minimal 3 karakter').max(100, 'Nama kompetisi maksimal 100 karakter'),
+  name: z
+    .string()
+    .min(3, 'Nama kompetisi minimal 3 karakter')
+    .max(100, 'Nama kompetisi maksimal 100 karakter'),
   description: z.string().max(500, 'Deskripsi maksimal 500 karakter').optional(),
   type: z.nativeEnum(CompetitionType, { error: () => ({ message: 'Tipe kompetisi tidak valid' }) }),
-  format: z.nativeEnum(CompetitionFormat, { error: () => ({ message: 'Format kompetisi tidak valid' }) }),
+  format: z.nativeEnum(CompetitionFormat, {
+    error: () => ({ message: 'Format kompetisi tidak valid' }),
+  }),
   quizId: z.string().optional(),
   timePerQuestion: z.number().int().min(10).max(120).optional(),
 })
 
 export const updateCompetitionSchema = z.object({
-  name: z.string().min(3, 'Nama kompetisi minimal 3 karakter').max(100, 'Nama kompetisi maksimal 100 karakter').optional(),
+  name: z
+    .string()
+    .min(3, 'Nama kompetisi minimal 3 karakter')
+    .max(100, 'Nama kompetisi maksimal 100 karakter')
+    .optional(),
   description: z.string().max(500, 'Deskripsi maksimal 500 karakter').optional().nullable(),
   quizId: z.string().optional().nullable(),
   timePerQuestion: z.number().int().min(10).max(120).optional().nullable(),

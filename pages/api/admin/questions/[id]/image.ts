@@ -25,7 +25,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const result = await cloudinary.uploader.upload(parsed.data.imageData, {
       folder: 'question-images',
-      transformation: [{ width: 800, crop: 'limit' }, { quality: 'auto', fetch_format: 'auto' }],
+      transformation: [
+        { width: 800, crop: 'limit' },
+        { quality: 'auto', fetch_format: 'auto' },
+      ],
     })
     const question = await prisma.question.update({
       where: { id },

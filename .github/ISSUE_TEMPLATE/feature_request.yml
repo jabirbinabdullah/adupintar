@@ -1,6 +1,6 @@
 name: Feature Request
 description: Sarankan fitur baru untuk Adu Pintar
-labels: ["enhancement"]
+labels: ['enhancement']
 body:
   - type: markdown
     attributes:

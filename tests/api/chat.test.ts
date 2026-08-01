@@ -8,8 +8,8 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     chatMessage: {
       findMany: vi.fn(),
-      create:   vi.fn(),
-      update:   vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
     },
   },
 }))
@@ -30,29 +30,35 @@ const makeReqRes = (method: string, query: Record<string, string>, body?: unknow
 
   const res = {
     status: vi.fn().mockReturnThis(),
-    json:   vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
     socket: { server: { io: null } },
   } as unknown as NextApiResponse
 
   return { req, res }
 }
 
-const SESSION_USER  = { id: 'user-1', name: 'Budi',  role: 'USER'  }
+const SESSION_USER = { id: 'user-1', name: 'Budi', role: 'USER' }
 const SESSION_ADMIN = { id: 'admin-1', name: 'Admin', role: 'ADMIN' }
-const COMP_ID       = 'comp-abc'
-const MSG_ID        = 'msg-xyz'
+const COMP_ID = 'comp-abc'
+const MSG_ID = 'msg-xyz'
 
 const MOCK_MESSAGES = [
   {
-    id: MSG_ID, content: 'Halo!', createdAt: new Date(), deleted: false,
-    competitionId: COMP_ID, userId: SESSION_USER.id,
+    id: MSG_ID,
+    content: 'Halo!',
+    createdAt: new Date(),
+    deleted: false,
+    competitionId: COMP_ID,
+    userId: SESSION_USER.id,
     user: { id: SESSION_USER.id, name: SESSION_USER.name, avatarUrl: null },
   },
 ]
 
 // ─── GET chat ─────────────────────────────────────────────────────────────────
 describe('GET /api/competitions/[id]/chat', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 401 jika tidak login', async () => {
     vi.mocked(getServerSession).mockResolvedValue(null)
@@ -79,7 +85,9 @@ describe('GET /api/competitions/[id]/chat', () => {
 
 // ─── POST chat ────────────────────────────────────────────────────────────────
 describe('POST /api/competitions/[id]/chat', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 401 jika tidak login', async () => {
     vi.mocked(getServerSession).mockResolvedValue(null)
@@ -135,7 +143,9 @@ describe('POST /api/competitions/[id]/chat', () => {
 
 // ─── DELETE chat message (admin) ──────────────────────────────────────────────
 describe('DELETE /api/competitions/[id]/chat/[messageId]', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
 
   it('mengembalikan 401 jika tidak login', async () => {
     vi.mocked(getServerSession).mockResolvedValue(null)
@@ -162,7 +172,7 @@ describe('DELETE /api/competitions/[id]/chat/[messageId]', () => {
     expect(res.json).toHaveBeenCalledWith({ ok: true })
     expect(prisma.chatMessage.update).toHaveBeenCalledWith({
       where: { id: MSG_ID },
-      data:  { deleted: true },
+      data: { deleted: true },
     })
   })
 

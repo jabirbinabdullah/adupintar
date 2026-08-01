@@ -45,7 +45,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Untuk kompetisi TEAM, user harus punya tim
   if (invitation.competition.type === 'TEAM' && !user.teamId) {
-    return res.status(400).json({ error: 'Anda harus bergabung ke tim terlebih dahulu untuk mendaftar kompetisi ini' })
+    return res
+      .status(400)
+      .json({ error: 'Anda harus bergabung ke tim terlebih dahulu untuk mendaftar kompetisi ini' })
   }
 
   try {

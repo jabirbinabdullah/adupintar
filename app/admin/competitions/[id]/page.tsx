@@ -8,28 +8,26 @@ import MatchResultEditor from './MatchResultEditor'
 import BroadcastPanel from './BroadcastPanel'
 
 const statusColor: Record<string, string> = {
-  PENDING:     'bg-yellow-100 text-yellow-700',
+  PENDING: 'bg-yellow-100 text-yellow-700',
   IN_PROGRESS: 'bg-green-100 text-green-700',
-  FINISHED:    'bg-gray-100 text-gray-600',
+  FINISHED: 'bg-gray-100 text-gray-600',
 }
 
 const matchStatusColor: Record<string, string> = {
-  PENDING:     'bg-gray-100 text-gray-500',
+  PENDING: 'bg-gray-100 text-gray-500',
   IN_PROGRESS: 'bg-blue-100 text-blue-700',
-  FINISHED:    'bg-green-100 text-green-700',
+  FINISHED: 'bg-green-100 text-green-700',
 }
 
-function participantLabel(reg: { user: { name: string } | null; team: { name: string } | null } | null) {
+function participantLabel(
+  reg: { user: { name: string } | null; team: { name: string } | null } | null
+) {
   if (!reg) return <span className="text-gray-400 italic">BYE</span>
   const name = reg.user?.name ?? reg.team?.name ?? '?'
   return <span>{name}</span>
 }
 
-export default async function AdminCompetitionDetailPage({
-  params,
-}: {
-  params: { id: string }
-}) {
+export default async function AdminCompetitionDetailPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
   if (session.user.role !== 'ADMIN') redirect('/')
@@ -46,7 +44,7 @@ export default async function AdminCompetitionDetailPage({
         include: {
           participant1: { include: { user: true, team: true } },
           participant2: { include: { user: true, team: true } },
-          winner:       { include: { user: true, team: true } },
+          winner: { include: { user: true, team: true } },
         },
         orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
       },
@@ -72,14 +70,17 @@ export default async function AdminCompetitionDetailPage({
     .map(Number)
     .sort((a, b) => a - b)
 
-  const totalMatches   = competition.matches.length
+  const totalMatches = competition.matches.length
   const finishedMatches = competition.matches.filter((m) => m.status === 'FINISHED').length
 
   return (
     <NavbarWrapper>
       {/* Header */}
       <div className="mb-6">
-        <Link href="/admin/competitions" className="text-sm text-gray-400 hover:text-gray-600 mb-3 inline-block">
+        <Link
+          href="/admin/competitions"
+          className="text-sm text-gray-400 hover:text-gray-600 mb-3 inline-block"
+        >
           ← Kembali ke Kompetisi
         </Link>
         <div className="flex items-start justify-between">
@@ -128,7 +129,9 @@ export default async function AdminCompetitionDetailPage({
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
         <div className="bg-white border border-gray-200 rounded-xl p-3">
           <p className="text-xs text-gray-400 uppercase tracking-wide">Status</p>
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full mt-1 inline-block ${statusColor[competition.status]}`}>
+          <span
+            className={`text-xs font-semibold px-2 py-0.5 rounded-full mt-1 inline-block ${statusColor[competition.status]}`}
+          >
             {competition.status}
           </span>
         </div>
@@ -142,7 +145,9 @@ export default async function AdminCompetitionDetailPage({
         </div>
         <div className="bg-white border border-gray-200 rounded-xl p-3">
           <p className="text-xs text-gray-400 uppercase tracking-wide">Peserta</p>
-          <p className="text-sm font-semibold text-gray-800 mt-0.5">{competition.registrations.length}</p>
+          <p className="text-sm font-semibold text-gray-800 mt-0.5">
+            {competition.registrations.length}
+          </p>
         </div>
         <div className="bg-white border border-gray-200 rounded-xl p-3">
           <p className="text-xs text-gray-400 uppercase tracking-wide">Match Selesai</p>
@@ -194,7 +199,7 @@ export default async function AdminCompetitionDetailPage({
               <ul className="divide-y divide-gray-100">
                 {competition.registrations.map((reg, idx) => {
                   const name = reg.user?.name ?? reg.team?.name ?? '?'
-                  const sub  = reg.user ? reg.user.email ?? '' : `Tim · ${reg.teamId?.slice(0, 6)}`
+                  const sub = reg.user ? (reg.user.email ?? '') : `Tim · ${reg.teamId?.slice(0, 6)}`
                   return (
                     <li key={reg.id} className="flex items-center gap-3 px-4 py-2.5">
                       <span className="text-xs text-gray-400 w-5 text-right">{idx + 1}</span>
@@ -228,8 +233,7 @@ export default async function AdminCompetitionDetailPage({
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {competition.standings.map((s, idx) => {
-                      const name =
-                        s.registration.user?.name ?? s.registration.team?.name ?? '?'
+                      const name = s.registration.user?.name ?? s.registration.team?.name ?? '?'
                       return (
                         <tr key={s.id} className={idx === 0 ? 'bg-yellow-50' : ''}>
                           <td className="px-3 py-2 text-gray-400">{idx + 1}</td>
@@ -240,7 +244,9 @@ export default async function AdminCompetitionDetailPage({
                           <td className="px-3 py-2 text-center text-green-600">{s.wins}</td>
                           <td className="px-3 py-2 text-center text-gray-500">{s.draws}</td>
                           <td className="px-3 py-2 text-center text-red-400">{s.losses}</td>
-                          <td className="px-3 py-2 text-center font-bold text-gray-900">{s.points}</td>
+                          <td className="px-3 py-2 text-center font-bold text-gray-900">
+                            {s.points}
+                          </td>
                         </tr>
                       )
                     })}
@@ -275,13 +281,9 @@ export default async function AdminCompetitionDetailPage({
                   <div className="space-y-2">
                     {matchesByRound[round].map((match) => {
                       const p1Name =
-                        match.participant1?.user?.name ??
-                        match.participant1?.team?.name ??
-                        'BYE'
+                        match.participant1?.user?.name ?? match.participant1?.team?.name ?? 'BYE'
                       const p2Name =
-                        match.participant2?.user?.name ??
-                        match.participant2?.team?.name ??
-                        'BYE'
+                        match.participant2?.user?.name ?? match.participant2?.team?.name ?? 'BYE'
                       return (
                         <div
                           key={match.id}
@@ -297,7 +299,9 @@ export default async function AdminCompetitionDetailPage({
 
                             {/* Peserta & Skor */}
                             <div className="flex-1 flex items-center gap-2 min-w-0">
-                              <span className={`text-sm font-medium truncate ${match.winnerId === match.participant1?.id ? 'text-green-700' : 'text-gray-800'}`}>
+                              <span
+                                className={`text-sm font-medium truncate ${match.winnerId === match.participant1?.id ? 'text-green-700' : 'text-gray-800'}`}
+                              >
                                 {p1Name}
                               </span>
                               <span className="text-xs text-gray-400 flex-shrink-0">
@@ -305,34 +309,45 @@ export default async function AdminCompetitionDetailPage({
                                   ? `${match.score1 ?? 0} – ${match.score2 ?? 0}`
                                   : 'vs'}
                               </span>
-                              <span className={`text-sm font-medium truncate ${match.winnerId === match.participant2?.id ? 'text-green-700' : 'text-gray-800'}`}>
+                              <span
+                                className={`text-sm font-medium truncate ${match.winnerId === match.participant2?.id ? 'text-green-700' : 'text-gray-800'}`}
+                              >
                                 {p2Name}
                               </span>
                             </div>
 
                             {/* Aksi — tampilkan saat kompetisi IN_PROGRESS atau untuk koreksi saat FINISHED */}
-                            {(competition.status === 'IN_PROGRESS' || match.status === 'FINISHED') && (
+                            {(competition.status === 'IN_PROGRESS' ||
+                              match.status === 'FINISHED') && (
                               <MatchResultEditor
                                 match={{
-                                  id:           match.id,
-                                  round:        match.round,
-                                  status:       match.status,
-                                  score1:       match.score1,
-                                  score2:       match.score2,
-                                  winnerId:     match.winnerId,
-                                  scheduledAt:  match.scheduledAt?.toISOString() ?? null,
+                                  id: match.id,
+                                  round: match.round,
+                                  status: match.status,
+                                  score1: match.score1,
+                                  score2: match.score2,
+                                  winnerId: match.winnerId,
+                                  scheduledAt: match.scheduledAt?.toISOString() ?? null,
                                   participant1: match.participant1
                                     ? {
-                                        id:   match.participant1.id,
-                                        user: match.participant1.user ? { name: match.participant1.user.name } : null,
-                                        team: match.participant1.team ? { name: match.participant1.team.name } : null,
+                                        id: match.participant1.id,
+                                        user: match.participant1.user
+                                          ? { name: match.participant1.user.name }
+                                          : null,
+                                        team: match.participant1.team
+                                          ? { name: match.participant1.team.name }
+                                          : null,
                                       }
                                     : null,
                                   participant2: match.participant2
                                     ? {
-                                        id:   match.participant2.id,
-                                        user: match.participant2.user ? { name: match.participant2.user.name } : null,
-                                        team: match.participant2.team ? { name: match.participant2.team.name } : null,
+                                        id: match.participant2.id,
+                                        user: match.participant2.user
+                                          ? { name: match.participant2.user.name }
+                                          : null,
+                                        team: match.participant2.team
+                                          ? { name: match.participant2.team.name }
+                                          : null,
                                       }
                                     : null,
                                 }}
@@ -347,8 +362,11 @@ export default async function AdminCompetitionDetailPage({
                             <p className="text-xs text-blue-600 flex items-center gap-1">
                               📅{' '}
                               {match.scheduledAt.toLocaleString('id-ID', {
-                                day: 'numeric', month: 'long', year: 'numeric',
-                                hour: '2-digit', minute: '2-digit',
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
                               })}
                             </p>
                           )}

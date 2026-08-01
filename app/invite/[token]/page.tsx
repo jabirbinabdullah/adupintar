@@ -41,11 +41,14 @@ export default async function InvitePage({ params }: { params: { token: string }
 
           <div className="px-6 py-6">
             <p className="text-gray-600 text-sm mb-4">
-              <span className="font-semibold text-gray-900">{invitation.invitedBy.name}</span> mengundang Anda untuk bergabung:
+              <span className="font-semibold text-gray-900">{invitation.invitedBy.name}</span>{' '}
+              mengundang Anda untuk bergabung:
             </p>
 
             <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-6">
-              <h2 className="text-lg font-bold text-gray-900 mb-2">{invitation.competition.name}</h2>
+              <h2 className="text-lg font-bold text-gray-900 mb-2">
+                {invitation.competition.name}
+              </h2>
               {invitation.competition.description && (
                 <p className="text-sm text-gray-600 mb-3">{invitation.competition.description}</p>
               )}
@@ -84,7 +87,12 @@ export default async function InvitePage({ params }: { params: { token: string }
             )}
 
             <p className="text-xs text-gray-400 mt-4 text-center">
-              Berlaku hingga {new Date(invitation.expiresAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+              Berlaku hingga{' '}
+              {new Date(invitation.expiresAt).toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}
             </p>
           </div>
         </div>

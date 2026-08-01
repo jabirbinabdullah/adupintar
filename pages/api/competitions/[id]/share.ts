@@ -29,10 +29,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!competition) return res.status(404).json({ error: 'Kompetisi tidak ditemukan' })
 
   const finalMatch = competition.matches[0]
-  const winnerName =
-    finalMatch?.winner?.user?.name ??
-    finalMatch?.winner?.team?.name ??
-    'TBD'
+  const winnerName = finalMatch?.winner?.user?.name ?? finalMatch?.winner?.team?.name ?? 'TBD'
 
   const imageUrl = generateShareImageUrl({
     competitionName: competition.name,

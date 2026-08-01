@@ -10,7 +10,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
 
   const session = await getServerSession(req, res, authOptions)
   if (!session) return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
-  if (session.user.role !== 'ADMIN') return res.status(403).json({ error: 'Hanya admin yang dapat menghapus pesan' })
+  if (session.user.role !== 'ADMIN')
+    return res.status(403).json({ error: 'Hanya admin yang dapat menghapus pesan' })
 
   const competitionId = String(req.query.id)
   const messageId = String(req.query.messageId)

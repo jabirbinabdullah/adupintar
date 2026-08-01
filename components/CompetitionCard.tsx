@@ -16,41 +16,61 @@ type Props = {
 // Warna gradient fallback berdasarkan tipe kompetisi (Opsi C)
 const gradientByType: Record<CompetitionType, string> = {
   INDIVIDUAL: 'from-blue-600 to-indigo-700',
-  TEAM:       'from-purple-600 to-violet-700',
-  QUIZ:       'from-orange-500 to-amber-600',
+  TEAM: 'from-purple-600 to-violet-700',
+  QUIZ: 'from-orange-500 to-amber-600',
 }
 
 const iconByType: Record<CompetitionType, string> = {
   INDIVIDUAL: '🏅',
-  TEAM:       '🤝',
-  QUIZ:       '🎯',
+  TEAM: '🤝',
+  QUIZ: '🎯',
 }
 
 const labelByFormat: Record<CompetitionFormat, string> = {
   SINGLE_ELIMINATION: 'Sistem Gugur',
-  ROUND_ROBIN:        'Round Robin',
-  HYBRID:             'Hybrid',
+  ROUND_ROBIN: 'Round Robin',
+  HYBRID: 'Hybrid',
 }
 
 const labelByType: Record<CompetitionType, string> = {
   INDIVIDUAL: 'Perorangan',
-  TEAM:       'Tim',
-  QUIZ:       'Turnamen Kuis',
+  TEAM: 'Tim',
+  QUIZ: 'Turnamen Kuis',
 }
 
 const statusBadge: Record<CompetitionStatus, { label: string; className: string }> = {
-  PENDING:     { label: 'Buka Pendaftaran', className: 'bg-yellow-400/20 text-yellow-200 border border-yellow-400/30' },
-  IN_PROGRESS: { label: 'Sedang Berlangsung', className: 'bg-green-400/20 text-green-200 border border-green-400/30' },
-  FINISHED:    { label: 'Selesai', className: 'bg-gray-400/20 text-gray-300 border border-gray-400/30' },
+  PENDING: {
+    label: 'Buka Pendaftaran',
+    className: 'bg-yellow-400/20 text-yellow-200 border border-yellow-400/30',
+  },
+  IN_PROGRESS: {
+    label: 'Sedang Berlangsung',
+    className: 'bg-green-400/20 text-green-200 border border-green-400/30',
+  },
+  FINISHED: {
+    label: 'Selesai',
+    className: 'bg-gray-400/20 text-gray-300 border border-gray-400/30',
+  },
 }
 
 export default function CompetitionCard({
-  id, name, description, posterUrl, type, format, status, participantCount, showRegisterButton,
+  id,
+  name,
+  description,
+  posterUrl,
+  type,
+  format,
+  status,
+  participantCount,
+  showRegisterButton,
 }: Props) {
   const badge = statusBadge[status]
 
   return (
-    <Link href={`/competitions/${id}`} className="group block rounded-2xl overflow-hidden border border-gray-200 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 bg-white">
+    <Link
+      href={`/competitions/${id}`}
+      className="group block rounded-2xl overflow-hidden border border-gray-200 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 bg-white"
+    >
       {/* ── Poster atau Fallback Gradient ── */}
       <div className="relative overflow-hidden" style={{ aspectRatio: '16/9' }}>
         {posterUrl ? (
@@ -63,9 +83,13 @@ export default function CompetitionCard({
           />
         ) : (
           // Opsi C: fallback CSS gradient
-          <div className={`w-full h-full bg-gradient-to-br ${gradientByType[type]} flex flex-col items-center justify-center gap-2 group-hover:scale-105 transition-transform duration-300`}>
+          <div
+            className={`w-full h-full bg-gradient-to-br ${gradientByType[type]} flex flex-col items-center justify-center gap-2 group-hover:scale-105 transition-transform duration-300`}
+          >
             <span className="text-5xl">{iconByType[type]}</span>
-            <span className="text-white/80 text-xs font-medium tracking-wide uppercase">{labelByType[type]}</span>
+            <span className="text-white/80 text-xs font-medium tracking-wide uppercase">
+              {labelByType[type]}
+            </span>
           </div>
         )}
 
@@ -73,7 +97,9 @@ export default function CompetitionCard({
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
         {/* Badge status di pojok kiri atas */}
-        <span className={`absolute top-3 left-3 text-[11px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-sm ${badge.className}`}>
+        <span
+          className={`absolute top-3 left-3 text-[11px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-sm ${badge.className}`}
+        >
           {badge.label}
         </span>
 

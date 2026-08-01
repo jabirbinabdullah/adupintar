@@ -13,15 +13,15 @@ export default async function HomePage() {
   // Ambil kompetisi berlangsung dan mendatang beserta jumlah peserta
   const [inProgress, pending, stats] = await Promise.all([
     prisma.competition.findMany({
-      where:   { status: 'IN_PROGRESS' },
+      where: { status: 'IN_PROGRESS' },
       orderBy: { updatedAt: 'desc' },
-      take:    6,
+      take: 6,
       include: { _count: { select: { registrations: true } } },
     }),
     prisma.competition.findMany({
-      where:   { status: 'PENDING' },
+      where: { status: 'PENDING' },
       orderBy: { createdAt: 'desc' },
-      take:    4,
+      take: 4,
       include: { _count: { select: { registrations: true } } },
     }),
     Promise.all([
@@ -46,10 +46,13 @@ export default async function HomePage() {
             🏆 Platform Kuis & Kompetisi
           </span>
           <h1 className="text-4xl font-extrabold leading-tight mb-3">
-            Tantang Dirimu,<br />Buktikan Kemampuanmu
+            Tantang Dirimu,
+            <br />
+            Buktikan Kemampuanmu
           </h1>
           <p className="text-white/80 text-base mb-8 leading-relaxed">
-            Ikuti turnamen real-time, daftar kompetisi, dan raih puncak leaderboard bersama ribuan pemain lainnya.
+            Ikuti turnamen real-time, daftar kompetisi, dan raih puncak leaderboard bersama ribuan
+            pemain lainnya.
           </p>
           <div className="flex flex-wrap gap-3">
             {session ? (
@@ -101,7 +104,10 @@ export default async function HomePage() {
               </h2>
               <p className="text-sm text-gray-500 mt-0.5">Kompetisi yang saat ini aktif</p>
             </div>
-            <Link href="/competitions" className="text-sm font-medium text-brand-600 hover:underline">
+            <Link
+              href="/competitions"
+              className="text-sm font-medium text-brand-600 hover:underline"
+            >
               Lihat semua →
             </Link>
           </div>
@@ -131,7 +137,10 @@ export default async function HomePage() {
               <h2 className="text-xl font-bold text-gray-900">Buka Pendaftaran</h2>
               <p className="text-sm text-gray-500 mt-0.5">Daftarkan dirimu sebelum penuh</p>
             </div>
-            <Link href="/competitions" className="text-sm font-medium text-brand-600 hover:underline">
+            <Link
+              href="/competitions"
+              className="text-sm font-medium text-brand-600 hover:underline"
+            >
               Lihat semua →
             </Link>
           </div>
@@ -158,7 +167,9 @@ export default async function HomePage() {
       <section className="mb-10">
         <div className="mb-4">
           <h2 className="text-xl font-bold text-gray-900">Kuis Cepat</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Tantang teman secara real-time tanpa perlu mendaftar kompetisi</p>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Tantang teman secara real-time tanpa perlu mendaftar kompetisi
+          </p>
         </div>
         <div className="flex gap-5 flex-wrap">
           {quizzes.map((quiz) => (
@@ -174,15 +185,21 @@ export default async function HomePage() {
         </h2>
         <div className="grid grid-cols-3 gap-4 text-center">
           <div>
-            <p className="text-4xl font-extrabold text-white">{totalUsers.toLocaleString('id-ID')}</p>
+            <p className="text-4xl font-extrabold text-white">
+              {totalUsers.toLocaleString('id-ID')}
+            </p>
             <p className="text-sm text-gray-400 mt-1">Pemain Terdaftar</p>
           </div>
           <div className="border-x border-gray-700">
-            <p className="text-4xl font-extrabold text-white">{totalCompetitions.toLocaleString('id-ID')}</p>
+            <p className="text-4xl font-extrabold text-white">
+              {totalCompetitions.toLocaleString('id-ID')}
+            </p>
             <p className="text-sm text-gray-400 mt-1">Kompetisi Digelar</p>
           </div>
           <div>
-            <p className="text-4xl font-extrabold text-white">{totalMatches.toLocaleString('id-ID')}</p>
+            <p className="text-4xl font-extrabold text-white">
+              {totalMatches.toLocaleString('id-ID')}
+            </p>
             <p className="text-sm text-gray-400 mt-1">Match Selesai</p>
           </div>
         </div>
