@@ -1,5 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
+import { unstable_cache } from 'next/cache'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
@@ -23,24 +24,37 @@ function timeAgo(date: Date): string {
   return `${diffDay} hari lalu`
 }
 
+// Aktivitas per-user (di-key lewat argumen userId) — cache singkat cukup karena
+// feed tidak butuh update real-time, tapi tetap terisolasi per pengguna.
+const getFeedActivities = unstable_cache(
+  async (userId: string) => {
+    const following = await prisma.follow.findMany({
+      where: { followerId: userId },
+      select: { followingId: true },
+    })
+    const followingIds = following.map((f) => f.followingId)
+
+    const activities =
+      followingIds.length > 0
+        ? await prisma.activityFeed.findMany({
+            where: { actorId: { in: followingIds } },
+            orderBy: { createdAt: 'desc' },
+            take: 30,
+            include: { actor: { select: { id: true, name: true, avatarUrl: true } } },
+          })
+        : []
+
+    return { followingIds, activities }
+  },
+  ['feed-activities'],
+  { revalidate: 30 }
+)
+
 export default async function FeedPage() {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
 
-  const following = await prisma.follow.findMany({
-    where: { followerId: session.user.id },
-    select: { followingId: true },
-  })
-  const followingIds = following.map((f) => f.followingId)
-
-  const activities = followingIds.length > 0
-    ? await prisma.activityFeed.findMany({
-        where: { actorId: { in: followingIds } },
-        orderBy: { createdAt: 'desc' },
-        take: 30,
-        include: { actor: { select: { id: true, name: true, avatarUrl: true } } },
-      })
-    : []
+  const { followingIds, activities } = await getFeedActivities(session.user.id)
 
   return (
     <NavbarWrapper>
@@ -55,8 +69,10 @@ export default async function FeedPage() {
           <p className="text-gray-600 font-medium">Belum mengikuti siapapun</p>
           <p className="text-sm text-gray-400 mt-1">
             Ikuti pemain lain dari{' '}
-            <Link href="/leaderboard" className="text-brand-600 hover:underline">Leaderboard</Link>
-            {' '}untuk melihat aktivitas mereka di sini.
+            <Link href="/leaderboard" className="text-brand-600 hover:underline">
+              Leaderboard
+            </Link>{' '}
+            untuk melihat aktivitas mereka di sini.
           </p>
         </div>
       ) : activities.length === 0 ? (
@@ -67,7 +83,10 @@ export default async function FeedPage() {
       ) : (
         <div className="space-y-3">
           {activities.map((a) => (
-            <div key={a.id} className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex items-start gap-3">
+            <div
+              key={a.id}
+              className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex items-start gap-3"
+            >
               <Avatar name={a.actor.name} url={a.actor.avatarUrl ?? null} size={36} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-gray-800">

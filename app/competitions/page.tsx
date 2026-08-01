@@ -1,22 +1,31 @@
 import Link from 'next/link'
+import { unstable_cache } from 'next/cache'
 import type { Competition } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 
 const badge: Record<string, string> = {
-  INDIVIDUAL:         'bg-blue-100 text-blue-700',
-  TEAM:               'bg-purple-100 text-purple-700',
+  INDIVIDUAL: 'bg-blue-100 text-blue-700',
+  TEAM: 'bg-purple-100 text-purple-700',
   SINGLE_ELIMINATION: 'bg-orange-100 text-orange-700',
-  ROUND_ROBIN:        'bg-green-100 text-green-700',
-  HYBRID:             'bg-gray-100 text-gray-700',
+  ROUND_ROBIN: 'bg-green-100 text-green-700',
+  HYBRID: 'bg-gray-100 text-gray-700',
 }
 
+// Daftar kompetisi sama untuk semua pengunjung — cache singkat cukup untuk
+// menghindari query fresh di tiap klik navigasi.
+const getOpenCompetitions = unstable_cache(
+  async (): Promise<Competition[]> =>
+    prisma.competition.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+    }),
+  ['open-competitions'],
+  { revalidate: 30, tags: ['competitions'] }
+)
+
 export default async function CompetitionsPage() {
-  // Direct DB call — no getServerSideProps, no API round-trip
-  const competitions: Competition[] = await prisma.competition.findMany({
-    where: { status: 'PENDING' },
-    orderBy: { createdAt: 'desc' },
-  })
+  const competitions = await getOpenCompetitions()
 
   return (
     <NavbarWrapper>
@@ -35,10 +44,14 @@ export default async function CompetitionsPage() {
               <div>
                 <h3 className="font-semibold text-gray-900">{comp.name}</h3>
                 <div className="flex gap-2 mt-1.5">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badge[comp.type]}`}>
+                  <span
+                    className={`text-xs font-medium px-2 py-0.5 rounded-full ${badge[comp.type]}`}
+                  >
                     {comp.type}
                   </span>
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badge[comp.format]}`}>
+                  <span
+                    className={`text-xs font-medium px-2 py-0.5 rounded-full ${badge[comp.format]}`}
+                  >
                     {comp.format}
                   </span>
                 </div>

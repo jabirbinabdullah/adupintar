@@ -3,7 +3,9 @@
 import { useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import useSWR from 'swr'
 import type { CompetitionType, CompetitionFormat } from '@prisma/client'
+import { fetcher } from '@/lib/fetcher'
 
 const selectClass =
   'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'
@@ -21,15 +23,16 @@ export default function NewCompetitionForm() {
   const [timePerQuestion, setTimePerQuestion] = useState(30)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [quizOptions, setQuizOptions] = useState<QuizOption[]>([])
 
-  // Muat daftar paket kuis dari API saat tipe berubah ke QUIZ
-  const handleTypeChange = (t: CompetitionType) => {
-    setType(t)
-    if (t === 'QUIZ' && quizOptions.length === 0) {
-      fetch('/api/admin/quizzes').then((r) => r.json()).then((d) => setQuizOptions(d.data ?? []))
-    }
-  }
+  // Muat daftar paket kuis hanya saat tipe QUIZ dipilih — SWR cache key kondisional,
+  // jadi kalau form ini dibuka lagi dalam sesi yang sama, daftarnya sudah di-cache.
+  const { data: quizData } = useSWR<{ data?: QuizOption[] }>(
+    type === 'QUIZ' ? '/api/admin/quizzes' : null,
+    fetcher
+  )
+  const quizOptions = quizData?.data ?? []
+
+  const handleTypeChange = (t: CompetitionType) => setType(t)
 
   // State untuk preview & upload poster
   const [posterPreview, setPosterPreview] = useState<string | null>(null)
@@ -58,8 +61,16 @@ export default function NewCompetitionForm() {
     setLoading(true)
 
     // 1. Buat kompetisi dulu
-    const body: Record<string, unknown> = { name, description: description || undefined, type, format }
-    if (type === 'QUIZ') { body.quizId = quizId; body.timePerQuestion = timePerQuestion }
+    const body: Record<string, unknown> = {
+      name,
+      description: description || undefined,
+      type,
+      format,
+    }
+    if (type === 'QUIZ') {
+      body.quizId = quizId
+      body.timePerQuestion = timePerQuestion
+    }
 
     const res = await fetch('/api/competitions/create', {
       method: 'POST',
@@ -106,7 +117,9 @@ export default function NewCompetitionForm() {
 
       {/* ─── Poster Upload ───────────────────────────────────────────── */}
       <div>
-        <label className={labelClass}>Poster Kompetisi <span className="text-gray-400 font-normal">(opsional)</span></label>
+        <label className={labelClass}>
+          Poster Kompetisi <span className="text-gray-400 font-normal">(opsional)</span>
+        </label>
         <div
           onClick={() => fileInputRef.current?.click()}
           className="relative cursor-pointer group border-2 border-dashed border-gray-300 hover:border-brand-400 rounded-xl overflow-hidden transition-colors"
@@ -117,8 +130,19 @@ export default function NewCompetitionForm() {
             <img src={posterPreview} alt="Preview poster" className="w-full h-full object-cover" />
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-gray-400 group-hover:text-brand-500 transition-colors">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M13.5 12h.008M3 16.5V18a.75.75 0 00.75.75h16.5A.75.75 0 0021 18V6a.75.75 0 00-.75-.75H3.75A.75.75 0 003 6v10.5z" />
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-8 h-8"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M13.5 12h.008M3 16.5V18a.75.75 0 00.75.75h16.5A.75.75 0 0021 18V6a.75.75 0 00-.75-.75H3.75A.75.75 0 003 6v10.5z"
+                />
               </svg>
               <span className="text-sm font-medium">Klik untuk pilih gambar</span>
               <span className="text-xs">Rasio 16:9 · Maks 5 MB · JPG/PNG</span>
@@ -132,7 +156,8 @@ export default function NewCompetitionForm() {
         </div>
         <input
           ref={fileInputRef}
-          type="file" accept="image/jpeg,image/png,image/webp"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
           className="hidden"
           onChange={handlePosterChange}
         />
@@ -140,9 +165,14 @@ export default function NewCompetitionForm() {
 
       {/* ─── Nama ────────────────────────────────────────────────────── */}
       <div>
-        <label htmlFor="name" className={labelClass}>Nama Kompetisi</label>
+        <label htmlFor="name" className={labelClass}>
+          Nama Kompetisi
+        </label>
         <input
-          id="name" type="text" value={name} required
+          id="name"
+          type="text"
+          value={name}
+          required
           onChange={(e) => setName(e.target.value)}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
           placeholder="Contoh: Turnamen Musim Panas 2026"
@@ -155,7 +185,9 @@ export default function NewCompetitionForm() {
           Deskripsi <span className="text-gray-400 font-normal">(opsional)</span>
         </label>
         <textarea
-          id="description" value={description} rows={3}
+          id="description"
+          value={description}
+          rows={3}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={500}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
@@ -167,9 +199,12 @@ export default function NewCompetitionForm() {
       {/* ─── Tipe & Format ───────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label htmlFor="type" className={labelClass}>Tipe Kompetisi</label>
+          <label htmlFor="type" className={labelClass}>
+            Tipe Kompetisi
+          </label>
           <select
-            id="type" value={type}
+            id="type"
+            value={type}
             onChange={(e) => handleTypeChange(e.target.value as CompetitionType)}
             className={selectClass}
           >
@@ -179,15 +214,20 @@ export default function NewCompetitionForm() {
           </select>
         </div>
         <div>
-          <label htmlFor="format" className={labelClass}>Format</label>
+          <label htmlFor="format" className={labelClass}>
+            Format
+          </label>
           <select
-            id="format" value={format}
+            id="format"
+            value={format}
             onChange={(e) => setFormat(e.target.value as CompetitionFormat)}
             className={selectClass}
           >
             <option value="SINGLE_ELIMINATION">Sistem Gugur</option>
             <option value="ROUND_ROBIN">Round Robin</option>
-            <option value="HYBRID" disabled>Hybrid (belum tersedia)</option>
+            <option value="HYBRID" disabled>
+              Hybrid (belum tersedia)
+            </option>
           </select>
         </div>
       </div>
@@ -196,22 +236,34 @@ export default function NewCompetitionForm() {
       {type === 'QUIZ' && (
         <div className="grid grid-cols-2 gap-4 bg-orange-50 border border-orange-100 rounded-xl p-4">
           <div>
-            <label htmlFor="quizId" className={labelClass}>Kuis</label>
+            <label htmlFor="quizId" className={labelClass}>
+              Kuis
+            </label>
             <select
-              id="quizId" value={quizId} required
+              id="quizId"
+              value={quizId}
+              required
               onChange={(e) => setQuizId(e.target.value)}
               className={selectClass}
             >
               <option value="">-- Pilih Paket Kuis --</option>
               {quizOptions.map((q) => (
-                <option key={q.id} value={q.id}>{q.name} ({q._count.stages} tahap)</option>
+                <option key={q.id} value={q.id}>
+                  {q.name} ({q._count.stages} tahap)
+                </option>
               ))}
             </select>
           </div>
           <div>
-            <label htmlFor="tpq" className={labelClass}>Waktu per Pertanyaan (detik)</label>
+            <label htmlFor="tpq" className={labelClass}>
+              Waktu per Pertanyaan (detik)
+            </label>
             <input
-              id="tpq" type="number" min={10} max={120} value={timePerQuestion}
+              id="tpq"
+              type="number"
+              min={10}
+              max={120}
+              value={timePerQuestion}
               onChange={(e) => setTimePerQuestion(Number(e.target.value))}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
@@ -220,11 +272,14 @@ export default function NewCompetitionForm() {
       )}
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
+        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          {error}
+        </p>
       )}
 
       <button
-        type="submit" disabled={loading}
+        type="submit"
+        disabled={loading}
         className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold rounded-lg transition-colors"
       >
         {loading ? 'Menyimpan...' : 'Buat Kompetisi'}

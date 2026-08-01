@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
+import useSWR from 'swr'
+import { fetcher } from '@/lib/fetcher'
 import Avatar from '@/components/Avatar'
 
 type User = {
@@ -14,49 +16,53 @@ type User = {
   _count: { registrations: number }
 }
 
-export default function UserTable({ initialUsers, currentUserId }: {
+function buildUsersKey(params: { q: string; role: string; banned: string }) {
+  const qs = new URLSearchParams()
+  if (params.q) qs.set('q', params.q)
+  if (params.role !== 'ALL') qs.set('role', params.role)
+  if (params.banned !== 'ALL') qs.set('banned', params.banned === 'BANNED' ? 'true' : 'false')
+  return `/api/admin/users?${qs}`
+}
+
+export default function UserTable({
+  initialUsers,
+  currentUserId,
+}: {
   initialUsers: User[]
   currentUserId: string
 }) {
-  const [users, setUsers] = useState<User[]>(initialUsers)
   const [q, setQ] = useState('')
   const [roleFilter, setRoleFilter] = useState('ALL')
   const [bannedFilter, setBannedFilter] = useState('ALL')
-  const [loading, setLoading] = useState(false)
   const [tempPassword, setTempPassword] = useState<{ name: string; password: string } | null>(null)
 
-  const fetch_ = useCallback(async (params: {q?: string; role?: string; banned?: string}) => {
-    setLoading(true)
-    const qs = new URLSearchParams()
-    if (params.q) qs.set('q', params.q)
-    if (params.role && params.role !== 'ALL') qs.set('role', params.role)
-    if (params.banned && params.banned !== 'ALL') qs.set('banned', params.banned === 'BANNED' ? 'true' : 'false')
-    const res = await fetch(`/api/admin/users?${qs}`)
-    const data = await res.json()
-    setUsers(data.data ?? [])
-    setLoading(false)
-  }, [])
+  const key = buildUsersKey({ q, role: roleFilter, banned: bannedFilter })
 
-  const handleSearch = (val: string) => {
-    setQ(val)
-    fetch_({ q: val, role: roleFilter, banned: bannedFilter })
-  }
+  // SWR key = querystring filter — kombinasi filter yang sama dedup otomatis,
+  // dan fallbackData + revalidateOnMount:false hindari fetch ulang untuk view default
+  // (yang sudah di-render server lewat initialUsers).
+  const { data, isLoading, mutate } = useSWR<{ data?: User[] }>(key, fetcher, {
+    fallbackData: { data: initialUsers },
+    revalidateOnMount: false,
+  })
+  const users = data?.data ?? []
+  const loading = isLoading
 
-  const handleRole = (val: string) => {
-    setRoleFilter(val)
-    fetch_({ q, role: val, banned: bannedFilter })
-  }
-
-  const handleBanned = (val: string) => {
-    setBannedFilter(val)
-    fetch_({ q, role: roleFilter, banned: val })
-  }
+  const handleSearch = (val: string) => setQ(val)
+  const handleRole = (val: string) => setRoleFilter(val)
+  const handleBanned = (val: string) => setBannedFilter(val)
 
   const toggleBan = async (user: User) => {
     const method = user.banned ? 'DELETE' : 'POST'
     const res = await fetch(`/api/admin/users/${user.id}/ban`, { method })
     if (res.ok) {
-      setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, banned: !u.banned } : u))
+      mutate(
+        (prev) =>
+          prev?.data
+            ? { data: prev.data.map((u) => (u.id === user.id ? { ...u, banned: !u.banned } : u)) }
+            : prev,
+        { revalidate: false }
+      )
     }
   }
 
@@ -69,7 +75,8 @@ export default function UserTable({ initialUsers, currentUserId }: {
     }
   }
 
-  const selectStyle = 'text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'
+  const selectStyle =
+    'text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'
 
   return (
     <div>
@@ -82,12 +89,20 @@ export default function UserTable({ initialUsers, currentUserId }: {
           onChange={(e) => handleSearch(e.target.value)}
           className="flex-1 min-w-[200px] text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"
         />
-        <select value={roleFilter} onChange={(e) => handleRole(e.target.value)} className={selectStyle}>
+        <select
+          value={roleFilter}
+          onChange={(e) => handleRole(e.target.value)}
+          className={selectStyle}
+        >
           <option value="ALL">Semua Role</option>
           <option value="USER">User</option>
           <option value="ADMIN">Admin</option>
         </select>
-        <select value={bannedFilter} onChange={(e) => handleBanned(e.target.value)} className={selectStyle}>
+        <select
+          value={bannedFilter}
+          onChange={(e) => handleBanned(e.target.value)}
+          className={selectStyle}
+        >
           <option value="ALL">Semua Status</option>
           <option value="ACTIVE">Aktif</option>
           <option value="BANNED">Dibanned</option>
@@ -102,7 +117,9 @@ export default function UserTable({ initialUsers, currentUserId }: {
           <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
             <tr>
               {['User', 'Email', 'Role', 'Kompetisi', 'Status', 'Aksi'].map((h) => (
-                <th key={h} className="px-4 py-3 text-left font-medium">{h}</th>
+                <th key={h} className="px-4 py-3 text-left font-medium">
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -124,18 +141,26 @@ export default function UserTable({ initialUsers, currentUserId }: {
                 </td>
                 <td className="px-4 py-3 text-gray-500">{u.email}</td>
                 <td className="px-4 py-3">
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                    u.role === 'ADMIN' ? 'bg-purple-100 text-purple-700' : 'bg-gray-100 text-gray-600'
-                  }`}>
+                  <span
+                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                      u.role === 'ADMIN'
+                        ? 'bg-purple-100 text-purple-700'
+                        : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
                     {u.role}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-gray-600">{u._count.registrations}</td>
                 <td className="px-4 py-3">
                   {u.banned ? (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-600">Dibanned</span>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-600">
+                      Dibanned
+                    </span>
                   ) : (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-600">Aktif</span>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-600">
+                      Aktif
+                    </span>
                   )}
                 </td>
                 <td className="px-4 py-3">
@@ -172,12 +197,17 @@ export default function UserTable({ initialUsers, currentUserId }: {
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
             <h3 className="font-bold text-gray-900">Password Sementara</h3>
             <p className="text-sm text-gray-600">
-              Password <strong>{tempPassword.name}</strong> telah direset. Sampaikan password sementara ini kepada user:
+              Password <strong>{tempPassword.name}</strong> telah direset. Sampaikan password
+              sementara ini kepada user:
             </p>
             <div className="bg-gray-50 rounded-xl px-4 py-3 text-center">
-              <code className="text-lg font-bold tracking-widest text-brand-700">{tempPassword.password}</code>
+              <code className="text-lg font-bold tracking-widest text-brand-700">
+                {tempPassword.password}
+              </code>
             </div>
-            <p className="text-xs text-gray-400">User harus segera mengganti password ini setelah login.</p>
+            <p className="text-xs text-gray-400">
+              User harus segera mengganti password ini setelah login.
+            </p>
             <button
               onClick={() => setTempPassword(null)}
               className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl transition-colors text-sm"

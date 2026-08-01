@@ -3,30 +3,33 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import useSWR from 'swr'
 import type { Competition } from '@prisma/client'
+import { fetcher } from '@/lib/fetcher'
 
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1'
-const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
+const inputClass =
+  'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
 type QuizOption = { id: string; name: string; _count: { stages: number } }
 type Props = { competition: Competition }
 
 export default function EditCompetitionForm({ competition }: Props) {
   const router = useRouter()
-  const [name, setName]               = useState(competition.name)
+  const [name, setName] = useState(competition.name)
   const [description, setDescription] = useState(competition.description ?? '')
-  const [quizId, setQuizId]           = useState(competition.quizId ?? '')
+  const [quizId, setQuizId] = useState(competition.quizId ?? '')
   const [timePerQuestion, setTimePerQuestion] = useState(competition.timePerQuestion ?? 30)
-  const [error, setError]   = useState('')
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [quizOptions, setQuizOptions] = useState<QuizOption[]>([])
 
-  // Muat paket kuis jika tipe QUIZ
-  useState(() => {
-    if (competition.type === 'QUIZ') {
-      fetch('/api/admin/quizzes').then((r) => r.json()).then((d) => setQuizOptions(d.data ?? []))
-    }
-  })
+  // Muat paket kuis hanya jika tipe QUIZ — key SWR sama dengan NewCompetitionForm,
+  // jadi cache-nya bisa dibagi kalau admin baru saja membuka form lain di sesi yang sama.
+  const { data: quizData } = useSWR<{ data?: QuizOption[] }>(
+    competition.type === 'QUIZ' ? '/api/admin/quizzes' : null,
+    fetcher
+  )
+  const quizOptions = quizData?.data ?? []
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -80,9 +83,14 @@ export default function EditCompetitionForm({ competition }: Props) {
       </div>
 
       <div>
-        <label htmlFor="name" className={labelClass}>Nama Kompetisi</label>
+        <label htmlFor="name" className={labelClass}>
+          Nama Kompetisi
+        </label>
         <input
-          id="name" type="text" value={name} required
+          id="name"
+          type="text"
+          value={name}
+          required
           onChange={(e) => setName(e.target.value)}
           className={inputClass}
           placeholder="Contoh: Turnamen Musim Panas 2026"
@@ -94,7 +102,9 @@ export default function EditCompetitionForm({ competition }: Props) {
           Deskripsi <span className="text-gray-400 font-normal">(opsional)</span>
         </label>
         <textarea
-          id="description" value={description} rows={3}
+          id="description"
+          value={description}
+          rows={3}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={500}
           className={`${inputClass} resize-none`}
@@ -106,22 +116,34 @@ export default function EditCompetitionForm({ competition }: Props) {
       {competition.type === 'QUIZ' && (
         <div className="grid grid-cols-2 gap-4 bg-orange-50 border border-orange-100 rounded-xl p-4">
           <div>
-            <label htmlFor="quizId" className={labelClass}>Kuis</label>
+            <label htmlFor="quizId" className={labelClass}>
+              Kuis
+            </label>
             <select
-              id="quizId" value={quizId} required
+              id="quizId"
+              value={quizId}
+              required
               onChange={(e) => setQuizId(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
             >
               <option value="">-- Pilih Paket Kuis --</option>
               {quizOptions.map((q) => (
-                <option key={q.id} value={q.id}>{q.name} ({q._count.stages} tahap)</option>
+                <option key={q.id} value={q.id}>
+                  {q.name} ({q._count.stages} tahap)
+                </option>
               ))}
             </select>
           </div>
           <div>
-            <label htmlFor="tpq" className={labelClass}>Waktu per Pertanyaan (detik)</label>
+            <label htmlFor="tpq" className={labelClass}>
+              Waktu per Pertanyaan (detik)
+            </label>
             <input
-              id="tpq" type="number" min={10} max={120} value={timePerQuestion}
+              id="tpq"
+              type="number"
+              min={10}
+              max={120}
+              value={timePerQuestion}
               onChange={(e) => setTimePerQuestion(Number(e.target.value))}
               className={inputClass}
             />
@@ -130,11 +152,14 @@ export default function EditCompetitionForm({ competition }: Props) {
       )}
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
+        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          {error}
+        </p>
       )}
 
       <button
-        type="submit" disabled={loading}
+        type="submit"
+        disabled={loading}
         className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold rounded-lg transition-colors"
       >
         {loading ? 'Menyimpan...' : 'Simpan Perubahan'}

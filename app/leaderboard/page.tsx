@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
@@ -5,21 +6,71 @@ import NavbarWrapper from '@/components/NavbarWrapper'
 import Avatar from '@/components/Avatar'
 import FollowButton from '@/components/FollowButton'
 
+type LeaderboardRow = {
+  id: string
+  name: string
+  avatarUrl: string | null
+  competitions: number
+  wins: number
+  draws: number
+  losses: number
+  played: number
+  points: number
+}
+
+// Query murni (tanpa session/cookies) supaya bisa di-cache lintas request — lihat getLeaderboard di bawah.
+async function fetchLeaderboard(): Promise<LeaderboardRow[]> {
+  // Agregasi wins/draws/losses/points dihitung di Postgres (bukan di-load lalu dihitung di Node),
+  // supaya cost query tidak ikut membesar seiring jumlah user & match bertambah.
+  // "competitions" dihitung terpisah dari match_stats: itu jumlah SEMUA kompetisi yang
+  // diikuti user (termasuk yang belum ada match FINISHED-nya), bukan cuma yang sudah ada hasil.
+  return prisma.$queryRaw<LeaderboardRow[]>`
+    WITH match_stats AS (
+      SELECT
+        r."userId" AS user_id,
+        COALESCE(SUM(CASE WHEN m."winnerId" = r.id THEN 1 ELSE 0 END), 0)::int AS wins,
+        COALESCE(SUM(CASE WHEN m."winnerId" IS NULL THEN 1 ELSE 0 END), 0)::int AS draws,
+        COALESCE(SUM(CASE WHEN m."winnerId" IS NOT NULL AND m."winnerId" != r.id THEN 1 ELSE 0 END), 0)::int AS losses,
+        COUNT(m.id)::int AS played
+      FROM "Registration" r
+      JOIN "Match" m ON m.status = 'FINISHED' AND (m."participant1Id" = r.id OR m."participant2Id" = r.id)
+      WHERE r."userId" IS NOT NULL
+      GROUP BY r."userId"
+    ),
+    reg_counts AS (
+      SELECT "userId" AS user_id, COUNT(DISTINCT "competitionId")::int AS competitions
+      FROM "Registration"
+      WHERE "userId" IS NOT NULL
+      GROUP BY "userId"
+    )
+    SELECT
+      u.id,
+      u.name,
+      u."avatarUrl",
+      rc.competitions,
+      ms.wins,
+      ms.draws,
+      ms.losses,
+      ms.played,
+      (ms.wins * 3 + ms.draws)::int AS points
+    FROM "User" u
+    JOIN match_stats ms ON ms.user_id = u.id
+    JOIN reg_counts rc ON rc.user_id = u.id
+    ORDER BY points DESC, ms.wins DESC, u.name ASC
+  `
+}
+
+// Leaderboard sama untuk semua pengunjung — cache 60 detik supaya klik berulang
+// ke halaman ini tidak menjalankan ulang agregasi dari nol tiap kali.
+const getLeaderboard = unstable_cache(fetchLeaderboard, ['leaderboard'], {
+  revalidate: 60,
+  tags: ['leaderboard'],
+})
+
 export default async function LeaderboardPage() {
   const session = await getServerSession(authOptions)
 
-  // Ambil semua user dengan registration + match mereka
-  const users = await prisma.user.findMany({
-    include: {
-      registrations: {
-        include: {
-          matchesAsP1: { where: { status: 'FINISHED' } },
-          matchesAsP2: { where: { status: 'FINISHED' } },
-          competition: { select: { status: true } },
-        },
-      },
-    },
-  })
+  const ranked = await getLeaderboard()
 
   // Ambil daftar yang sedang diikuti oleh session user
   const followingIds = new Set<string>()
@@ -31,45 +82,13 @@ export default async function LeaderboardPage() {
     follows.forEach((f) => followingIds.add(f.followingId))
   }
 
-  // Hitung stats per user
-  const ranked = users
-    .map((user) => {
-      let wins = 0, draws = 0, losses = 0, played = 0
-      const competitionIds = new Set<string>()
-
-      for (const reg of user.registrations) {
-        competitionIds.add(reg.competitionId)
-        const matches = [...reg.matchesAsP1, ...reg.matchesAsP2]
-        for (const m of matches) {
-          played++
-          if (m.winnerId === reg.id) wins++
-          else if (m.winnerId === null) draws++
-          else losses++
-        }
-      }
-
-      return {
-        id: user.id,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        competitions: competitionIds.size,
-        wins,
-        draws,
-        losses,
-        played,
-        points: wins * 3 + draws,
-      }
-    })
-    // Urutkan: poin tertinggi → wins tertinggi → nama A-Z
-    .sort((a, b) => b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name))
-    // Hanya tampilkan user yang pernah main minimal 1 match
-    .filter((u) => u.played > 0)
-
   return (
     <NavbarWrapper>
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Leaderboard Global</h1>
-        <p className="text-sm text-gray-500 mt-1">Ranking pemain berdasarkan total poin kompetisi</p>
+        <p className="text-sm text-gray-500 mt-1">
+          Ranking pemain berdasarkan total poin kompetisi
+        </p>
       </div>
 
       {ranked.length === 0 ? (
@@ -80,7 +99,9 @@ export default async function LeaderboardPage() {
             <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
               <tr>
                 {['#', 'Pemain', 'Kompetisi', 'Main', 'M', 'S', 'K', 'Poin', ''].map((h) => (
-                  <th key={h} className="px-4 py-3 text-left">{h}</th>
+                  <th key={h} className="px-4 py-3 text-left">
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -88,10 +109,13 @@ export default async function LeaderboardPage() {
               {ranked.map((u, i) => {
                 const rank = i + 1
                 const rankStyle =
-                  rank === 1 ? 'text-yellow-500 font-bold' :
-                  rank === 2 ? 'text-gray-400 font-bold' :
-                  rank === 3 ? 'text-amber-600 font-bold' :
-                  'text-gray-400'
+                  rank === 1
+                    ? 'text-yellow-500 font-bold'
+                    : rank === 2
+                      ? 'text-gray-400 font-bold'
+                      : rank === 3
+                        ? 'text-amber-600 font-bold'
+                        : 'text-gray-400'
 
                 return (
                   <tr key={u.id} className={`hover:bg-gray-50 ${rank <= 3 ? 'bg-gray-50/50' : ''}`}>
