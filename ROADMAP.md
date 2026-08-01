@@ -234,11 +234,26 @@ Roadmap ini disusun berdasarkan kajian kompetitor (31 Jul – 1 Agu 2026): Kahoo
 
 Terinspirasi dari mekanik Duolingo — streak (loss-aversion) terbukti menaikkan retensi hari-30 hingga 2.4x pada user dengan streak 7+ hari, dan liga mingguan dengan matchmaking berbasis aktivitas (bukan skill absolut) menaikkan penyelesaian sesi ~25%.
 
-- [ ] Model Prisma baru: `UserXp` (userId, totalXp), `XpLog` (source, amount, createdAt), `Streak` (userId, currentStreak, longestStreak, lastActiveDate), `Achievement` + `UserAchievement`
-- [ ] Liga mingguan: cohort otomatis berdasarkan band XP — reuse pola `LeagueStanding` yang sudah ada, tambah `periodStart`/`periodEnd` untuk siklus mingguan
-- [ ] Reminder streak via push sebelum streak hilang di hari berjalan (reuse `lib/webPush.ts`, `lib/notifications.ts`)
-- [ ] Komponen UI: `XpBar`, `StreakIndicator`, `LeagueTable`, `AchievementGrid` — integrasi ke `app/profile/` dan `app/leaderboard/`
-- [ ] API routes: `pages/api/gamification/xp.ts`, `.../streaks.ts`, `.../leagues.ts`, `.../achievements.ts`
+> **Catatan (1 Agu 2026):** Item ini dipecah jadi dua slice pengerjaan — liga mingguan berbasis band XP
+> baru masuk akal setelah ada data XP nyata untuk di-cohort. Lihat detail perbedaan dari draft awal di
+> [Slice 1](#slice-1--xp--streak-selesai) di bawah.
+
+**Slice 1 — XP & Streak (✅ selesai, 1 Agu 2026)**
+
+- [x] Model Prisma baru: `UserXp` (userId, totalXp), `XpLog` (source, amount, createdAt), `Streak` (userId, currentStreak, longestStreak, lastActiveDate)
+- [x] XP diberikan saat jawaban benar (`question.points`) dan saat kuis selesai (bonus tetap) — hook di `pages/api/socket.ts`
+- [x] Streak harian dicatat berbasis tanggal WIB (`lib/streak.ts`, bukan UTC mentah — menghindari salah hitung untuk user yang main larut malam)
+- [x] Reminder streak via push sebelum streak hilang (`pages/api/cron/streak-reminder.ts`, dipicu Vercel Cron, reuse `lib/webPush.ts`/`lib/notifications.ts`)
+- [x] Komponen UI: `XpBar`, `StreakIndicator` — integrasi ke `app/profile/`
+- [x] Feedback XP realtime di banner jawaban kuis (`app/quiz/[quizId]/page.tsx`), bukan lewat API route terpisah
+- Deviasi sengaja dari draft awal: **tidak** ada `pages/api/gamification/xp.ts`/`streaks.ts` (belum ada kebutuhan client-side fetch terpisah — profil sudah query Prisma langsung sebagai Server Component); **tidak** reuse `LeagueStanding` untuk data XP (model itu terikat wajib ke Competition/Registration)
+
+**Slice 2 — Liga Mingguan & Achievement (belum dikerjakan)**
+
+- [ ] Model Prisma baru: `Achievement` + `UserAchievement`, dan model liga mingguan baru (bukan reuse `LeagueStanding` — lihat catatan di slice 1)
+- [ ] Liga mingguan: cohort otomatis berdasarkan band XP dari data `UserXp` yang sudah berjalan
+- [ ] Komponen UI: `LeagueTable`, `AchievementGrid` — integrasi ke `app/profile/` dan `app/leaderboard/`
+- [ ] API routes liga/achievement sesuai kebutuhan (`pages/api/gamification/leagues.ts`, `.../achievements.ts`)
 - [ ] Broadcast hasil liga mingguan via Socket.io
 
 ### 8.2 AI & Personalisasi Lanjutan
@@ -363,7 +378,8 @@ di Fase 8.4. Fase 8 (8.1–8.3) bisa dikerjakan item per item; 8.4 menunggu kepu
 | 7    | Notifikasi push                                     | ✅ Selesai (12 Jun 2026)                   |
 | 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026)                   |
 | 7    | Monetisasi (entry fee via Midtrans)                 | 🔄 Direvisi → Fase 8.4 (1 Agu 2026)        |
-| 8    | Gamifikasi & retensi (XP, streak, liga)             | 📋 Direncanakan (1 Agu 2026)               |
+| 8    | Gamifikasi & retensi — slice 1 (XP, streak)         | ✅ Selesai (1 Agu 2026)                    |
+| 8    | Gamifikasi & retensi — slice 2 (liga, achievement)  | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | AI & personalisasi lanjutan                         | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |

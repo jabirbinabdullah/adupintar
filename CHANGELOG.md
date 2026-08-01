@@ -9,6 +9,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ### Ditambahkan
 
+- **Gamifikasi — XP & Streak** (Fase 8.1, slice 1) — model `UserXp`/`XpLog`/`Streak`; XP diberikan saat jawaban benar dan saat kuis multiplayer selesai (`pages/api/socket.ts`), ditampilkan realtime di banner jawaban; streak harian dihitung berbasis tanggal WIB (`lib/streak.ts`) supaya tidak salah geser untuk user yang main larut malam; reminder push sebelum streak hilang lewat cron endpoint baru `pages/api/cron/streak-reminder.ts` (Vercel Cron, terproteksi `CRON_SECRET`); komponen `XpBar`/`StreakIndicator` tampil di `/profile`. Liga mingguan & achievement (slice 2 dari Fase 8.1) menyusul setelah ada data XP nyata untuk di-cohort.
 - **Skrip seed data** (`prisma/seed.ts`, `npx prisma db seed`) — mengisi ~120 user, 27 tim, 15 kategori, 240 soal, 15 paket kuis, dan 36 kompetisi (lengkap dengan registrasi, bracket/round-robin, standing, chat, undangan, notifikasi, follow, activity feed, quiz result) untuk simulasi & pengujian fitur; konten soal/deskripsi pakai template Bahasa Indonesia terlokalisasi. Dev dependency baru: `tsx`, `@faker-js/faker`.
 
 ### Diperbaiki

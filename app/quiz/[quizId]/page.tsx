@@ -30,6 +30,7 @@ export default function QuizPage() {
   const [scores, setScores] = useState<Scores>({})
   const [hasAnswered, setHasAnswered] = useState(false)
   const [answerResult, setAnswerResult] = useState<boolean | null>(null)
+  const [xpAwarded, setXpAwarded] = useState(0)
   const [timePerQuestion, setTimePerQuestion] = useState(30)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [questionTimeLimit, setQuestionTimeLimit] = useState<number | null>(null)
@@ -59,12 +60,19 @@ export default function QuizPage() {
       setCurrentQuestion(q)
       setHasAnswered(false)
       setAnswerResult(null)
+      setXpAwarded(0)
       const limit = q.timeLimit ?? timePerQuestion
       setTimeLeft(limit)
       setQuestionTimeLimit(limit)
     })
     socket.on('update-scores', (s: Scores) => setScores(s))
-    socket.on('answer-result', ({ correct }: { correct: boolean }) => setAnswerResult(correct))
+    socket.on(
+      'answer-result',
+      ({ correct, xpAwarded: xp }: { correct: boolean; xpAwarded?: number }) => {
+        setAnswerResult(correct)
+        setXpAwarded(xp ?? 0)
+      }
+    )
     socket.on('quiz-finished', (s: Scores) => {
       setScores(s)
       setGameState('finished')
@@ -259,7 +267,7 @@ export default function QuizPage() {
                   {answerResult === null
                     ? ''
                     : answerResult
-                      ? '✅ Jawaban Benar!'
+                      ? `✅ Jawaban Benar! +${xpAwarded} XP`
                       : '❌ Jawaban Salah.'}{' '}
                   Menunggu pertanyaan berikutnya...
                 </div>

@@ -7,6 +7,7 @@ const NOTIFICATION_TITLES: Record<NotificationType, string> = {
   COMPETITION_STARTED: 'Kompetisi Dimulai',
   MATCH_SCHEDULED: 'Pertandingan Dijadwalkan',
   MATCH_FINISHED: 'Pertandingan Selesai',
+  STREAK_REMINDER: 'Streak Kamu Hampir Hilang',
 }
 
 export async function createNotifications(

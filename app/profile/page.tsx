@@ -5,6 +5,8 @@ import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import CreateTeamForm from './CreateTeamForm'
 import AvatarUpload from './AvatarUpload'
+import XpBar from '@/components/gamification/XpBar'
+import StreakIndicator from '@/components/gamification/StreakIndicator'
 
 const formatLabel: Record<string, string> = {
   SINGLE_ELIMINATION: 'Eliminasi',
@@ -55,6 +57,8 @@ export default async function ProfilePage() {
         orderBy: { playedAt: 'desc' },
         take: 10,
       },
+      xp: true,
+      streak: true,
     },
   })
 
@@ -138,6 +142,17 @@ export default async function ProfilePage() {
             </span>
           </div>
         </div>
+      </div>
+
+      {/* Gamifikasi — XP & Streak */}
+      <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="sm:col-span-2">
+          <XpBar totalXp={user.xp?.totalXp ?? 0} />
+        </div>
+        <StreakIndicator
+          currentStreak={user.streak?.currentStreak ?? 0}
+          longestStreak={user.streak?.longestStreak ?? 0}
+        />
       </div>
 
       {/* Statistik */}

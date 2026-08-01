@@ -12,6 +12,8 @@ import {
 import redis from '@/lib/redis'
 import prisma from '@/lib/prisma'
 import { recordActivity } from '@/lib/activity'
+import { awardXp } from '@/lib/xp'
+import { recordDailyActivity } from '@/lib/streak'
 
 import type { Player } from '@/lib/roomStore'
 
@@ -347,6 +349,7 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
           correctAnswer: question.correctAnswer,
           explanation: question.explanation,
           yourScore: updated?.scores[socket.id] ?? 0,
+          xpAwarded: isCorrect ? question.points : 0,
         })
         if (updated) {
           io.to(quizId).emit('update-scores', updated.scores)
@@ -384,6 +387,12 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
               }),
             ])
             .catch((err: unknown) => console.error('[stats] gagal catat jawaban:', err))
+
+          if (isCorrect) {
+            awardXp(userId, 'QUIZ_ANSWER_CORRECT', question.points)
+              .then((totalXp) => socket.emit('xp-total-update', { totalXp }))
+              .catch((err: unknown) => console.error('[xp] gagal catat XP:', err))
+          }
         }
       }
     )
@@ -438,6 +447,8 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
                 'QUIZ_PLAYED',
                 `${p.name} menyelesaikan kuis dengan skor ${score}`
               ),
+              awardXp(p.userId!, 'QUIZ_COMPLETED', 20),
+              recordDailyActivity(p.userId!),
             ])
           })
         await Promise.all(savePromises).catch(console.error)

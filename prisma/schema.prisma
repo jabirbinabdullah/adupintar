@@ -24,8 +24,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   teamId    String?
-  team      Team?    @relation(fields: [teamId], references: [id])
-  ledTeam   Team?    @relation("TeamLeader")
+  team      Team?   @relation(fields: [teamId], references: [id])
+  ledTeam   Team?   @relation("TeamLeader")
   avatarUrl String?
   banned    Boolean @default(false)
 
@@ -36,16 +36,19 @@ model User {
   notifications     Notification[]
   pushSubscriptions PushSubscription[]
   quizResults       QuizResult[]
-  following         Follow[]       @relation("Follower")
-  followers         Follow[]       @relation("Following")
-  activities        ActivityFeed[] @relation("ActivityActor")
+  following         Follow[]           @relation("Follower")
+  followers         Follow[]           @relation("Following")
+  activities        ActivityFeed[]     @relation("ActivityActor")
   chatMessages      ChatMessage[]
   accounts          Account[]
   sessions          Session[]
-  sentInvitations   Invitation[]   @relation("SentInvitations")
-  createdQuestions  Question[]     @relation("CreatedQuestions")
-  createdQuizzes    Quiz[]         @relation("CreatedQuizzes")
+  sentInvitations   Invitation[]       @relation("SentInvitations")
+  createdQuestions  Question[]         @relation("CreatedQuestions")
+  createdQuizzes    Quiz[]             @relation("CreatedQuizzes")
   questionAnswers   QuestionAnswer[]
+  xp                UserXp?
+  xpLogs            XpLog[]
+  streak            Streak?
 
   @@index([kelasId])
 }
@@ -90,14 +93,14 @@ model VerificationToken {
 }
 
 model Follow {
-  id          String   @id @default(cuid())
-  createdAt   DateTime @default(now())
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
 
-  followerId  String
-  follower    User     @relation("Follower", fields: [followerId], references: [id])
+  followerId String
+  follower   User   @relation("Follower", fields: [followerId], references: [id])
 
   followingId String
-  following   User     @relation("Following", fields: [followingId], references: [id])
+  following   User   @relation("Following", fields: [followingId], references: [id])
 
   @@unique([followerId, followingId])
   @@index([followingId])
@@ -110,13 +113,13 @@ enum ActivityType {
 }
 
 model ActivityFeed {
-  id            String       @id @default(cuid())
-  type          ActivityType
-  description   String
-  createdAt     DateTime     @default(now())
+  id          String       @id @default(cuid())
+  type        ActivityType
+  description String
+  createdAt   DateTime     @default(now())
 
-  actorId       String
-  actor         User         @relation("ActivityActor", fields: [actorId], references: [id])
+  actorId String
+  actor   User   @relation("ActivityActor", fields: [actorId], references: [id])
 
   competitionId String?
 
@@ -124,13 +127,13 @@ model ActivityFeed {
 }
 
 model QuizResult {
-  id        String   @id @default(cuid())
-  quizId    String
-  score     Int
-  playedAt  DateTime @default(now())
+  id       String   @id @default(cuid())
+  quizId   String
+  score    Int
+  playedAt DateTime @default(now())
 
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
   @@index([userId])
 }
@@ -139,6 +142,7 @@ enum NotificationType {
   COMPETITION_STARTED
   MATCH_SCHEDULED
   MATCH_FINISHED
+  STREAK_REMINDER
 }
 
 model Notification {
@@ -148,8 +152,8 @@ model Notification {
   read      Boolean          @default(false)
   createdAt DateTime         @default(now())
 
-  userId    String
-  user      User             @relation(fields: [userId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
   @@index([userId, read])
 }
@@ -161,10 +165,48 @@ model PushSubscription {
   auth      String
   createdAt DateTime @default(now())
 
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model UserXp {
+  id        String   @id @default(cuid())
+  totalXp   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+enum XpSource {
+  QUIZ_ANSWER_CORRECT
+  QUIZ_COMPLETED
+}
+
+model XpLog {
+  id        String   @id @default(cuid())
+  source    XpSource
+  amount    Int
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model Streak {
+  id             String   @id @default(cuid())
+  currentStreak  Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastActiveDate String?
+  updatedAt      DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
 }
 
 model Team {
@@ -173,8 +215,8 @@ model Team {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  leaderId  String   @unique
-  leader    User     @relation("TeamLeader", fields: [leaderId], references: [id])
+  leaderId  String  @unique
+  leader    User    @relation("TeamLeader", fields: [leaderId], references: [id])
   members   User[]
   avatarUrl String?
 
@@ -214,18 +256,18 @@ model Kelas {
 // ─── Sistem Soal & Kuis ──────────────────────────────────────────────────────
 
 model Category {
-  id          String     @id @default(cuid())
-  name        String     @unique
-  slug        String     @unique
+  id          String  @id @default(cuid())
+  name        String  @unique
+  slug        String  @unique
   description String?
-  color       String     @default("#6366f1")
-  icon        String     @default("📚")
+  color       String  @default("#6366f1")
+  icon        String  @default("📚")
 
-  parentId    String?
-  parent      Category?  @relation("SubCategory", fields: [parentId], references: [id])
-  children    Category[] @relation("SubCategory")
+  parentId String?
+  parent   Category?  @relation("SubCategory", fields: [parentId], references: [id])
+  children Category[] @relation("SubCategory")
 
-  questions   Question[]
+  questions Question[]
 }
 
 enum QuestionType {
@@ -235,10 +277,10 @@ enum QuestionType {
 }
 
 enum StageType {
-  WAJIB      // semua peserta menjawab soal masing-masing, tidak berebut
-  REBUTAN    // pertama menjawab benar (atau tercepat) yang mendapat poin
-  LEMPARAN   // jika salah, soal otomatis dilempat ke lawan
-  CHALLENGE  // alias rebutan, bisa diberi label berbeda
+  WAJIB // semua peserta menjawab soal masing-masing, tidak berebut
+  REBUTAN // pertama menjawab benar (atau tercepat) yang mendapat poin
+  LEMPARAN // jika salah, soal otomatis dilempat ke lawan
+  CHALLENGE // alias rebutan, bisa diberi label berbeda
 }
 
 enum Difficulty {
@@ -252,8 +294,8 @@ model Question {
   content       String
   imageUrl      String?
   type          QuestionType
-  options       Json?        // string[] — pilihan jawaban
-  correctAnswer String       // "0"-"3" untuk MC, "0"/"1" untuk T/F (index)
+  options       Json? // string[] — pilihan jawaban
+  correctAnswer String // "0"-"3" untuk MC, "0"/"1" untuk T/F (index)
   explanation   String?
   difficulty    Difficulty
   points        Int          @default(1)
@@ -263,33 +305,33 @@ model Question {
   updatedAt     DateTime     @updatedAt
 
   // Counter performa — diperbarui async setiap jawaban masuk
-  timesAnswered Int          @default(0)
-  timesCorrect  Int          @default(0)
+  timesAnswered Int @default(0)
+  timesCorrect  Int @default(0)
 
-  categoryId    String
-  category      Category     @relation(fields: [categoryId], references: [id])
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
 
-  createdById   String
-  createdBy     User         @relation("CreatedQuestions", fields: [createdById], references: [id])
+  createdById String
+  createdBy   User   @relation("CreatedQuestions", fields: [createdById], references: [id])
 
   stageQuestions  StageQuestion[]
   questionAnswers QuestionAnswer[]
 }
 
 model Quiz {
-  id               String        @id @default(cuid())
+  id               String   @id @default(cuid())
   name             String
   description      String?
-  shuffleQuestions Boolean       @default(true)
-  shuffleOptions   Boolean       @default(true)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  shuffleQuestions Boolean  @default(true)
+  shuffleOptions   Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  createdById      String
-  createdBy        User          @relation("CreatedQuizzes", fields: [createdById], references: [id])
+  createdById String
+  createdBy   User   @relation("CreatedQuizzes", fields: [createdById], references: [id])
 
-  stages           QuizStage[]
-  competitions     Competition[]
+  stages       QuizStage[]
+  competitions Competition[]
 }
 
 model QuizStage {
@@ -299,28 +341,28 @@ model QuizStage {
   order           Int
   description     String?
   timePerQuestion Int       @default(30)
-  pointsCorrect   Int       @default(10)   // poin jika menjawab benar
-  pointsWrong     Int       @default(0)    // penalti jika salah (boleh negatif)
-  pointsPass      Int       @default(5)    // poin jika menjawab soal lemparan
+  pointsCorrect   Int       @default(10) // poin jika menjawab benar
+  pointsWrong     Int       @default(0) // penalti jika salah (boleh negatif)
+  pointsPass      Int       @default(5) // poin jika menjawab soal lemparan
   createdAt       DateTime  @default(now())
 
-  quizId          String
-  quiz            Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quizId String
+  quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
-  questions       StageQuestion[]
+  questions StageQuestion[]
 
   @@index([quizId, order])
 }
 
 model StageQuestion {
-  id         String    @id @default(cuid())
-  order      Int
+  id    String @id @default(cuid())
+  order Int
 
-  stageId    String
-  stage      QuizStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  stageId String
+  stage   QuizStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
 
   questionId String
-  question   Question  @relation(fields: [questionId], references: [id])
+  question   Question @relation(fields: [questionId], references: [id])
 
   @@unique([stageId, questionId])
   @@index([stageId, order])
@@ -328,16 +370,16 @@ model StageQuestion {
 
 // Log setiap jawaban pemain — sumber data statistik soal
 model QuestionAnswer {
-  id            String      @id @default(cuid())
-  isCorrect     Boolean
-  timeSpent     Int?        // detik dari soal tampil hingga jawab (dikirim client)
-  answeredAt    DateTime    @default(now())
+  id         String   @id @default(cuid())
+  isCorrect  Boolean
+  timeSpent  Int? // detik dari soal tampil hingga jawab (dikirim client)
+  answeredAt DateTime @default(now())
 
-  questionId    String
-  question      Question    @relation(fields: [questionId], references: [id])
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id])
 
-  userId        String
-  user          User        @relation(fields: [userId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
   competitionId String?
   competition   Competition? @relation(fields: [competitionId], references: [id], onDelete: SetNull)
@@ -369,34 +411,34 @@ enum CompetitionStatus {
 }
 
 model ChatMessage {
-  id            String      @id @default(cuid())
-  content       String
-  createdAt     DateTime    @default(now())
-  deleted       Boolean     @default(false)
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  deleted   Boolean  @default(false)
 
   competitionId String
   competition   Competition @relation(fields: [competitionId], references: [id])
 
-  userId        String
-  user          User        @relation(fields: [userId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
   @@index([competitionId, createdAt])
 }
 
 model Competition {
-  id               String   @id @default(cuid())
-  name             String
-  description      String?
-  posterUrl        String?
-  type             CompetitionType
-  format           CompetitionFormat
-  status           CompetitionStatus @default(PENDING)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  timePerQuestion  Int      @default(30)
+  id              String            @id @default(cuid())
+  name            String
+  description     String?
+  posterUrl       String?
+  type            CompetitionType
+  format          CompetitionFormat
+  status          CompetitionStatus @default(PENDING)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  timePerQuestion Int               @default(30)
 
-  quizId           String?
-  quiz             Quiz?    @relation(fields: [quizId], references: [id], onDelete: SetNull)
+  quizId String?
+  quiz   Quiz?   @relation(fields: [quizId], references: [id], onDelete: SetNull)
 
   registrations   Registration[]
   matches         Match[]
@@ -407,42 +449,41 @@ model Competition {
 }
 
 model Registration {
-  id              String   @id @default(cuid())
-  competitionId   String
-  userId          String?
-  teamId          String?
-  createdAt       DateTime @default(now())
+  id            String   @id @default(cuid())
+  competitionId String
+  userId        String?
+  teamId        String?
+  createdAt     DateTime @default(now())
 
-  competition     Competition @relation(fields: [competitionId], references: [id])
-  user            User?       @relation(fields: [userId], references: [id])
-  team            Team?       @relation(fields: [teamId], references: [id])
-  
-  matchesAsP1     Match[]     @relation("Participant1")
-  matchesAsP2     Match[]     @relation("Participant2")
-  wins            Match[]     @relation("Winner")
-  standing        LeagueStanding?
+  competition Competition @relation(fields: [competitionId], references: [id])
+  user        User?       @relation(fields: [userId], references: [id])
+  team        Team?       @relation(fields: [teamId], references: [id])
+
+  matchesAsP1 Match[]         @relation("Participant1")
+  matchesAsP2 Match[]         @relation("Participant2")
+  wins        Match[]         @relation("Winner")
+  standing    LeagueStanding?
 
   @@unique([competitionId, userId])
   @@unique([competitionId, teamId])
 }
 
 model LeagueStanding {
-  id              String   @id @default(cuid())
-  played          Int      @default(0)
-  wins            Int      @default(0)
-  draws           Int      @default(0)
-  losses          Int      @default(0)
-  points          Int      @default(0)
+  id     String @id @default(cuid())
+  played Int    @default(0)
+  wins   Int    @default(0)
+  draws  Int    @default(0)
+  losses Int    @default(0)
+  points Int    @default(0)
 
-  competitionId   String
-  competition     Competition @relation(fields: [competitionId], references: [id])
-  
-  registrationId  String   @unique
-  registration    Registration @relation(fields: [registrationId], references: [id])
+  competitionId String
+  competition   Competition @relation(fields: [competitionId], references: [id])
+
+  registrationId String       @unique
+  registration   Registration @relation(fields: [registrationId], references: [id])
 
   @@unique([competitionId, registrationId])
 }
-
 
 enum InvitationStatus {
   PENDING
@@ -451,18 +492,18 @@ enum InvitationStatus {
 }
 
 model Invitation {
-  id            String           @id @default(cuid())
-  email         String
-  token         String           @unique @default(cuid())
-  status        InvitationStatus @default(PENDING)
-  expiresAt     DateTime
-  createdAt     DateTime         @default(now())
+  id        String           @id @default(cuid())
+  email     String
+  token     String           @unique @default(cuid())
+  status    InvitationStatus @default(PENDING)
+  expiresAt DateTime
+  createdAt DateTime         @default(now())
 
   competitionId String
-  competition   Competition      @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
 
-  invitedById   String
-  invitedBy     User             @relation("SentInvitations", fields: [invitedById], references: [id])
+  invitedById String
+  invitedBy   User   @relation("SentInvitations", fields: [invitedById], references: [id])
 
   @@index([token])
   @@index([competitionId])
@@ -475,28 +516,26 @@ enum MatchStatus {
 }
 
 model Match {
-  id           String      @id @default(cuid())
-  round        Int
-  status       MatchStatus @default(PENDING)
-  score1       Int?
-  score2       Int?
-  quizRoomId   String?
-  scheduledAt  DateTime?
-  createdAt    DateTime    @default(now())
+  id          String      @id @default(cuid())
+  round       Int
+  status      MatchStatus @default(PENDING)
+  score1      Int?
+  score2      Int?
+  quizRoomId  String?
+  scheduledAt DateTime?
+  createdAt   DateTime    @default(now())
 
   competitionId String
   competition   Competition @relation(fields: [competitionId], references: [id])
 
-  participant1Id  String?
-  participant1    Registration? @relation("Participant1", fields: [participant1Id], references: [id])
+  participant1Id String?
+  participant1   Registration? @relation("Participant1", fields: [participant1Id], references: [id])
 
-  participant2Id  String?
-  participant2    Registration? @relation("Participant2", fields: [participant2Id], references: [id])
+  participant2Id String?
+  participant2   Registration? @relation("Participant2", fields: [participant2Id], references: [id])
 
-  winnerId        String?
-  winner          Registration? @relation("Winner", fields: [winnerId], references: [id])
+  winnerId String?
+  winner   Registration? @relation("Winner", fields: [winnerId], references: [id])
 
   @@unique([participant1Id, participant2Id, competitionId, round])
 }
-
-
