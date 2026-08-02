@@ -171,6 +171,11 @@ export default function Navbar() {
               Feed
             </Link>
           )}
+          {session && (
+            <Link href="/assessments" className={navLink}>
+              Ujian
+            </Link>
+          )}
           {session?.user?.role === 'ADMIN' && (
             <Link
               href="/admin"
