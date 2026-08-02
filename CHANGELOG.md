@@ -9,6 +9,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ### Ditambahkan
 
+- **Sekolah Fase 1 — Lomba Antar Kelas**: model `School` dan `Kelas` (julukan/`nickname` terpisah dari nama resmi), CRUD admin lengkap dengan panel "Kelola Siswa" (assign/unassign roster real-time), dan pembuatan tim otomatis dari roster kelas saat admin membuat kompetisi tipe Tim (`pages/api/teams/create.ts`, checklist kelas di `NewCompetitionForm`). 35 test baru.
+- **Sekolah Fase 2 Milestone 1 — Ujian Async Individual**: mesin ujian/asesmen (pretest, posttest, ujian harian, ujian akhir semester) yang berjalan async per siswa dalam jendela waktu yang ditentukan admin — terpisah dari mesin kuis real-time Socket.io yang ada (lihat catatan Milestone 2 di `ROADMAP.md`). Mencakup model `Assessment`/`AssessmentKelas`/`AssessmentQuestion`/`AssessmentAttempt`/`AssessmentAnswer`/`AntiCheatEvent`, enforcement waktu di server (bukan hanya timer kosmetik di client), anti-cheat (deteksi tab-switch/blur, blokir copy-paste, log event untuk direview guru), admin builder ujian (picker soal, target kelas, publish, rekap nilai, ekspor Excel), dan halaman pengerjaan ujian untuk siswa dengan autosave. 4 file test baru (231 test lulus total). Ekspor PDF dan grading soal Isian Singkat sengaja ditunda — lihat `ROADMAP.md`.
 - **Skrip seed data** (`prisma/seed.ts`, `npx prisma db seed`) — mengisi ~120 user, 27 tim, 15 kategori, 240 soal, 15 paket kuis, dan 36 kompetisi (lengkap dengan registrasi, bracket/round-robin, standing, chat, undangan, notifikasi, follow, activity feed, quiz result) untuk simulasi & pengujian fitur; konten soal/deskripsi pakai template Bahasa Indonesia terlokalisasi. Dev dependency baru: `tsx`, `@faker-js/faker`.
 
 ### Diperbaiki
