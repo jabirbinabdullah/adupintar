@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { CompetitionFormat, CompetitionType } from '@prisma/client'
+import {
+  CompetitionFormat,
+  CompetitionType,
+  AssessmentType,
+  AntiCheatEventType,
+} from '@prisma/client'
 
 // --- Auth ---
 
@@ -127,6 +132,89 @@ export const updateCompetitionSchema = z.object({
 
 export type UpdateCompetitionInput = z.infer<typeof updateCompetitionSchema>
 
+// --- Asesmen / Ujian ---
+
+const assessmentWindowRefine = <T extends { windowStart: Date; windowEnd: Date }>(
+  schema: z.ZodType<T>
+) =>
+  schema.refine((data) => data.windowStart < data.windowEnd, {
+    message: 'Waktu mulai jendela ujian harus sebelum waktu selesai',
+    path: ['windowEnd'],
+  })
+
+export const createAssessmentSchema = assessmentWindowRefine(
+  z.object({
+    title: z.string().min(3, 'Judul minimal 3 karakter').max(150, 'Judul maksimal 150 karakter'),
+    description: z.string().max(500, 'Deskripsi maksimal 500 karakter').optional(),
+    type: z.nativeEnum(AssessmentType, { error: () => ({ message: 'Tipe ujian tidak valid' }) }),
+    windowStart: z.coerce.date(),
+    windowEnd: z.coerce.date(),
+    durationMinutes: z
+      .number()
+      .int()
+      .min(1, 'Durasi minimal 1 menit')
+      .max(300, 'Durasi maksimal 300 menit'),
+  })
+)
+
+export const updateAssessmentSchema = z.object({
+  title: z
+    .string()
+    .min(3, 'Judul minimal 3 karakter')
+    .max(150, 'Judul maksimal 150 karakter')
+    .optional(),
+  description: z.string().max(500, 'Deskripsi maksimal 500 karakter').optional().nullable(),
+  type: z
+    .nativeEnum(AssessmentType, { error: () => ({ message: 'Tipe ujian tidak valid' }) })
+    .optional(),
+  windowStart: z.coerce.date().optional(),
+  windowEnd: z.coerce.date().optional(),
+  durationMinutes: z
+    .number()
+    .int()
+    .min(1, 'Durasi minimal 1 menit')
+    .max(300, 'Durasi maksimal 300 menit')
+    .optional(),
+  shuffleQuestions: z.boolean().optional(),
+  shuffleOptions: z.boolean().optional(),
+  blockCopyPaste: z.boolean().optional(),
+  detectTabSwitch: z.boolean().optional(),
+})
+
+export const assignAssessmentKelasSchema = z.object({
+  kelasIds: z.array(z.string().min(1)).min(1, 'Pilih minimal 1 kelas'),
+})
+
+export const assignAssessmentQuestionsSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        questionId: z.string().min(1),
+        points: z.number().int().min(1).max(100).optional().nullable(),
+      })
+    )
+    .min(1, 'Pilih minimal 1 soal'),
+})
+
+export const submitAnswerSchema = z.object({
+  answer: z.string().min(1, 'Jawaban tidak boleh kosong').max(500, 'Jawaban maksimal 500 karakter'),
+})
+
+export const reportCheatEventsSchema = z.object({
+  events: z
+    .array(
+      z.object({
+        type: z.nativeEnum(AntiCheatEventType, {
+          error: () => ({ message: 'Tipe event tidak valid' }),
+        }),
+        occurredAt: z.coerce.date(),
+        meta: z.record(z.string(), z.unknown()).optional(),
+      })
+    )
+    .min(1, 'Minimal 1 event')
+    .max(50, 'Maksimal 50 event per batch'),
+})
+
 // --- Chat ---
 
 export const sendChatMessageSchema = z.object({
@@ -164,3 +252,9 @@ export type CreateKelasInput = z.infer<typeof createKelasSchema>
 export type UpdateKelasInput = z.infer<typeof updateKelasSchema>
 export type AssignKelasStudentsInput = z.infer<typeof assignKelasStudentsSchema>
 export type CreateCompetitionInput = z.infer<typeof createCompetitionSchema>
+export type CreateAssessmentInput = z.infer<typeof createAssessmentSchema>
+export type UpdateAssessmentInput = z.infer<typeof updateAssessmentSchema>
+export type AssignAssessmentKelasInput = z.infer<typeof assignAssessmentKelasSchema>
+export type AssignAssessmentQuestionsInput = z.infer<typeof assignAssessmentQuestionsSchema>
+export type SubmitAnswerInput = z.infer<typeof submitAnswerSchema>
+export type ReportCheatEventsInput = z.infer<typeof reportCheatEventsSchema>

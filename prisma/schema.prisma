@@ -29,8 +29,8 @@ model User {
   avatarUrl String?
   banned    Boolean @default(false)
 
-  kelasId   String?
-  kelas     Kelas?   @relation(fields: [kelasId], references: [id])
+  kelasId String?
+  kelas   Kelas?  @relation(fields: [kelasId], references: [id])
 
   registrations     Registration[]
   notifications     Notification[]
@@ -49,6 +49,9 @@ model User {
   xp                UserXp?
   xpLogs            XpLog[]
   streak            Streak?
+
+  createdAssessments Assessment[]        @relation("CreatedAssessments")
+  assessmentAttempts AssessmentAttempt[] @relation("AssessmentAttempts")
 
   @@index([kelasId])
 }
@@ -143,6 +146,7 @@ enum NotificationType {
   MATCH_SCHEDULED
   MATCH_FINISHED
   STREAK_REMINDER
+  ASSESSMENT_PUBLISHED
 }
 
 model Notification {
@@ -238,16 +242,18 @@ model School {
 
 model Kelas {
   id         String   @id @default(cuid())
-  name       String   // nama resmi, mis. "12-IPS-1"
-  nickname   String?  // julukan gaul, mis. "Social Squad 26"
+  name       String // nama resmi, mis. "12-IPS-1"
+  nickname   String? // julukan gaul, mis. "Social Squad 26"
   gradeLevel Int
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  schoolId   String
-  school     School   @relation(fields: [schoolId], references: [id])
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id])
 
-  students   User[]
+  students User[]
+
+  assessmentTargets AssessmentKelas[]
 
   @@unique([schoolId, name])
   @@index([schoolId])
@@ -316,6 +322,9 @@ model Question {
 
   stageQuestions  StageQuestion[]
   questionAnswers QuestionAnswer[]
+
+  assessmentQuestions AssessmentQuestion[]
+  assessmentAnswers   AssessmentAnswer[]   @relation("AssessmentAnswers")
 }
 
 model Quiz {
@@ -538,4 +547,143 @@ model Match {
   winner   Registration? @relation("Winner", fields: [winnerId], references: [id])
 
   @@unique([participant1Id, participant2Id, competitionId, round])
+}
+
+// ─── Asesmen / Ujian (Fase 2, Milestone 1 — mode async individual) ───────────
+
+enum AssessmentType {
+  PRETEST
+  POSTTEST
+  HARIAN
+  AKHIR_SEMESTER
+}
+
+enum AssessmentStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+}
+
+enum AntiCheatEventType {
+  TAB_SWITCH
+  WINDOW_BLUR
+  COPY_ATTEMPT
+  PASTE_ATTEMPT
+}
+
+model Assessment {
+  id          String           @id @default(cuid())
+  title       String
+  description String?
+  type        AssessmentType
+  status      AssessmentStatus @default(DRAFT)
+
+  windowStart     DateTime
+  windowEnd       DateTime
+  durationMinutes Int
+
+  shuffleQuestions Boolean @default(true)
+  shuffleOptions   Boolean @default(true)
+  blockCopyPaste   Boolean @default(true)
+  detectTabSwitch  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdById String
+  createdBy   User   @relation("CreatedAssessments", fields: [createdById], references: [id])
+
+  questions AssessmentQuestion[]
+  targets   AssessmentKelas[]
+  attempts  AssessmentAttempt[]
+
+  @@index([status])
+  @@index([windowStart, windowEnd])
+}
+
+model AssessmentKelas {
+  id           String     @id @default(cuid())
+  assessmentId String
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  kelasId String
+  kelas   Kelas  @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+
+  @@unique([assessmentId, kelasId])
+  @@index([kelasId])
+}
+
+model AssessmentQuestion {
+  id     String @id @default(cuid())
+  order  Int
+  points Int? // override Question.points; null = pakai Question.points
+
+  assessmentId String
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id])
+
+  @@unique([assessmentId, questionId])
+  @@index([assessmentId, order])
+}
+
+model AssessmentAttempt {
+  id     String        @id @default(cuid())
+  status AttemptStatus @default(IN_PROGRESS)
+
+  startedAt   DateTime  @default(now())
+  expiresAt   DateTime // startedAt + assessment.durationMinutes, dihitung sekali saat attempt dibuat
+  submittedAt DateTime?
+  score       Int?
+
+  assessmentId String
+  assessment   Assessment @relation(fields: [assessmentId], references: [id])
+
+  userId String
+  user   User   @relation("AssessmentAttempts", fields: [userId], references: [id])
+
+  answers     AssessmentAnswer[]
+  cheatEvents AntiCheatEvent[]
+
+  @@unique([assessmentId, userId])
+  @@index([assessmentId])
+  @@index([userId])
+  @@index([status])
+}
+
+model AssessmentAnswer {
+  id            String    @id @default(cuid())
+  answer        String?
+  isCorrect     Boolean?
+  pointsAwarded Int?
+  answeredAt    DateTime?
+
+  attemptId String
+  attempt   AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  questionId String
+  question   Question @relation("AssessmentAnswers", fields: [questionId], references: [id])
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+model AntiCheatEvent {
+  id         String             @id @default(cuid())
+  type       AntiCheatEventType
+  occurredAt DateTime           @default(now())
+  meta       Json?
+
+  attemptId String
+  attempt   AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
+  @@index([type])
 }

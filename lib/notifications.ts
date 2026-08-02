@@ -8,6 +8,7 @@ const NOTIFICATION_TITLES: Record<NotificationType, string> = {
   MATCH_SCHEDULED: 'Pertandingan Dijadwalkan',
   MATCH_FINISHED: 'Pertandingan Selesai',
   STREAK_REMINDER: 'Streak Kamu Hampir Hilang',
+  ASSESSMENT_PUBLISHED: 'Ujian Baru Tersedia',
 }
 
 export async function createNotifications(

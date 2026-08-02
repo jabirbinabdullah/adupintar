@@ -98,6 +98,12 @@ export default async function AdminDashboardPage() {
             Paket Kuis
           </Link>
           <Link
+            href="/admin/assessments"
+            className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
+          >
+            Ujian
+          </Link>
+          <Link
             href="/admin/questions"
             className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
           >
@@ -184,6 +190,14 @@ export default async function AdminDashboardPage() {
           <div className="text-2xl mb-2">👥</div>
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">User</h3>
           <p className="text-xs text-gray-400 mt-0.5">Filter, ban, reset password</p>
+        </Link>
+        <Link
+          href="/admin/assessments"
+          className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
+        >
+          <div className="text-2xl mb-2">📄</div>
+          <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">Ujian</h3>
+          <p className="text-xs text-gray-400 mt-0.5">Buat & kelola ujian/asesmen</p>
         </Link>
       </div>
     </NavbarWrapper>

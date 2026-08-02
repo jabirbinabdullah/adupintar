@@ -307,6 +307,57 @@ Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hil
 
 ---
 
+## Sekolah — Adu Pintar Versi Sekolah
+
+**Tujuan:** Perluas Adu Pintar dari kompetisi umum menjadi platform lomba & asesmen internal sekolah, dibangun di atas mesin kompetisi/kuis yang sudah ada (bukan fork terpisah).
+
+> **Catatan penamaan:** "Fase 1"/"Fase 2" di sini adalah urutan internal inisiatif Sekolah, **terpisah** dari Fase 1–8 di atas (yang mengacu ke roadmap platform umum). Jangan disamakan.
+
+### Sekolah — Fase 1: Lomba Antar Kelas
+
+**Tujuan:** Fondasi hierarki Sekolah → Kelas, dipakai untuk class meeting (lomba antar kelas dalam satu sekolah) sebelum masuk ke asesmen.
+
+- [x] Model `School` dan `Kelas` (`nickname` terpisah dari `name` resmi, `gradeLevel`, relasi ke `User.kelasId`)
+- [x] CRUD admin `School`/`Kelas` + panel "Kelola Siswa" (assign/unassign roster real-time)
+- [x] `pages/api/teams/create.ts`: buat tim otomatis dari roster kelas (nama tim default ke `nickname`, leader otomatis)
+- [x] `NewCompetitionForm`: checklist kelas saat Tipe Kompetisi = Tim → tim otomatis terbuat dari roster
+- [x] 35 test baru; verifikasi end-to-end via browser (buat sekolah → kelas → kelola siswa → checklist di form kompetisi)
+
+**Status:** ✅ Selesai (1 Agu 2026) — merge ke `master`.
+
+### Sekolah — Fase 2: Asesmen (Ujian)
+
+**Tujuan:** Lapisan ujian/asesmen (pretest, posttest, ujian harian, ujian akhir semester) di atas hierarki Sekolah/Kelas Fase 1.
+
+Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk kebutuhan ujian ketat (timer kosmetik di client, tidak ada validasi host di server, bug resolusi `quizId` di jalur tournament) — sehingga dipecah jadi dua milestone: mode async dulu (tidak bergantung pada mesin itu), lalu mode live setelah mesin itu diperkuat.
+
+#### Milestone 1 — Ujian Async Individual
+
+- [x] Model `Assessment`/`AssessmentKelas`/`AssessmentQuestion`/`AssessmentAttempt`/`AssessmentAnswer`/`AntiCheatEvent` — satu attempt per siswa dikunci lewat unique constraint DB, `expiresAt` dihitung sekali saat attempt dibuat
+- [x] Enforcement waktu di server (bukan cuma client) — tiap request tulis mengecek ulang `expiresAt`, attempt yang ditinggal difinalisasi via lazy sweep saat rekap dibuka
+- [x] Anti-cheat: deteksi tab-switch/blur, blokir copy-paste, event di-batch & di-review guru per attempt
+- [x] Admin: CRUD ujian, picker soal (PG/Benar-Salah), target kelas, publish (+ notifikasi), rekap nilai, ekspor Excel
+- [x] Siswa: daftar ujian per kelas, halaman info, halaman pengerjaan dengan timer & autosave
+- [x] 4 file test baru (231 test lulus total); verifikasi end-to-end via browser — termasuk menemukan & memperbaiki bug layout picker soal (panel tidak scroll internal)
+
+**Status:** ✅ Selesai (2 Agu 2026) — di branch `claude/fase2-ujian-async`, belum di-merge.
+
+**Ditunda dari Milestone 1 (keputusan sadar, bukan gap):**
+
+- [ ] Ekspor PDF rekap nilai — belum ada library PDF sama sekali di codebase ini; ditunda sampai ada keputusan pilihan library
+- [ ] Grading soal tipe Isian Singkat (`SHORT_ANSWER`) — butuh alur grading manual guru yang belum dirancang; untuk sekarang picker soal ujian dibatasi ke Pilihan Ganda & Benar/Salah saja
+
+#### Milestone 2 — Ujian Live (belum dikerjakan)
+
+- [ ] Perbaiki bug resolusi `quizId` di jalur tournament quiz (`pages/api/socket.ts`) — saat ini quizId yang dipakai sebenarnya adalah `Match.id`, bukan `Quiz.id` asli
+- [ ] Server-side timer enforcement di mesin Socket.io (saat ini timer murni kosmetik di client, host manual klik "berikutnya")
+- [ ] Host-authority enforcement di server (saat ini semua event `start-quiz`/`next-question` tidak divalidasi siapa host-nya)
+- [ ] Setelah mesin diperkuat: sambungkan mode Live ke `Assessment` sebagai alternatif mode async Milestone 1
+
+**Status:** 📋 Direncanakan, belum dimulai.
+
+---
+
 ---
 
 ## Keputusan Router
@@ -383,3 +434,6 @@ di Fase 8.4. Fase 8 (8.1–8.3) bisa dikerjakan item per item; 8.4 menunggu kepu
 | 8    | AI & personalisasi lanjutan                         | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |
+| —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                    |
+| —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai (2 Agu 2026), belum merge       |
+| —    | **Sekolah** Fase 2 M2 — Ujian Live                  | 📋 Direncanakan, belum dimulai             |
