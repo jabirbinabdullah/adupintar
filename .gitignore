@@ -30,3 +30,9 @@ coverage/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Claude Code — personal per-machine overrides (jangan disamakan antar PC)
+.claude/settings.local.json
+
+# Artefak Windows/WSL (muncul saat file di-copy dari Downloads ke WSL mount)
+*:Zone.Identifier
