@@ -259,6 +259,7 @@ Terinspirasi dari mekanik Duolingo — streak (loss-aversion) terbukti menaikkan
 - [ ] Komponen UI: `LeagueTable`, `AchievementGrid` — integrasi ke `app/profile/` dan `app/leaderboard/`
 - [ ] API routes liga/achievement sesuai kebutuhan (`pages/api/gamification/leagues.ts`, `.../achievements.ts`)
 - [ ] Broadcast hasil liga mingguan via Socket.io
+- [ ] Opsi "streak wager" — user bisa mempertaruhkan sejumlah kecil XP saat streak terancam hilang, reuse model `Streak` yang sudah ada (ditambahkan dari riset benchmarking 13 Agu 2026: mekanik serupa di Duolingo berkorelasi dengan +14% retensi hari-14)
 
 ### 8.2 AI & Personalisasi Lanjutan
 
@@ -279,6 +280,7 @@ Terinspirasi dari Sporcle — library besar + konten komunitas jadi motor pertum
 - [ ] Halaman discovery publik: `app/quiz/discover/` — filter kategori, sort populer/rating/terbaru
 - [ ] Moderasi: admin bisa unpublish/flag kuis publik (reuse pola moderasi chat kompetisi di Fase 5.2)
 - [ ] Rate limit submit rating (reuse `lib/rateLimit.ts`)
+- [ ] Kurasi manual ("Pilihan Editor") sebagai jalur discovery tambahan di luar sort algoritmik populer/rating/terbaru (ditambahkan dari riset benchmarking 13 Agu 2026: Sporcle menghindari masalah "rekomendasi kurang nyambung" dengan menggabungkan kurasi manual + algoritmik, bukan algoritmik saja)
 
 ### 8.4 Monetisasi Freemium Hybrid (Revisi 7.3)
 
@@ -288,6 +290,22 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 - [ ] Entry fee per-kompetisi tetap tersedia sebagai opsi tambahan (bukan wajib) via Midtrans, khusus kompetisi berhadiah — melanjutkan rencana 7.3 awal sebagai pelengkap, bukan satu-satunya jalur monetisasi
 - [ ] Model baru: `Subscription` (userId/teamId, plan, status, periodEnd)
 - [ ] **Catatan:** item ini perubahan strategi — belum ada keputusan bisnis final soal harga/tier, jadi belum masuk sprint implementasi.
+
+### 8.5 Mode Gameplay Asinkron (Solo & Duel)
+
+**Tujuan:** Tutup gap terbesar dari riset benchmarking web vs mobile (13 Agu 2026) — kuis Adu Pintar untuk user umum saat ini 100% live/sinkron via Socket.io (mode async cuma ada di modul Sekolah/Asesmen), sementara hampir semua kompetitor sejenis (Quizizz, Blooket, Duolingo, Trivia Crack) punya jalur bermain tanpa perlu pemain lain online bersamaan.
+
+- [ ] Mode kuis solo/self-paced: reuse bank soal & model `Quiz` yang sudah ada, jalan tanpa room Socket.io — user bisa mulai kapan saja
+- [ ] Mode duel asinkron 1v1: giliran bergantian, didorong via push notification (reuse `lib/webPush.ts`/`lib/notifications.ts` dari Fase 7.1)
+- [ ] Integrasi ke sistem XP/streak yang sudah ada (Fase 8.1) — pengalaman poin tetap konsisten lintas mode
+
+### 8.6 Distribusi Mobile — Penyempurnaan PWA
+
+**Tujuan:** Perkecil gap opt-in push & re-engagement PWA vs native tanpa perlu pindah ke app native, berdasarkan riset PWA vs native 2026 dari benchmarking 13 Agu 2026.
+
+- [ ] Tunda permintaan izin push notification sampai setelah momen bernilai (mis. user selesai kuis/kompetisi pertama), bukan langsung saat register
+- [ ] Prompt "add to home screen" yang muncul di momen bernilai (mis. setelah menang match pertama), bukan di landing page
+- [ ] Definisikan trigger eksplisit kapan strategi native dievaluasi ulang (mis. ambang user aktif mobile, atau kebutuhan opt-in push yang PWA tidak bisa penuhi) — melengkapi trigger teknis Socket.io yang sudah dicatat di [Keputusan Router](#keputusan-router)
 
 ### Dasar Riset Fase 8
 
@@ -302,11 +320,27 @@ Temuan kajian kompetitor yang mendasari prioritas di atas:
 | Sporcle (masih bertahan) | Sukses jangka panjang lewat library besar & konten buatan komunitas                      |
 | Riset monetisasi edtech  | Model hybrid (freemium + subscription) lebih tahan lama dibanding single-channel di 2026 |
 
+### Pembaruan Riset — Fokus Web vs Mobile (13 Agu 2026)
+
+Kajian lanjutan yang secara eksplisit membedah pengalaman web vs mobile (Kahoot, Quizizz, Blooket, Trivia Crack, HQ Trivia, Duolingo, Sporcle, Challonge/Toornament, plus tren lockdown browser untuk asesmen). Hasil lengkap ada di artifact benchmarking sesi ini; ringkasan temuan yang masuk roadmap:
+
+| Temuan                                                                                           | Masuk ke item roadmap                     |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| Quizizz/Blooket/Duolingo/Trivia Crack semua punya mode self-paced/asinkron; Adu Pintar 100% live | 8.5 (baru)                                |
+| Duolingo "streak wager" berkorelasi +14% retensi hari-14                                         | 8.1 slice 2 (tambahan)                    |
+| Sporcle: kurasi manual + algoritmik menghindari rekomendasi kurang nyambung                      | 8.3 (tambahan)                            |
+| Challonge/Toornament sama-sama lemah di pengelolaan bracket dari HP (mobile-first admin)         | Dipertimbangkan → turnamen (catatan baru) |
+| PWA opt-in push 10–15% lebih rendah dari native; install ke home screen berkorelasi dg DAU       | 8.6 (baru)                                |
+| Tren lockdown browser 2026 bergeser ke anti-cheat privasi edge-first                             | Sekolah Fase 2 M2 (tambahan)              |
+
 ### Dipertimbangkan, Belum Diprioritaskan
 
 Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hilang untuk evaluasi Fase 9+):
 
 - **Format turnamen lanjutan (Swiss/double-elimination) + fair-play/anti-cheat** — Challonge/Toornament menunjukkan format bracket lanjutan & auto-scheduling jadi pembeda platform kompetisi serius; deteksi tab-switch/focus-loss relevan untuk kompetisi berhadiah. Layak dievaluasi lagi mengingat Adu Pintar fokus ke kompetisi tim, bukan cuma kuis kasual.
+
+  > **Catatan (13 Agu 2026):** Riset benchmarking lanjutan menemukan Challonge dan Toornament — pemain besar di kategori tournament tool — sama-sama lemah di pengelolaan bracket dari HP (mobile-first admin tooling), bukan di format itu sendiri. Ini celah kompetitif yang lebih realistis diisi lebih dulu dibanding Swiss/double-elimination, kalau item ini dievaluasi ulang di Fase 9+.
+
 - **i18n / multi-bahasa** — ditunda karena target pasar masih domestik Indonesia; investasi arsitektur (routing, konten DB) baru sepadan kalau ada rencana ekspansi regional.
 
 ---
@@ -357,6 +391,7 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 - [ ] Server-side timer enforcement di mesin Socket.io (saat ini timer murni kosmetik di client, host manual klik "berikutnya")
 - [ ] Host-authority enforcement di server (saat ini semua event `start-quiz`/`next-question` tidak divalidasi siapa host-nya)
 - [ ] Setelah mesin diperkuat: sambungkan mode Live ke `Assessment` sebagai alternatif mode async Milestone 1
+- [ ] Prinsip privasi edge-first untuk anti-cheat: proses sinyal deteksi di client, kirim hanya event/flag teragregasi ke server (bukan data mentah) — selaras arah industri lockdown browser 2026, memperkuat pola batching event yang sudah ada di Milestone 1 (ditambahkan dari riset benchmarking 13 Agu 2026)
 
 **Status:** 📋 Direncanakan, belum dimulai.
 
@@ -405,7 +440,7 @@ Fase 1 (Fondasi)  →  Fase 2 (Arsitektur)  →  Fase 3 (Fitur)  →  Fase 4 (Po
 
 Selesaikan Fase 1 sepenuhnya sebelum masuk Fase 2. Fase 3 bisa dikerjakan item per item tanpa urutan ketat.
 Fase 4–6 bisa dikerjakan per item sesuai prioritas. Fase 7 (7.1–7.2) sudah selesai; 7.3 (monetisasi) direvisi
-di Fase 8.4. Fase 8 (8.1–8.3) bisa dikerjakan item per item; 8.4 menunggu keputusan bisnis soal harga/tier.
+di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 menunggu keputusan bisnis soal harga/tier.
 
 ---
 
@@ -441,6 +476,8 @@ di Fase 8.4. Fase 8 (8.1–8.3) bisa dikerjakan item per item; 8.4 menunggu kepu
 | 8    | AI & personalisasi lanjutan                         | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |
+| 8    | Mode gameplay asinkron (solo & duel)                | 📋 Direncanakan (13 Agu 2026)              |
+| 8    | Distribusi mobile — penyempurnaan PWA               | 📋 Direncanakan (13 Agu 2026)              |
 | —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                    |
 | —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)            |
 | —    | **Sekolah** Fase 2 M2 — Ujian Live                  | 📋 Direncanakan, belum dimulai             |
