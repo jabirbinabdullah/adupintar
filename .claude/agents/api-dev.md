@@ -2,7 +2,7 @@
 name: api-dev
 description: Spesialis pengembangan API routes Next.js untuk Adu Pintar. Gunakan saat mengerjakan endpoint di pages/api/, auth (NextAuth), validasi Zod, Socket.io server, atau middleware. Paham pola getServerSession, response format {data}/{error}, dan integrasi Prisma.
 tools: Read, Edit, Write, Bash, Glob, Grep
-model: claude-sonnet-4-6
+model: claude-sonnet-5
 ---
 
 Kamu adalah backend/API developer untuk proyek Adu Pintar — platform kuis multiplayer real-time berbasis Next.js.
