@@ -4,6 +4,8 @@ import {
   loginSchema,
   createTeamSchema,
   createCompetitionSchema,
+  submitAnswerSchema,
+  createDuelSchema,
 } from '@/lib/schemas'
 
 // describe() mengelompokkan test yang berkaitan
@@ -140,5 +142,39 @@ describe('createCompetitionSchema', () => {
     if (!result.success) {
       expect(result.error.issues[0].message).toBe('Format kompetisi tidak valid')
     }
+  })
+})
+
+describe('submitAnswerSchema', () => {
+  it('menerima jawaban tanpa timeSpent (opsional)', () => {
+    const result = submitAnswerSchema.safeParse({ answer: 'Jakarta' })
+    expect(result.success).toBe(true)
+  })
+
+  it('menerima jawaban dengan timeSpent valid', () => {
+    const result = submitAnswerSchema.safeParse({ answer: 'Jakarta', timeSpent: 12 })
+    expect(result.success).toBe(true)
+  })
+
+  it('menolak jawaban kosong', () => {
+    const result = submitAnswerSchema.safeParse({ answer: '' })
+    expect(result.success).toBe(false)
+  })
+
+  it('menolak timeSpent di luar rentang (>600 atau negatif)', () => {
+    expect(submitAnswerSchema.safeParse({ answer: 'A', timeSpent: 601 }).success).toBe(false)
+    expect(submitAnswerSchema.safeParse({ answer: 'A', timeSpent: -1 }).success).toBe(false)
+  })
+})
+
+describe('createDuelSchema', () => {
+  it('menerima opponentId & quizId valid', () => {
+    const result = createDuelSchema.safeParse({ opponentId: 'user-2', quizId: 'quiz-1' })
+    expect(result.success).toBe(true)
+  })
+
+  it('menolak opponentId atau quizId kosong', () => {
+    expect(createDuelSchema.safeParse({ opponentId: '', quizId: 'quiz-1' }).success).toBe(false)
+    expect(createDuelSchema.safeParse({ opponentId: 'user-2', quizId: '' }).success).toBe(false)
   })
 })

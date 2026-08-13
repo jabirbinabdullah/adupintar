@@ -198,6 +198,7 @@ export const assignAssessmentQuestionsSchema = z.object({
 
 export const submitAnswerSchema = z.object({
   answer: z.string().min(1, 'Jawaban tidak boleh kosong').max(500, 'Jawaban maksimal 500 karakter'),
+  timeSpent: z.number().positive().max(600).optional(),
 })
 
 export const reportCheatEventsSchema = z.object({
@@ -214,6 +215,15 @@ export const reportCheatEventsSchema = z.object({
     .min(1, 'Minimal 1 event')
     .max(50, 'Maksimal 50 event per batch'),
 })
+
+// --- Duel (Fase 8.5) ---
+
+export const createDuelSchema = z.object({
+  opponentId: z.string().min(1, 'Lawan tidak valid'),
+  quizId: z.string().min(1, 'Kuis tidak valid'),
+})
+
+export type CreateDuelInput = z.infer<typeof createDuelSchema>
 
 // --- Chat ---
 

@@ -295,9 +295,17 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 
 **Tujuan:** Tutup gap terbesar dari riset benchmarking web vs mobile (13 Agu 2026) — kuis Adu Pintar untuk user umum saat ini 100% live/sinkron via Socket.io (mode async cuma ada di modul Sekolah/Asesmen), sementara hampir semua kompetitor sejenis (Quizizz, Blooket, Duolingo, Trivia Crack) punya jalur bermain tanpa perlu pemain lain online bersamaan.
 
-- [ ] Mode kuis solo/self-paced: reuse bank soal & model `Quiz` yang sudah ada, jalan tanpa room Socket.io — user bisa mulai kapan saja
-- [ ] Mode duel asinkron 1v1: giliran bergantian, didorong via push notification (reuse `lib/webPush.ts`/`lib/notifications.ts` dari Fase 7.1)
-- [ ] Integrasi ke sistem XP/streak yang sudah ada (Fase 8.1) — pengalaman poin tetap konsisten lintas mode
+- [x] Mode kuis solo/self-paced: reuse bank soal & model `Quiz` yang sudah ada, jalan tanpa room Socket.io — user bisa mulai kapan saja
+- [x] Mode duel asinkron 1v1: giliran bergantian, didorong via push notification (reuse `lib/webPush.ts`/`lib/notifications.ts` dari Fase 7.1)
+- [x] Integrasi ke sistem XP/streak yang sudah ada (Fase 8.1) — pengalaman poin tetap konsisten lintas mode
+
+**Status:** ✅ Selesai (13 Agu 2026).
+
+- Model baru: `QuizAttempt`/`QuizAttemptAnswer` (satu attempt = satu giliran, question order & option order diacak deterministik per-attempt lewat seeded shuffle, jadi stabil kalau di-refresh tanpa perlu disimpan ke DB), `Duel` (challenger/opponent/quizId/status/winnerId). Constraint `@@unique([userId, quizId, duelId])` di `QuizAttempt` mencegah race dua attempt dibuat bersamaan untuk giliran duel yang sama (ditemukan & diperbaiki saat verifikasi end-to-end — Postgres menganggap tiap NULL berbeda di unique index, jadi tidak membatasi replay solo).
+- Ekstraksi `lib/quizEngine.ts` (soal/shuffle/grading, dipakai bersama live Socket.io & solo/duel) dan `lib/quizCompletion.ts` (urutan "kuis selesai" — QuizResult + ActivityFeed + XP + streak — sama persis untuk live/solo/duel lewat `QuizResultSource`) dari `pages/api/socket.ts`, supaya XP/streak konsisten lintas mode tanpa fork logic. Live-mode behavior diverifikasi tidak berubah lewat regression test + replay manual sebelum lanjut ke fitur baru.
+- Duel = dua `QuizAttempt` yang ditautkan lewat `duelId`, dimainkan berurutan (bukan real-time per-soal) — cocok dengan Follow yang sudah ada (syarat saling follow untuk menantang) dan `createNotifications` (tantangan/giliran/hasil, push + in-app).
+- UI baru: `app/solo/**` (`SoloRunner` client component, tanpa `useSocket`), `app/duel/**` (inbox, tantang teman, detail, halaman main — reuse `SoloRunner` yang sama untuk giliran duel).
+- Diverifikasi end-to-end lewat browser (dua sesi user terpisah untuk duel): tantang → terima → main gantian → hasil skor & pemenang terhitung benar; solo: mulai → jawab → selesai → skor/XP/streak tersimpan, resume setelah refresh berfungsi.
 
 ### 8.6 Distribusi Mobile — Penyempurnaan PWA
 
@@ -476,7 +484,7 @@ di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 me
 | 8    | AI & personalisasi lanjutan                         | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |
-| 8    | Mode gameplay asinkron (solo & duel)                | 📋 Direncanakan (13 Agu 2026)              |
+| 8    | Mode gameplay asinkron (solo & duel)                | ✅ Selesai (13 Agu 2026)                   |
 | 8    | Distribusi mobile — penyempurnaan PWA               | 📋 Direncanakan (13 Agu 2026)              |
 | —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                    |
 | —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)            |

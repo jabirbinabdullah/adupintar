@@ -53,6 +53,10 @@ model User {
   createdAssessments Assessment[]        @relation("CreatedAssessments")
   assessmentAttempts AssessmentAttempt[] @relation("AssessmentAttempts")
 
+  quizAttempts      QuizAttempt[] @relation("QuizAttempts")
+  duelsAsChallenger Duel[]        @relation("DuelChallenger")
+  duelsAsOpponent   Duel[]        @relation("DuelOpponent")
+
   @@index([kelasId])
 }
 
@@ -129,11 +133,18 @@ model ActivityFeed {
   @@index([actorId])
 }
 
+enum QuizResultSource {
+  LIVE
+  SOLO
+  DUEL
+}
+
 model QuizResult {
-  id       String   @id @default(cuid())
+  id       String            @id @default(cuid())
   quizId   String
   score    Int
-  playedAt DateTime @default(now())
+  playedAt DateTime          @default(now())
+  source   QuizResultSource?
 
   userId String
   user   User   @relation(fields: [userId], references: [id])
@@ -147,6 +158,10 @@ enum NotificationType {
   MATCH_FINISHED
   STREAK_REMINDER
   ASSESSMENT_PUBLISHED
+  DUEL_CHALLENGED
+  DUEL_DECLINED
+  DUEL_YOUR_TURN
+  DUEL_FINISHED
 }
 
 model Notification {
@@ -325,6 +340,8 @@ model Question {
 
   assessmentQuestions AssessmentQuestion[]
   assessmentAnswers   AssessmentAnswer[]   @relation("AssessmentAnswers")
+
+  quizAttemptAnswers QuizAttemptAnswer[] @relation("QuizAttemptAnswers")
 }
 
 model Quiz {
@@ -341,6 +358,8 @@ model Quiz {
 
   stages       QuizStage[]
   competitions Competition[]
+  attempts     QuizAttempt[]
+  duels        Duel[]
 }
 
 model QuizStage {
@@ -397,6 +416,93 @@ model QuestionAnswer {
   @@index([userId])
   @@index([competitionId])
   @@index([answeredAt])
+}
+
+// ─── Mode Gameplay Asinkron — Solo & Duel (Fase 8.5) ─────────────────────────
+
+enum QuizAttemptStatus {
+  IN_PROGRESS
+  FINISHED
+}
+
+enum DuelStatus {
+  PENDING // tantangan terkirim, menunggu respon lawan
+  DECLINED // lawan menolak — terminal
+  ACTIVE // diterima, minimal satu attempt belum selesai
+  FINISHED // kedua attempt selesai, pemenang sudah ditentukan
+}
+
+model QuizAttempt {
+  id                   String            @id @default(cuid())
+  status               QuizAttemptStatus @default(IN_PROGRESS)
+  startedAt            DateTime          @default(now())
+  finishedAt           DateTime?
+  currentQuestionIndex Int               @default(0)
+  score                Int?
+
+  quizId String
+  quiz   Quiz   @relation(fields: [quizId], references: [id])
+
+  userId String
+  user   User   @relation("QuizAttempts", fields: [userId], references: [id])
+
+  // Diisi jika attempt ini adalah salah satu giliran dari sebuah Duel; null untuk solo play biasa.
+  duelId String?
+  duel   Duel?   @relation("DuelAttempts", fields: [duelId], references: [id])
+
+  answers QuizAttemptAnswer[]
+
+  // Postgres tidak menganggap NULL sama dengan NULL di unique index, jadi
+  // constraint ini hanya berlaku efektif untuk attempt duel (duelId terisi) —
+  // mencegah race dua attempt dibuat bersamaan untuk giliran duel yang sama
+  // (mis. React double-invoke effect), tanpa membatasi replay solo (duelId null).
+  @@unique([userId, quizId, duelId])
+  @@index([userId, quizId])
+  @@index([duelId])
+  @@index([status])
+}
+
+model QuizAttemptAnswer {
+  id            String    @id @default(cuid())
+  answer        String? // teks jawaban yang dipilih/diisi, null sampai dijawab
+  isCorrect     Boolean?
+  pointsAwarded Int?
+  timeSpent     Int? // detik, tervalidasi server (0 < t <= 600), sama seperti live
+  answeredAt    DateTime?
+
+  attemptId String
+  attempt   QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  questionId String
+  question   Question @relation("QuizAttemptAnswers", fields: [questionId], references: [id])
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+model Duel {
+  id          String     @id @default(cuid())
+  status      DuelStatus @default(PENDING)
+  createdAt   DateTime   @default(now())
+  respondedAt DateTime?
+  finishedAt  DateTime?
+
+  quizId String
+  quiz   Quiz   @relation(fields: [quizId], references: [id])
+
+  challengerId String
+  challenger   User   @relation("DuelChallenger", fields: [challengerId], references: [id])
+
+  opponentId String
+  opponent   User   @relation("DuelOpponent", fields: [opponentId], references: [id])
+
+  winnerId String? // userId pemenang; null = seri atau belum selesai
+
+  attempts QuizAttempt[] @relation("DuelAttempts")
+
+  @@index([challengerId])
+  @@index([opponentId])
+  @@index([status])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

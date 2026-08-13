@@ -2,18 +2,12 @@ import type { Server as NetServer } from 'http'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { Server as ServerIO } from 'socket.io'
 import { getToken } from 'next-auth/jwt'
-import {
-  getRoom,
-  getOrCreateRoom,
-  updateRoom,
-  deleteRoom,
-  type RoomQuestion,
-} from '@/lib/roomStore'
+import { getRoom, getOrCreateRoom, updateRoom, deleteRoom } from '@/lib/roomStore'
 import redis from '@/lib/redis'
 import prisma from '@/lib/prisma'
-import { recordActivity } from '@/lib/activity'
+import { loadQuestionsFromDB, forClient, validateTimeSpent } from '@/lib/quizEngine'
 import { awardXp } from '@/lib/xp'
-import { recordDailyActivity } from '@/lib/streak'
+import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
 
 import type { Player } from '@/lib/roomStore'
 
@@ -24,84 +18,6 @@ export type NextApiResponseServerIO = NextApiResponse & {
 }
 
 export const config = { api: { bodyParser: false } }
-
-// Shuffle array (Fisher-Yates)
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
-const DIFFICULTY_TIME: Record<string, number> = { EASY: 10, MEDIUM: 15, HARD: 25 }
-
-// Kirim soal ke client tanpa jawaban benar
-const forClient = (q: RoomQuestion) => {
-  const { correctAnswer, explanation, ...rest } = q
-  void correctAnswer
-  void explanation
-  return rest
-}
-
-// Muat soal dari DB berdasarkan quizId — flatten semua tahap
-async function loadQuestionsFromDB(
-  quizId: string,
-  shuffleQ: boolean,
-  shuffleOpts: boolean
-): Promise<RoomQuestion[]> {
-  const quiz = await prisma.quiz.findUnique({
-    where: { id: quizId },
-    include: {
-      stages: {
-        orderBy: { order: 'asc' },
-        include: {
-          questions: {
-            orderBy: { order: 'asc' },
-            include: { question: true },
-          },
-        },
-      },
-    },
-  })
-  if (!quiz) return []
-
-  // Flatten: urut per tahap, lalu per soal dalam tahap; bawa pointsCorrect dari stage
-  const allItems = quiz.stages.flatMap((stage) => {
-    const items = shuffleQ ? shuffle(stage.questions) : stage.questions
-    return items.map((sq) => ({ sq, stagePointsCorrect: stage.pointsCorrect }))
-  })
-
-  return allItems.map(({ sq, stagePointsCorrect }) => {
-    const q = sq.question
-    let options = (q.options as string[] | null) ?? ['Benar', 'Salah']
-    let correctAnswer = q.correctAnswer
-
-    if (shuffleOpts && q.type === 'MULTIPLE_CHOICE' && options.length > 1) {
-      const correctIdx = Number(q.correctAnswer)
-      const correctText = options[correctIdx]
-      const shuffled = shuffle(options)
-      const newCorrectIdx = shuffled.indexOf(correctText)
-      options = shuffled
-      correctAnswer = String(newCorrectIdx)
-    }
-
-    const difficulty = q.difficulty as 'EASY' | 'MEDIUM' | 'HARD'
-    return {
-      id: q.id,
-      content: q.content,
-      type: q.type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE',
-      options,
-      correctAnswer,
-      points: stagePointsCorrect,
-      imageUrl: q.imageUrl,
-      explanation: q.explanation,
-      difficulty,
-      timeLimit: DIFFICULTY_TIME[difficulty] ?? 15,
-    }
-  })
-}
 
 async function resolveQuizMatch(
   matchId: string,
@@ -358,14 +274,7 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
         // Catat jawaban ke DB secara async — tidak menunda respons ke client
         const userId = room.players.find((p) => p.id === socket.id)?.userId
         if (userId) {
-          // Validasi timeSpent: harus integer positif dalam rentang wajar (1–600 dtk)
-          const safeTimeSpent =
-            typeof timeSpent === 'number' &&
-            Number.isFinite(timeSpent) &&
-            timeSpent > 0 &&
-            timeSpent <= 600
-              ? Math.round(timeSpent)
-              : null
+          const safeTimeSpent = validateTimeSpent(timeSpent)
 
           prisma
             .$transaction([
@@ -440,16 +349,13 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
           .map((p) => {
             const score = room.scores[p.id] ?? 0
             // Simpan ke quizResult — gunakan ID Quiz yang sebenarnya jika tersedia dari matchId
-            return Promise.all([
-              prisma.quizResult.create({ data: { quizId, userId: p.userId!, score } }),
-              recordActivity(
-                p.userId!,
-                'QUIZ_PLAYED',
-                `${p.name} menyelesaikan kuis dengan skor ${score}`
-              ),
-              awardXp(p.userId!, 'QUIZ_COMPLETED', 20),
-              recordDailyActivity(p.userId!),
-            ])
+            return finishQuizAttemptForUser({
+              userId: p.userId!,
+              quizId,
+              score,
+              displayName: p.name,
+              source: 'LIVE',
+            })
           })
         await Promise.all(savePromises).catch(console.error)
 

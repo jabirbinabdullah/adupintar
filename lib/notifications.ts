@@ -9,6 +9,10 @@ const NOTIFICATION_TITLES: Record<NotificationType, string> = {
   MATCH_FINISHED: 'Pertandingan Selesai',
   STREAK_REMINDER: 'Streak Kamu Hampir Hilang',
   ASSESSMENT_PUBLISHED: 'Ujian Baru Tersedia',
+  DUEL_CHALLENGED: 'Tantangan Duel Baru',
+  DUEL_DECLINED: 'Tantangan Duel Ditolak',
+  DUEL_YOUR_TURN: 'Giliranmu Bermain',
+  DUEL_FINISHED: 'Duel Selesai',
 }
 
 export async function createNotifications(

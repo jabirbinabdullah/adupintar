@@ -167,6 +167,16 @@ export default function Navbar() {
             Leaderboard
           </Link>
           {session && (
+            <Link href="/solo" className={navLink}>
+              Kuis Solo
+            </Link>
+          )}
+          {session && (
+            <Link href="/duel" className={navLink}>
+              Duel
+            </Link>
+          )}
+          {session && (
             <Link href="/feed" className={navLink}>
               Feed
             </Link>

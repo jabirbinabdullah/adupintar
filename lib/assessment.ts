@@ -1,38 +1,8 @@
 import type { AssessmentAttempt, Prisma } from '@prisma/client'
 import prisma from './prisma'
+import { seededShuffle, resolveCorrectAnswerText } from './quizEngine'
 
 type Tx = Prisma.TransactionClient
-
-// PRNG deterministik (mulberry32) — dipakai supaya urutan soal/opsi yang diacak
-// tetap konsisten tiap kali attempt yang sama di-resume (refresh halaman),
-// tapi tetap beda antar attempt/siswa. Tidak perlu simpan urutan hasil acak ke DB.
-function seededRandom(seed: number) {
-  let t = seed + 0x6d2b79f5
-  return function random() {
-    t += 0x6d2b79f5
-    let r = Math.imul(t ^ (t >>> 15), 1 | t)
-    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function hashString(s: string): number {
-  let h = 0
-  for (let i = 0; i < s.length; i++) {
-    h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
-  }
-  return h
-}
-
-function seededShuffle<T>(arr: T[], seed: string): T[] {
-  const rand = seededRandom(hashString(seed))
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
 
 export interface AttemptQuestionForClient {
   id: string
@@ -104,9 +74,7 @@ export async function gradeAndFinalizeAttempt(
       })
       continue
     }
-    const correctOptionIndex = Number(a.question.correctAnswer)
-    const options = Array.isArray(a.question.options) ? (a.question.options as string[]) : null
-    const correctText = options?.[correctOptionIndex] ?? a.question.correctAnswer
+    const correctText = resolveCorrectAnswerText(a.question)
     const isCorrect = a.answer === correctText
     const maxPoints = pointsOverride.get(a.questionId) ?? a.question.points
     const pointsAwarded = isCorrect ? maxPoints : 0
