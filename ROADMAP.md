@@ -62,6 +62,10 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 
 > **Catatan (Jun 2026):** Setelah implementasi awal, auth dimigrasi kembali ke Pages Router
 > karena konflik Socket.io dengan App Router. Keputusan ini disengaja — lihat [Keputusan Router](#keputusan-router) di bawah.
+>
+> **Catatan (13 Agu 2026):** Rollback Jun 2026 di atas sudah tidak berlaku. UI sudah dimigrasi
+> ulang sepenuhnya ke App Router asli, hanya Socket.io yang tetap di Pages API. Lihat status
+> terbaru di [Keputusan Router](#keputusan-router) di bawah.
 
 ### 2.2 Redis untuk Socket.io State
 
@@ -340,7 +344,7 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 - [x] Siswa: daftar ujian per kelas, halaman info, halaman pengerjaan dengan timer & autosave
 - [x] 4 file test baru (231 test lulus total); verifikasi end-to-end via browser — termasuk menemukan & memperbaiki bug layout picker soal (panel tidak scroll internal)
 
-**Status:** ✅ Selesai (2 Agu 2026) — di branch `claude/fase2-ujian-async`, belum di-merge.
+**Status:** ✅ Selesai & merge ke `master` (2 Agu 2026, commit `099aaff`).
 
 **Ditunda dari Milestone 1 (keputusan sadar, bukan gap):**
 
@@ -362,14 +366,17 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 
 ## Keputusan Router
 
-**Status saat ini: Pages Router.**
+**Status saat ini (diverifikasi 13 Agu 2026): Hybrid — App Router untuk seluruh UI, Pages Router khusus API.**
 
-Fase 2 sempat migrasi ke App Router, namun pada Jun 2026 auth dan halaman utama dikembalikan ke Pages Router karena:
+Keputusan ini bolak-balik dua kali sebelum settle di posisi sekarang:
 
-- Socket.io custom server tidak kompatibel dengan App Router middleware
-- `getServerSession` dengan `authOptions` dari `[...nextauth].ts` lebih mudah dipakai di `getServerSideProps`
+1. **Fase 2 (1 Jun 2026):** migrasi awal ke App Router.
+2. **Rollback (9 Jun 2026):** auth & halaman utama dikembalikan ke Pages Router — Socket.io custom server saat itu tidak kompatibel dengan App Router middleware, dan `getServerSession`+`authOptions` lebih mudah dipakai lewat `getServerSideProps`.
+3. **Migrasi ulang ke App Router (sebelum 1 Agu 2026):** seluruh UI dipindah balik ke App Router asli — `app/**/page.tsx` jadi async Server Component, `getServerSession(authOptions)` dipanggil langsung tanpa `req`/`res`. Socket.io custom server **tetap** di `pages/api/socket.ts`, karena App Router route handler tidak bisa menjalankan custom server Socket.io — itu satu-satunya alasan `pages/` masih dipertahankan.
 
-Strategi jangka panjang: tetap Pages Router selama Socket.io masih jadi backbone real-time. Evaluasi ulang jika nantinya beralih ke WebSocket provider terpisah (e.g. Pusher/Ably).
+**Keputusan final:** `pages/` hanya berisi `api/*` (termasuk `socket.ts`) — tidak ada file `.tsx` UI di `pages/`. Seluruh route UI (`/`, `/competitions`, `/admin/*`, dst.) ada di `app/`. Setiap `page.tsx` baru yang query Prisma wajib punya `loading.tsx` sejajar (primitive di `components/skeletons/Skeleton.tsx`) supaya Next.js streaming fallback instan alih-alih blocking navigasi.
+
+Strategi jangka panjang: tetap hybrid ini selama Socket.io masih jadi backbone real-time. Evaluasi ulang kalau nantinya beralih ke WebSocket provider terpisah (mis. Pusher/Ably) yang bisa jalan di App Router route handler. Detail pola auth ada di `CLAUDE.md` bagian "Pola Auth".
 
 ---
 
@@ -435,5 +442,5 @@ di Fase 8.4. Fase 8 (8.1–8.3) bisa dikerjakan item per item; 8.4 menunggu kepu
 | 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |
 | —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                    |
-| —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai (2 Agu 2026), belum merge       |
+| —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)            |
 | —    | **Sekolah** Fase 2 M2 — Ujian Live                  | 📋 Direncanakan, belum dimulai             |
