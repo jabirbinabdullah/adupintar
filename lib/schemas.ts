@@ -225,6 +225,24 @@ export const createDuelSchema = z.object({
 
 export type CreateDuelInput = z.infer<typeof createDuelSchema>
 
+// --- Gamifikasi (Fase 8.1 slice 2) ---
+
+export const streakWagerSchema = z.object({
+  amount: z
+    .number()
+    .int()
+    .min(5, 'Minimal pertaruhkan 5 XP')
+    .max(200, 'Maksimal pertaruhkan 200 XP'),
+})
+
+export type StreakWagerInput = z.infer<typeof streakWagerSchema>
+
+export const aiInsightsSchema = z.object({
+  enabled: z.boolean(),
+})
+
+export type AiInsightsInput = z.infer<typeof aiInsightsSchema>
+
 // --- Chat ---
 
 export const sendChatMessageSchema = z.object({

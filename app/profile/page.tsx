@@ -7,6 +7,15 @@ import CreateTeamForm from './CreateTeamForm'
 import AvatarUpload from './AvatarUpload'
 import XpBar from '@/components/gamification/XpBar'
 import StreakIndicator from '@/components/gamification/StreakIndicator'
+import StreakWagerForm from '@/components/gamification/StreakWagerForm'
+import LeagueTable from '@/components/gamification/LeagueTable'
+import AchievementGrid from '@/components/gamification/AchievementGrid'
+import AiInsightsToggle from '@/components/gamification/AiInsightsToggle'
+import PracticeRecommendations from '@/components/gamification/PracticeRecommendations'
+import { yesterdayJakartaDateString } from '@/lib/streak'
+import { getWeeklyLeagueForUser } from '@/lib/league'
+import { getAchievementsForUser } from '@/lib/achievements'
+import { getPracticeRecommendations } from '@/lib/recommendations'
 
 const formatLabel: Record<string, string> = {
   SINGLE_ELIMINATION: 'Eliminasi',
@@ -40,29 +49,41 @@ export default async function ProfilePage() {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      team: true,
-      ledTeam: true,
-      registrations: {
-        include: {
-          competition: true,
-          matchesAsP1: { where: { status: 'FINISHED' } },
-          matchesAsP2: { where: { status: 'FINISHED' } },
+  const [user, league, achievements, recommendations] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: {
+        team: true,
+        ledTeam: true,
+        registrations: {
+          include: {
+            competition: true,
+            matchesAsP1: { where: { status: 'FINISHED' } },
+            matchesAsP2: { where: { status: 'FINISHED' } },
+          },
+          orderBy: { createdAt: 'desc' },
         },
-        orderBy: { createdAt: 'desc' },
+        quizResults: {
+          orderBy: { playedAt: 'desc' },
+          take: 10,
+        },
+        xp: true,
+        streak: true,
       },
-      quizResults: {
-        orderBy: { playedAt: 'desc' },
-        take: 10,
-      },
-      xp: true,
-      streak: true,
-    },
-  })
+    }),
+    getWeeklyLeagueForUser(session.user.id),
+    getAchievementsForUser(session.user.id),
+    getPracticeRecommendations(session.user.id),
+  ])
 
   if (!user) redirect('/login')
+
+  // Streak "berisiko" hilang hari ini: sudah pernah main (streak > 0) tapi hari
+  // ini belum, dan kemarin masih aktif — lihat lib/streak.ts.
+  const streakAtRisk =
+    !!user.streak &&
+    user.streak.currentStreak > 0 &&
+    user.streak.lastActiveDate === yesterdayJakartaDateString()
 
   // Hitung statistik dari match yang sudah selesai
   const stats = user.registrations.reduce(
@@ -153,6 +174,40 @@ export default async function ProfilePage() {
           currentStreak={user.streak?.currentStreak ?? 0}
           longestStreak={user.streak?.longestStreak ?? 0}
         />
+      </div>
+
+      {/* Streak Wager */}
+      <div className="mb-6">
+        <StreakWagerForm atRisk={streakAtRisk} activeWagerXp={user.streak?.wagerXp ?? null} />
+      </div>
+
+      {/* Liga Mingguan */}
+      {league && (
+        <div className="mb-6">
+          <LeagueTable
+            tier={league.tier}
+            weekStart={league.weekStart}
+            entries={league.entries}
+            currentUserId={user.id}
+          />
+        </div>
+      )}
+
+      {/* Achievement */}
+      <div className="mb-6">
+        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
+          Achievement
+        </h2>
+        <AchievementGrid achievements={achievements} />
+      </div>
+
+      {/* AI & Personalisasi */}
+      <div className="mb-6 space-y-3">
+        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
+          AI & Personalisasi
+        </h2>
+        <AiInsightsToggle initialEnabled={user.aiInsightsEnabled} />
+        {user.aiInsightsEnabled && <PracticeRecommendations recommendations={recommendations} />}
       </div>
 
       {/* Statistik */}

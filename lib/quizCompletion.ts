@@ -2,6 +2,7 @@ import prisma from './prisma'
 import { recordActivity } from './activity'
 import { awardXp } from './xp'
 import { recordDailyActivity } from './streak'
+import { evaluateAchievements } from './achievements'
 import type { QuizResultSource } from '@prisma/client'
 
 // Urutan langkah "kuis selesai untuk satu user" — dipakai identik oleh live
@@ -23,6 +24,9 @@ export async function finishQuizAttemptForUser(params: {
   )
   const totalXp = await awardXp(userId, 'QUIZ_COMPLETED', 20)
   const { currentStreak } = await recordDailyActivity(userId)
+  await evaluateAchievements(userId).catch((err: unknown) =>
+    console.error('[achievement] gagal evaluasi:', err)
+  )
 
   return { totalXp, currentStreak }
 }

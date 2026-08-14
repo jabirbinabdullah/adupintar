@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { addWeeklyLeagueXp } from '@/lib/league'
 import type { XpSource } from '@prisma/client'
 
 // Memberi XP ke user: catat di XpLog dan tambahkan ke total UserXp dalam satu transaksi.
@@ -14,6 +15,11 @@ export async function awardXp(userId: string, source: XpSource, amount: number):
       update: { totalXp: { increment: amount } },
     }),
   ])
+
+  // Update entri liga mingguan (8.1 slice 2) — non-kritis, tidak boleh gagalkan pemberian XP.
+  await addWeeklyLeagueXp(userId, amount, userXp.totalXp).catch((err: unknown) =>
+    console.error('[league] gagal update entri liga mingguan:', err)
+  )
 
   return userXp.totalXp
 }

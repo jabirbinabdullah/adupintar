@@ -9,6 +9,7 @@ import { getAttemptQuestions } from '@/lib/quizAttempt'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
 import { awardXp } from '@/lib/xp'
 import { onDuelAttemptFinished } from '@/lib/duel'
+import { generateHint } from '@/lib/ai'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
@@ -76,6 +77,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     xpAwarded = await awardXp(session.user.id, 'QUIZ_ANSWER_CORRECT', pointsAwarded)
   }
 
+  // Hint AI (Fase 8.2) — opt-in, hanya digenerate saat jawaban salah. Gagal
+  // generate tidak boleh menggagalkan flow jawab-soal utama.
+  let hint: string | undefined
+  if (!isCorrect) {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { aiInsightsEnabled: true },
+    })
+    if (user?.aiInsightsEnabled) {
+      try {
+        hint = await generateHint({
+          questionContent: question.content,
+          wrongAnswerGiven: parsed.data.answer,
+          difficulty: question.difficulty,
+        })
+      } catch (err) {
+        console.error('[ai hint] gagal generate:', err)
+      }
+    }
+  }
+
   const nextIndex = attempt.currentQuestionIndex + 1
   const isLastQuestion = nextIndex >= questions.length
 
@@ -89,6 +111,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         correct: isCorrect,
         correctAnswer: correctText,
         explanation: question.explanation,
+        hint,
         pointsAwarded,
         xpAwarded,
         next: questions[nextIndex],
@@ -125,6 +148,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       correct: isCorrect,
       correctAnswer: correctText,
       explanation: question.explanation,
+      hint,
       pointsAwarded,
       next: null,
       finished: true,

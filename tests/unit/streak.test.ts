@@ -9,8 +9,12 @@ vi.mock('@/lib/prisma', () => ({
     },
   },
 }))
+vi.mock('@/lib/xp', () => ({
+  awardXp: vi.fn().mockResolvedValue(0),
+}))
 
 import prisma from '@/lib/prisma'
+import { awardXp } from '@/lib/xp'
 import { jakartaDateString, yesterdayJakartaDateString, recordDailyActivity } from '@/lib/streak'
 
 describe('jakartaDateString', () => {
@@ -109,5 +113,55 @@ describe('recordDailyActivity', () => {
       where: { userId: 'u1' },
       data: { currentStreak: 3, longestStreak: 10, lastActiveDate: '2026-08-02' },
     })
+  })
+
+  it('streak wager menang: main tepat waktu -> refund 2x lewat awardXp, field wager direset', async () => {
+    vi.mocked(prisma.streak.findUnique).mockResolvedValue({
+      currentStreak: 3,
+      longestStreak: 5,
+      lastActiveDate: '2026-08-01',
+      wagerXp: 15,
+    } as never)
+    vi.mocked(prisma.streak.update).mockResolvedValue({ currentStreak: 4 } as never)
+
+    const result = await recordDailyActivity('u1')
+
+    expect(awardXp).toHaveBeenCalledWith('u1', 'STREAK_WAGER_WON', 30)
+    expect(prisma.streak.update).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      data: {
+        currentStreak: 4,
+        longestStreak: 5,
+        lastActiveDate: '2026-08-02',
+        wagerXp: null,
+        wagerDate: null,
+      },
+    })
+    expect(result).toEqual({ currentStreak: 4, isNewDay: true, wagerResult: 'WON' })
+  })
+
+  it('streak wager kalah: hari terlewat -> tidak ada refund, field wager tetap direset', async () => {
+    vi.mocked(prisma.streak.findUnique).mockResolvedValue({
+      currentStreak: 6,
+      longestStreak: 6,
+      lastActiveDate: '2026-07-30',
+      wagerXp: 15,
+    } as never)
+    vi.mocked(prisma.streak.update).mockResolvedValue({ currentStreak: 1 } as never)
+
+    const result = await recordDailyActivity('u1')
+
+    expect(awardXp).not.toHaveBeenCalled()
+    expect(prisma.streak.update).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      data: {
+        currentStreak: 1,
+        longestStreak: 6,
+        lastActiveDate: '2026-08-02',
+        wagerXp: null,
+        wagerDate: null,
+      },
+    })
+    expect(result).toEqual({ currentStreak: 1, isNewDay: true, wagerResult: 'LOST' })
   })
 })

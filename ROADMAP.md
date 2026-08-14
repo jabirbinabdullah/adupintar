@@ -252,24 +252,36 @@ Terinspirasi dari mekanik Duolingo — streak (loss-aversion) terbukti menaikkan
 - [x] Feedback XP realtime di banner jawaban kuis (`app/quiz/[quizId]/page.tsx`), bukan lewat API route terpisah
 - Deviasi sengaja dari draft awal: **tidak** ada `pages/api/gamification/xp.ts`/`streaks.ts` (belum ada kebutuhan client-side fetch terpisah — profil sudah query Prisma langsung sebagai Server Component); **tidak** reuse `LeagueStanding` untuk data XP (model itu terikat wajib ke Competition/Registration)
 
-**Slice 2 — Liga Mingguan & Achievement (belum dikerjakan)**
+**Slice 2 — Liga Mingguan & Achievement (✅ selesai, 14 Agu 2026)**
 
-- [ ] Model Prisma baru: `Achievement` + `UserAchievement`, dan model liga mingguan baru (bukan reuse `LeagueStanding` — lihat catatan di slice 1)
-- [ ] Liga mingguan: cohort otomatis berdasarkan band XP dari data `UserXp` yang sudah berjalan
-- [ ] Komponen UI: `LeagueTable`, `AchievementGrid` — integrasi ke `app/profile/` dan `app/leaderboard/`
-- [ ] API routes liga/achievement sesuai kebutuhan (`pages/api/gamification/leagues.ts`, `.../achievements.ts`)
-- [ ] Broadcast hasil liga mingguan via Socket.io
-- [ ] Opsi "streak wager" — user bisa mempertaruhkan sejumlah kecil XP saat streak terancam hilang, reuse model `Streak` yang sudah ada (ditambahkan dari riset benchmarking 13 Agu 2026: mekanik serupa di Duolingo berkorelasi dengan +14% retensi hari-14)
+- [x] Model Prisma baru: `Achievement` + `UserAchievement`, dan model liga mingguan baru (`WeeklyLeague` + `WeeklyLeagueEntry`, tier `LeagueTier` — bukan reuse `LeagueStanding`, lihat catatan di slice 1)
+- [x] Liga mingguan: cohort otomatis berdasarkan band XP dari data `UserXp` yang sudah berjalan — tier dikunci ke entri pertama user di minggu berjalan (`lib/league.ts`) supaya tidak berpindah liga di tengah minggu hanya karena naik-turun sedikit XP
+- [x] Komponen UI: `LeagueTable`, `AchievementGrid` — integrasi ke `app/profile/` dan `app/leaderboard/`
+- [x] API routes liga/achievement (`pages/api/gamification/leagues.ts`, `.../achievements.ts`)
+- [x] Broadcast hasil liga mingguan via Socket.io — cron mingguan (`pages/api/cron/league-finalize.ts`, dipicu Vercel Cron) reuse `createNotifications` (notifikasi + push + Socket.io sekaligus)
+- [x] Opsi "streak wager" — `pages/api/gamification/streak-wager.ts`, resolusi menang/kalah di `lib/streak.ts` (`recordDailyActivity`), reuse model `Streak` yang sudah ada (field `wagerXp`/`wagerDate` baru)
 
-### 8.2 AI & Personalisasi Lanjutan
+**Status:** ✅ Selesai (14 Agu 2026).
+
+- Achievement rule-based (bukan CRUD admin) — katalog statis di `lib/achievements.ts`, di-upsert lazy ke DB (`ensureAchievementCatalog`) supaya achievement yang belum pernah di-unlock siapa pun tetap tampil terkunci di grid, bukan hilang dari daftar.
+- `lib/dateJakarta.ts` diekstrak dari `lib/streak.ts` (helper `jakartaDateString`/`yesterdayJakartaDateString`, tetap di-re-export dari `lib/streak.ts`) untuk memutus circular import `streak.ts -> xp.ts -> league.ts -> streak.ts` yang muncul begitu `awardXp` perlu update entri liga mingguan tiap kali XP bertambah.
+- `lib/notifications.ts` (dan `lib/webPush.ts` di baliknya) sengaja **tidak** diimpor dari `lib/league.ts` — modul itu crash saat di-import kalau env VAPID belum di-set, dan `lib/league.ts` dipanggil dari `awardXp` di setiap jawaban benar. `finalizePreviousWeekRankings` di `lib/league.ts` hanya mengunci ranking final; pengiriman notifikasi dilakukan di route cron (`pages/api/cron/league-finalize.ts`), sama seperti pola `cron/streak-reminder.ts` yang sudah ada.
+- Streak wager: menang me-refund 2x XP yang dipertaruhkan lewat `awardXp` (masuk `XpLog` & ikut terhitung di liga mingguan berjalan); kalah cukup membiarkan XP yang sudah didebit saat wager dipasang hilang, tanpa langkah forfeit terpisah.
+
+### 8.2 AI & Personalisasi Lanjutan (✅ selesai, 14 Agu 2026)
 
 Perluasan dari fitur generate-soal AI (DeepSeek) yang sudah ada — rule-based berbasis data `QuestionAnswer` yang sudah dikumpulkan, bukan full adaptive-testing engine (IRT) dari nol.
 
-- [ ] Refactor client DeepSeek jadi reusable di `lib/ai.ts` (saat ini terikat ke satu endpoint generate-soal admin)
-- [ ] Hint otomatis AI setelah user jawab salah (bukan langsung kasih kunci jawaban)
-- [ ] Rekomendasi latihan personal berbasis agregasi `QuestionAnswer` existing (kategori/soal yang sering salah)
-- [ ] Ringkasan performa mingguan AI-generated dikirim via notifikasi (reuse `lib/notifications.ts` + push)
-- [ ] AI insight bersifat **opt-in** — tidak mengubah default privasi user
+- [x] Refactor client DeepSeek jadi reusable di `lib/ai.ts` (`generateQuestions`, `generateHint`, `generateWeeklySummary` berbagi satu `callDeepSeek` internal) — `pages/api/admin/questions/generate.ts` sekarang cuma auth/validasi/pemetaan error, perilaku & response shape tidak berubah
+- [x] Hint otomatis AI setelah user jawab salah (bukan langsung kasih kunci jawaban) — di `pages/api/quizzes/attempts/[attemptId]/answer.ts` (solo & duel, reuse endpoint yang sama), pelengkap `correctAnswer`/`explanation` yang sudah ada, bukan pengganti
+- [x] Rekomendasi latihan personal berbasis agregasi `QuestionAnswer` existing (kategori/soal yang sering salah) — `lib/recommendations.ts`, rule-based murni (tanpa panggilan AI), band minimal 3 sampel per kategori supaya tidak menyesatkan
+- [x] Ringkasan performa mingguan AI-generated dikirim via notifikasi (reuse `lib/notifications.ts` + push) — `pages/api/cron/weekly-ai-summary.ts`, dipicu Vercel Cron tiap Senin dini hari WIB setelah `cron/league-finalize`
+- [x] AI insight bersifat **opt-in** — tidak mengubah default privasi user — field baru `User.aiInsightsEnabled` (`@default(false)`), satu toggle (`AiInsightsToggle` di `app/profile/`) menggerbang hint, rekomendasi, & ringkasan mingguan sekaligus lewat `pages/api/users/ai-insights.ts`
+
+- Endpoint & model DeepSeek (`https://api.deepseek.com/chat/completions`, `deepseek-chat`) tetap konstanta di `lib/ai.ts`, bukan env var baru — hanya `DEEPSEEK_API_KEY` yang dibutuhkan, sudah ada sejak fitur generate-soal.
+- Error mapping generate-soal dipertahankan persis: `DeepSeekApiError` → 502 "DeepSeek API error. Coba lagi.", `AiFormatError` → 500 dengan pesan aslinya, error lain (mis. `JSON.parse` gagal) → 500 generik — supaya refactor ke `lib/ai.ts` tidak mengubah kontrak API yang sudah dipakai `GenerateForm.tsx`.
+- Hint generation dibungkus try/catch non-fatal — gagal generate (DeepSeek down, dll) tidak pernah menggagalkan flow jawab-soal utama, cukup `hint` kosong di respons.
+- Rekomendasi latihan **tidak** memanggil AI sama sekali (murni agregasi Postgres via Prisma) — sesuai catatan pembuka 8.2, ini rule-based, bukan bagian dari kuota/latensi DeepSeek.
 
 ### 8.3 Komunitas & Konten Buatan Pengguna (Discovery Kuis Publik)
 

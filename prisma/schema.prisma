@@ -29,26 +29,33 @@ model User {
   avatarUrl String?
   banned    Boolean @default(false)
 
+  // Opt-in fitur AI & Personalisasi (Fase 8.2) — default false, tidak mengubah
+  // privasi default user. Menggerbang hint AI, rekomendasi latihan, & ringkasan
+  // performa mingguan AI-generated sekaligus (satu toggle, bukan tiga terpisah).
+  aiInsightsEnabled Boolean @default(false)
+
   kelasId String?
   kelas   Kelas?  @relation(fields: [kelasId], references: [id])
 
-  registrations     Registration[]
-  notifications     Notification[]
-  pushSubscriptions PushSubscription[]
-  quizResults       QuizResult[]
-  following         Follow[]           @relation("Follower")
-  followers         Follow[]           @relation("Following")
-  activities        ActivityFeed[]     @relation("ActivityActor")
-  chatMessages      ChatMessage[]
-  accounts          Account[]
-  sessions          Session[]
-  sentInvitations   Invitation[]       @relation("SentInvitations")
-  createdQuestions  Question[]         @relation("CreatedQuestions")
-  createdQuizzes    Quiz[]             @relation("CreatedQuizzes")
-  questionAnswers   QuestionAnswer[]
-  xp                UserXp?
-  xpLogs            XpLog[]
-  streak            Streak?
+  registrations       Registration[]
+  notifications       Notification[]
+  pushSubscriptions   PushSubscription[]
+  quizResults         QuizResult[]
+  following           Follow[]            @relation("Follower")
+  followers           Follow[]            @relation("Following")
+  activities          ActivityFeed[]      @relation("ActivityActor")
+  chatMessages        ChatMessage[]
+  accounts            Account[]
+  sessions            Session[]
+  sentInvitations     Invitation[]        @relation("SentInvitations")
+  createdQuestions    Question[]          @relation("CreatedQuestions")
+  createdQuizzes      Quiz[]              @relation("CreatedQuizzes")
+  questionAnswers     QuestionAnswer[]
+  xp                  UserXp?
+  xpLogs              XpLog[]
+  streak              Streak?
+  achievements        UserAchievement[]
+  weeklyLeagueEntries WeeklyLeagueEntry[]
 
   createdAssessments Assessment[]        @relation("CreatedAssessments")
   assessmentAttempts AssessmentAttempt[] @relation("AssessmentAttempts")
@@ -162,6 +169,8 @@ enum NotificationType {
   DUEL_DECLINED
   DUEL_YOUR_TURN
   DUEL_FINISHED
+  LEAGUE_RESULT
+  WEEKLY_AI_SUMMARY
 }
 
 model Notification {
@@ -202,6 +211,8 @@ model UserXp {
 enum XpSource {
   QUIZ_ANSWER_CORRECT
   QUIZ_COMPLETED
+  STREAK_WAGER_PLACED
+  STREAK_WAGER_WON
 }
 
 model XpLog {
@@ -224,8 +235,80 @@ model Streak {
   lastActiveDate String?
   updatedAt      DateTime @updatedAt
 
+  // "Streak wager" (8.1 slice 2) — user mempertaruhkan sejumlah XP saat streak
+  // terancam hilang. wagerXp null = tidak ada wager aktif. wagerDate = tanggal
+  // WIB saat wager dipasang (hari yang "berisiko"), dipakai untuk resolusi di
+  // recordDailyActivity. Lihat lib/streak.ts.
+  wagerXp   Int?
+  wagerDate String?
+
   userId String @unique
   user   User   @relation(fields: [userId], references: [id])
+}
+
+// ─── Liga Mingguan & Achievement (Fase 8.1 Slice 2) ──────────────────────────
+// Bukan reuse LeagueStanding — model itu terikat wajib ke Competition/Registration
+// (lihat catatan Slice 1 di ROADMAP.md), sementara liga mingguan ini per-user
+// lintas kompetisi, berbasis band total XP dari UserXp yang sudah berjalan.
+
+enum LeagueTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+  DIAMOND
+}
+
+model WeeklyLeague {
+  id        String     @id @default(cuid())
+  weekStart String // "YYYY-MM-DD" Senin, WIB — lihat currentWeekStartJakarta di lib/league.ts
+  tier      LeagueTier
+  createdAt DateTime   @default(now())
+
+  entries WeeklyLeagueEntry[]
+
+  @@unique([weekStart, tier])
+  @@index([weekStart])
+}
+
+model WeeklyLeagueEntry {
+  id       String @id @default(cuid())
+  xpGained Int    @default(0)
+  rank     Int? // diisi cron finalisasi (pages/api/cron/league-finalize.ts) di akhir minggu
+
+  leagueId String
+  league   WeeklyLeague @relation(fields: [leagueId], references: [id])
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([leagueId, userId])
+  @@index([userId])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  key         String   @unique // slug rule-based, lihat ACHIEVEMENT_CATALOG di lib/achievements.ts
+  name        String
+  description String
+  icon        String
+  createdAt   DateTime @default(now())
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id         String   @id @default(cuid())
+  unlockedAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+  @@index([userId])
 }
 
 model Team {

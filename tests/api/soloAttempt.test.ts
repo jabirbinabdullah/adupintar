@@ -12,6 +12,7 @@ vi.mock('@/lib/quizCompletion', () => ({
   finishQuizAttemptForUser: vi.fn().mockResolvedValue({ totalXp: 140, currentStreak: 2 }),
 }))
 vi.mock('@/lib/duel', () => ({ onDuelAttemptFinished: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@/lib/ai', () => ({ generateHint: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({
   default: {
     quiz: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
@@ -24,6 +25,7 @@ vi.mock('@/lib/prisma', () => ({
       aggregate: vi.fn(),
     },
     question: { findUniqueOrThrow: vi.fn(), update: vi.fn() },
+    user: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
 }))
@@ -33,6 +35,7 @@ import prisma from '@/lib/prisma'
 import { rateLimit } from '@/lib/rateLimit'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
 import { onDuelAttemptFinished } from '@/lib/duel'
+import { generateHint } from '@/lib/ai'
 import startHandler from '@/pages/api/quizzes/[quizId]/attempts'
 import getHandler from '@/pages/api/quizzes/attempts/[attemptId]/index'
 import answerHandler from '@/pages/api/quizzes/attempts/[attemptId]/answer'
@@ -246,6 +249,7 @@ describe('POST /api/quizzes/attempts/[attemptId]/answer', () => {
 
   beforeEach(() => {
     vi.mocked(prisma.quiz.findUniqueOrThrow).mockResolvedValue(QUIZ as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ aiInsightsEnabled: false } as never)
   })
 
   it('410 jika attempt sudah FINISHED', async () => {
@@ -341,12 +345,78 @@ describe('POST /api/quizzes/attempts/[attemptId]/answer', () => {
     expect(onDuelAttemptFinished).not.toHaveBeenCalled()
 
     const payload = vi.mocked(res.json).mock.calls[0][0] as {
-      data: { finished: boolean; correct: boolean; totalScore: number; totalXp: number }
+      data: {
+        finished: boolean
+        correct: boolean
+        totalScore: number
+        totalXp: number
+        hint?: string
+      }
     }
     expect(payload.data.finished).toBe(true)
     expect(payload.data.correct).toBe(false)
     expect(payload.data.totalScore).toBe(10)
     expect(payload.data.totalXp).toBe(140)
+    expect(generateHint).not.toHaveBeenCalled()
+    expect(payload.data.hint).toBeUndefined()
+  })
+
+  it('jawaban salah + aiInsightsEnabled: menyertakan hint AI di respons', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.quizAttempt.findUnique).mockResolvedValue(ATTEMPT as never)
+    vi.mocked(prisma.quizAttemptAnswer.findUnique).mockResolvedValue({
+      id: 'ans-1',
+      answer: null,
+    } as never)
+    vi.mocked(prisma.question.findUniqueOrThrow).mockResolvedValue(Q1 as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ aiInsightsEnabled: true } as never)
+    vi.mocked(generateHint).mockResolvedValue('Coba pikirkan ibu kota dari sisi sejarah.')
+
+    const { req, res } = makeReqRes('POST', { attemptId: 'attempt-1' }, { answer: 'Bandung' })
+    await answerHandler(req, res)
+
+    expect(generateHint).toHaveBeenCalledWith({
+      questionContent: Q1.content,
+      wrongAnswerGiven: 'Bandung',
+      difficulty: Q1.difficulty,
+    })
+    const payload = vi.mocked(res.json).mock.calls[0][0] as { data: { hint?: string } }
+    expect(payload.data.hint).toBe('Coba pikirkan ibu kota dari sisi sejarah.')
+  })
+
+  it('jawaban salah + aiInsightsEnabled tapi generateHint gagal: tetap 200 tanpa hint', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.quizAttempt.findUnique).mockResolvedValue(ATTEMPT as never)
+    vi.mocked(prisma.quizAttemptAnswer.findUnique).mockResolvedValue({
+      id: 'ans-1',
+      answer: null,
+    } as never)
+    vi.mocked(prisma.question.findUniqueOrThrow).mockResolvedValue(Q1 as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ aiInsightsEnabled: true } as never)
+    vi.mocked(generateHint).mockRejectedValue(new Error('DeepSeek down'))
+
+    const { req, res } = makeReqRes('POST', { attemptId: 'attempt-1' }, { answer: 'Bandung' })
+    await answerHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(200)
+    const payload = vi.mocked(res.json).mock.calls[0][0] as { data: { hint?: string } }
+    expect(payload.data.hint).toBeUndefined()
+  })
+
+  it('jawaban benar: tidak memanggil generateHint sama sekali', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.quizAttempt.findUnique).mockResolvedValue(ATTEMPT as never)
+    vi.mocked(prisma.quizAttemptAnswer.findUnique).mockResolvedValue({
+      id: 'ans-1',
+      answer: null,
+    } as never)
+    vi.mocked(prisma.question.findUniqueOrThrow).mockResolvedValue(Q1 as never)
+
+    const { req, res } = makeReqRes('POST', { attemptId: 'attempt-1' }, { answer: 'Jakarta' })
+    await answerHandler(req, res)
+
+    expect(generateHint).not.toHaveBeenCalled()
+    expect(prisma.user.findUnique).not.toHaveBeenCalled()
   })
 
   it('attempt duel: finish memicu onDuelAttemptFinished dengan source DUEL', async () => {

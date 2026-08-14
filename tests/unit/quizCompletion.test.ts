@@ -8,11 +8,15 @@ vi.mock('@/lib/xp', () => ({ awardXp: vi.fn().mockResolvedValue(150) }))
 vi.mock('@/lib/streak', () => ({
   recordDailyActivity: vi.fn().mockResolvedValue({ currentStreak: 3, isNewDay: true }),
 }))
+vi.mock('@/lib/achievements', () => ({
+  evaluateAchievements: vi.fn().mockResolvedValue([]),
+}))
 
 import prisma from '@/lib/prisma'
 import { recordActivity } from '@/lib/activity'
 import { awardXp } from '@/lib/xp'
 import { recordDailyActivity } from '@/lib/streak'
+import { evaluateAchievements } from '@/lib/achievements'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
 
 describe('finishQuizAttemptForUser', () => {
@@ -37,6 +41,7 @@ describe('finishQuizAttemptForUser', () => {
     )
     expect(awardXp).toHaveBeenCalledWith('u1', 'QUIZ_COMPLETED', 20)
     expect(recordDailyActivity).toHaveBeenCalledWith('u1')
+    expect(evaluateAchievements).toHaveBeenCalledWith('u1')
 
     expect(result).toEqual({ totalXp: 150, currentStreak: 3 })
   })

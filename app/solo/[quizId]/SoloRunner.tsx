@@ -26,6 +26,7 @@ type AnswerResponse = {
   correct: boolean
   correctAnswer: string
   explanation: string | null
+  hint?: string
   pointsAwarded: number
   xpAwarded?: number
   next: AttemptQuestion | null
@@ -282,6 +283,11 @@ export default function SoloRunner({
             </div>
             {result.explanation && (
               <p className="text-xs text-gray-500 text-center">{result.explanation}</p>
+            )}
+            {result.hint && (
+              <p className="text-xs text-brand-700 bg-brand-50 border border-brand-100 rounded-lg px-3 py-2 text-center">
+                💡 {result.hint}
+              </p>
             )}
             <div className="text-center">
               <button

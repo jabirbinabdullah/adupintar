@@ -9,9 +9,13 @@ vi.mock('@/lib/prisma', () => ({
 vi.mock('@/lib/notifications', () => ({
   createNotifications: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock('@/lib/achievements', () => ({
+  evaluateAchievements: vi.fn().mockResolvedValue([]),
+}))
 
 import prisma from '@/lib/prisma'
 import { createNotifications } from '@/lib/notifications'
+import { evaluateAchievements } from '@/lib/achievements'
 import { getDuelTurnUserId, onDuelAttemptFinished } from '@/lib/duel'
 
 describe('getDuelTurnUserId', () => {
@@ -98,9 +102,10 @@ describe('onDuelAttemptFinished', () => {
       undefined,
       '/duel/duel-1'
     )
+    expect(evaluateAchievements).toHaveBeenCalledWith('c1')
   })
 
-  it('skor seri -> winnerId null', async () => {
+  it('skor seri -> winnerId null, tidak ada evaluasi achievement pemenang', async () => {
     vi.mocked(prisma.duel.findUnique).mockResolvedValue({
       id: 'duel-1',
       status: 'ACTIVE',
@@ -117,5 +122,6 @@ describe('onDuelAttemptFinished', () => {
     expect(prisma.duel.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ winnerId: null }) })
     )
+    expect(evaluateAchievements).not.toHaveBeenCalled()
   })
 })

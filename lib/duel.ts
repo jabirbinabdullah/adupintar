@@ -1,5 +1,6 @@
 import prisma from './prisma'
 import { createNotifications } from './notifications'
+import { evaluateAchievements } from './achievements'
 import type { QuizAttempt, Duel } from '@prisma/client'
 
 // Menentukan userId yang gilirannya sekarang: challenger main duluan, lalu
@@ -98,4 +99,12 @@ export async function onDuelAttemptFinished(
     undefined,
     `/duel/${duelId}`
   )
+
+  // Dicek terpisah dari evaluateAchievements di finishQuizAttemptForUser —
+  // saat itu winnerId belum ditentukan (baru diset di atas).
+  if (winnerId) {
+    await evaluateAchievements(winnerId).catch((err: unknown) =>
+      console.error('[achievement] gagal evaluasi:', err)
+    )
+  }
 }

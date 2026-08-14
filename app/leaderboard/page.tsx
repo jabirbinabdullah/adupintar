@@ -5,6 +5,8 @@ import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import Avatar from '@/components/Avatar'
 import FollowButton from '@/components/FollowButton'
+import LeagueTable from '@/components/gamification/LeagueTable'
+import { getWeeklyLeagueForUser } from '@/lib/league'
 
 type LeaderboardRow = {
   id: string
@@ -74,12 +76,17 @@ export default async function LeaderboardPage() {
 
   // Ambil daftar yang sedang diikuti oleh session user
   const followingIds = new Set<string>()
+  let myLeague: Awaited<ReturnType<typeof getWeeklyLeagueForUser>> = null
   if (session) {
-    const follows = await prisma.follow.findMany({
-      where: { followerId: session.user.id },
-      select: { followingId: true },
-    })
+    const [follows, league] = await Promise.all([
+      prisma.follow.findMany({
+        where: { followerId: session.user.id },
+        select: { followingId: true },
+      }),
+      getWeeklyLeagueForUser(session.user.id),
+    ])
     follows.forEach((f) => followingIds.add(f.followingId))
+    myLeague = league
   }
 
   return (
@@ -90,6 +97,17 @@ export default async function LeaderboardPage() {
           Ranking pemain berdasarkan total poin kompetisi
         </p>
       </div>
+
+      {myLeague && (
+        <div className="mb-6">
+          <LeagueTable
+            tier={myLeague.tier}
+            weekStart={myLeague.weekStart}
+            entries={myLeague.entries}
+            currentUserId={session!.user.id}
+          />
+        </div>
+      )}
 
       {ranked.length === 0 ? (
         <p className="text-sm text-gray-400">Belum ada data pertandingan.</p>

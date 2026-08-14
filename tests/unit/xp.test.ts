@@ -7,8 +7,12 @@ vi.mock('@/lib/prisma', () => ({
     userXp: { upsert: vi.fn() },
   },
 }))
+vi.mock('@/lib/league', () => ({
+  addWeeklyLeagueXp: vi.fn().mockResolvedValue(undefined),
+}))
 
 import prisma from '@/lib/prisma'
+import { addWeeklyLeagueXp } from '@/lib/league'
 import { awardXp } from '@/lib/xp'
 
 describe('awardXp', () => {
@@ -40,5 +44,22 @@ describe('awardXp', () => {
     expect(prisma.userXp.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ update: { totalXp: { increment: 20 } } })
     )
+  })
+
+  it('meng-update entri liga mingguan lewat addWeeklyLeagueXp setelah totalXp diketahui', async () => {
+    vi.mocked(prisma.userXp.upsert).mockResolvedValue({ userId: 'u1', totalXp: 45 } as never)
+
+    await awardXp('u1', 'QUIZ_COMPLETED', 20)
+
+    expect(addWeeklyLeagueXp).toHaveBeenCalledWith('u1', 20, 45)
+  })
+
+  it('tetap mengembalikan totalXp meski addWeeklyLeagueXp gagal (non-kritis)', async () => {
+    vi.mocked(prisma.userXp.upsert).mockResolvedValue({ userId: 'u1', totalXp: 45 } as never)
+    vi.mocked(addWeeklyLeagueXp).mockRejectedValue(new Error('boom'))
+
+    const total = await awardXp('u1', 'QUIZ_COMPLETED', 20)
+
+    expect(total).toBe(45)
   })
 })

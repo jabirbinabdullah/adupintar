@@ -2,5 +2,9 @@
   "buildCommand": "npx prisma generate && next build",
   "framework": "nextjs",
   "regions": ["sin1"],
-  "crons": [{ "path": "/api/cron/streak-reminder", "schedule": "0 12 * * *" }]
+  "crons": [
+    { "path": "/api/cron/streak-reminder", "schedule": "0 12 * * *" },
+    { "path": "/api/cron/league-finalize", "schedule": "10 17 * * 0" },
+    { "path": "/api/cron/weekly-ai-summary", "schedule": "30 17 * * 0" }
+  ]
 }
