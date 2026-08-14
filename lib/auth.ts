@@ -24,10 +24,45 @@ export async function authenticateUser(email: string, password: string) {
   return { id: user.id, email: user.email, name: user.name, role: user.role }
 }
 
+// PrismaAdapter menulis ke field standar NextAuth `image` & `emailVerified`, tapi
+// model User di schema ini memakai `avatarUrl` dan tidak punya `emailVerified` sama
+// sekali (lihat prisma/schema.prisma) — createUser/updateUser bawaan gagal dengan
+// "Unknown argument `image`". Override kedua method itu saja untuk memetakan field;
+// method lain (getUser, linkAccount, dst.) sudah cocok dengan schema apa adanya.
+function buildAdapter() {
+  const base = PrismaAdapter(prisma)
+  return {
+    ...base,
+    createUser: async (data: { name?: string | null; email: string; image?: string | null }) => {
+      const user = await prisma.user.create({
+        data: { name: data.name ?? '', email: data.email, avatarUrl: data.image ?? null },
+      })
+      return { ...user, image: user.avatarUrl, emailVerified: null }
+    },
+    updateUser: async (data: {
+      id: string
+      name?: string | null
+      email?: string
+      image?: string | null
+    }) => {
+      const { id, image, name, email } = data
+      const user = await prisma.user.update({
+        where: { id },
+        data: {
+          ...(name != null ? { name } : {}),
+          ...(email != null ? { email } : {}),
+          ...(image !== undefined ? { avatarUrl: image } : {}),
+        },
+      })
+      return { ...user, image: user.avatarUrl, emailVerified: null }
+    },
+  }
+}
+
 export const authOptions: NextAuthOptions = {
   // Prisma adapter diperlukan agar NextAuth bisa menyimpan akun OAuth ke database.
   // Tanpa ini, login Google/Facebook tidak bisa dikaitkan ke user yang sama di session berikutnya.
-  adapter: PrismaAdapter(prisma),
+  adapter: buildAdapter() as NextAuthOptions['adapter'],
 
   providers: [
     // ─── Login email + password (tetap dipertahankan) ───────────────────────
