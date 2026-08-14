@@ -88,11 +88,35 @@ FACEBOOK_CLIENT_SECRET=...
 - Share hasil dengan OG image (Twitter/X + copy link)
 - Upload poster kompetisi (rasio 16:9, via Cloudinary)
 
-### Kuis Real-time
+### Kuis Real-time (Live)
 
 - Room kuis via Socket.io — pemain join, jawab soal, skor tersimpan otomatis
 - Timer countdown client-side
 - Resolusi otomatis match kuis saat kuis selesai
+- Mode spectator — penonton bergabung tanpa ikut bermain (`/quiz/[quizId]/spectate`)
+
+### Kuis Asinkron — Solo & Duel
+
+- Mode solo/self-paced: mulai kapan saja, tanpa room Socket.io
+- Duel 1v1 asinkron: giliran bergantian, didorong via push notification
+- Terintegrasi penuh ke sistem XP/streak (skor & progres konsisten lintas mode)
+
+### Gamifikasi & Retensi
+
+- XP per jawaban benar & bonus kuis selesai, streak harian (zona waktu WIB) dengan reminder push
+- Liga mingguan otomatis berdasarkan band XP, dengan "streak wager" opsional
+- Achievement rule-based, ditampilkan terkunci sampai di-unlock
+
+### AI & Personalisasi (opt-in, satu toggle di profil)
+
+- Generate soal otomatis untuk admin (DeepSeek API)
+- Hint otomatis setelah jawaban salah (bukan langsung kunci jawaban)
+- Rekomendasi latihan personal & ringkasan performa mingguan AI-generated
+
+### Sekolah — Lomba & Asesmen
+
+- Hierarki Sekolah → Kelas, pembuatan tim otomatis dari roster kelas
+- Ujian/asesmen async (pretest, posttest, ujian harian/akhir semester) dengan timer server-enforced, anti-cheat (deteksi tab-switch/blur, blokir copy-paste), dan autosave
 
 ### Autentikasi
 
@@ -115,41 +139,57 @@ FACEBOOK_CLIENT_SECRET=...
 - Manajemen user: filter, ban/unban, reset password
 - Manajemen kompetisi
 
-### Notifikasi
+### Notifikasi & PWA
 
-- Notifikasi real-time via Socket.io (match dimulai, hasil kuis, dll.)
+- Notifikasi real-time via Socket.io (match dimulai, hasil kuis, dll.) + push notification (Web Push/VAPID) saat user offline
+- Progressive Web App: manifest, ikon, service worker cache-first, halaman offline
 
 ## Struktur Direktori
 
 ```
 app/                    # App Router — halaman UI
   page.tsx              # Homepage (hero, kompetisi, kuis, statistik)
-  admin/                # Dashboard admin
-  competitions/[id]/    # Detail kompetisi + chat + share
+  admin/                # Dashboard admin (kompetisi, soal, kuis, user, kategori)
+  assessments/          # UI ujian/asesmen Sekolah
+  competitions/[id]/    # Detail kompetisi + chat + live match + share + scoreboard
+  duel/                 # Duel kuis asinkron 1v1
+  solo/                 # Kuis solo/self-paced
   feed/                 # Feed aktivitas
-  leaderboard/          # Leaderboard global
+  leaderboard/          # Leaderboard global + liga mingguan
   login/ register/      # Auth + OAuth
-  profile/              # Profil user
+  profile/              # Profil user (XP, streak, achievement, toggle AI insight)
+  quiz/[quizId]/         # Sesi kuis real-time (live) + spectate
 pages/api/              # Pages Router — hanya API routes
   socket.ts             # Socket.io handler (wajib Pages Router)
   auth/                 # NextAuth handler
   competitions/         # CRUD + aksi kompetisi
   admin/                # Endpoint admin
-  users/[userId]/       # Follow/unfollow
-  feed.ts               # Feed API
+  assessments/           # Endpoint ujian/asesmen Sekolah
+  quizzes/                # Endpoint kuis solo & duel (attempts, answer)
+  duels/                  # Endpoint duel 1v1
+  gamification/           # Endpoint liga mingguan, achievement, streak wager
+  cron/                   # Endpoint terjadwal (Vercel Cron): reminder streak, finalisasi liga, ringkasan AI mingguan
+  users/[userId]/         # Follow/unfollow, toggle AI insight
+  feed.ts                 # Feed API
 lib/                    # Utilities & helpers
   auth.ts               # Konfigurasi NextAuth
   prisma.ts             # Prisma singleton
   redis.ts              # Redis client
   roomStore.ts          # State room kuis (Redis, TTL 2 jam)
   rateLimit.ts          # Rate limiter sliding window
-  notifications.ts      # Buat & broadcast notifikasi
+  notifications.ts      # Buat & broadcast notifikasi (Socket.io + push)
+  webPush.ts             # Web Push (VAPID)
   activity.ts           # Catat ActivityFeed
   shareImage.ts         # Generate Cloudinary OG image URL
   cloudinary.ts         # Cloudinary client
   schemas.ts            # Zod validation schemas
-components/             # React components
-tests/                  # 12 file, 92 tests
+  quizEngine.ts          # Soal/shuffle/grading — dipakai live & solo/duel
+  quizCompletion.ts      # Alur "kuis selesai" (QuizResult, XP, streak) lintas mode
+  league.ts / streak.ts  # Liga mingguan, streak harian (WIB) & streak wager
+  ai.ts                  # Client DeepSeek (generate soal, hint, ringkasan mingguan)
+  recommendations.ts     # Rekomendasi latihan personal (rule-based)
+components/             # React components (termasuk components/skeletons untuk loading.tsx)
+tests/                  # 42 file, 394 test
 prisma/                 # Schema + migrations
 ```
 
@@ -176,5 +216,5 @@ Proyek ini menerapkan beberapa best practices untuk menjaga kualitas kode:
 ## Status Project
 
 - TypeScript: 0 error
-- Tests: 92 passed (12 file)
-- Build production: berhasil
+- Tests: 394 passed (42 file)
+- Versi: 1.2.0 (lihat `CHANGELOG.md` untuk perubahan setelah rilis ini)

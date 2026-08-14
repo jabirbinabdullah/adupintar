@@ -2,8 +2,8 @@
 
 ## Project
 
-Platform kuis multiplayer real-time dan kompetisi tim/individu. Versi: v1.1.0.
-Stack: Next.js 14 (Pages Router) + TypeScript strict + Prisma + PostgreSQL + Socket.io + NextAuth.js.
+Platform kuis multiplayer real-time dan kompetisi tim/individu. Versi: v1.2.0.
+Stack: Next.js 14 — App Router untuk seluruh UI, Pages Router khusus `/api/*` (Socket.io custom server butuh Pages API runtime) — + TypeScript strict + Prisma + PostgreSQL + Socket.io + NextAuth.js.
 
 ## Konvensi yang Harus Diikuti
 
@@ -37,10 +37,15 @@ Gunakan path alias, bukan relative path panjang:
 
 ### Auth
 
-- Session dibaca dengan `getServerSession(req, res, authOptions)` di API route
-- Session dibaca dengan `getServerSession(req, res, authOptions)` di `getServerSideProps`
+- Di Server Component (`app/**/page.tsx`): `getServerSession(authOptions)` — tanpa `req`/`res`
+- Di API route (`pages/api/**`): `getServerSession(req, res, authOptions)`
 - `session.user.id` dan `session.user.role` selalu tersedia (diisi oleh JWT callback di `lib/auth.ts`)
 - **Jangan** verifikasi JWT secara manual — semua auth lewat NextAuth
+- **Jangan** gunakan `getServerSideProps` — itu pola Pages Router lama, sudah tidak dipakai untuk UI
+
+### App Router (UI)
+
+- Setiap `app/**/page.tsx` baru yang query Prisma wajib punya `loading.tsx` sejajar di direktori yang sama — tanpa itu Next.js memblokir klik navigasi sampai query selesai, bukan streaming fallback instan. Primitive skeleton ada di `components/skeletons/Skeleton.tsx`.
 
 ### Real-time
 

@@ -492,8 +492,8 @@ di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 me
 | 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026)                   |
 | 7    | Monetisasi (entry fee via Midtrans)                 | 🔄 Direvisi → Fase 8.4 (1 Agu 2026)        |
 | 8    | Gamifikasi & retensi — slice 1 (XP, streak)         | ✅ Selesai (1 Agu 2026)                    |
-| 8    | Gamifikasi & retensi — slice 2 (liga, achievement)  | 📋 Direncanakan (1 Agu 2026)               |
-| 8    | AI & personalisasi lanjutan                         | 📋 Direncanakan (1 Agu 2026)               |
+| 8    | Gamifikasi & retensi — slice 2 (liga, achievement)  | ✅ Selesai (14 Agu 2026)                   |
+| 8    | AI & personalisasi lanjutan                         | ✅ Selesai (14 Agu 2026)                   |
 | 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
 | 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |
 | 8    | Mode gameplay asinkron (solo & duel)                | ✅ Selesai (13 Agu 2026)                   |
