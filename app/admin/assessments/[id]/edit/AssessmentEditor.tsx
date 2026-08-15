@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import StatusBadge from '@/components/StatusBadge'
 
 type Category = { id: string; name: string; icon: string; color: string }
 type Question = {
@@ -37,11 +38,6 @@ type Props = {
   initialTargetKelasIds: string[]
 }
 
-const diffColor: Record<string, string> = {
-  EASY: 'bg-green-100 text-green-700',
-  MEDIUM: 'bg-yellow-100 text-yellow-700',
-  HARD: 'bg-red-100 text-red-700',
-}
 const diffLabel: Record<string, string> = { EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' }
 const typeLabel: Record<string, string> = { MULTIPLE_CHOICE: 'PG', TRUE_FALSE: 'B/S' }
 
@@ -442,9 +438,11 @@ export default function AssessmentEditor({
                     >
                       {q.category.icon} {q.category.name}
                     </span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded ${diffColor[q.difficulty]}`}>
-                      {diffLabel[q.difficulty]}
-                    </span>
+                    <StatusBadge
+                      status={q.difficulty}
+                      variant="tag"
+                      label={diffLabel[q.difficulty]}
+                    />
                     <span className="text-xs text-gray-400">
                       {typeLabel[q.type]} · {q.points}p
                     </span>
@@ -494,9 +492,11 @@ export default function AssessmentEditor({
                     >
                       {q.category.icon} {q.category.name}
                     </span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded ${diffColor[q.difficulty]}`}>
-                      {diffLabel[q.difficulty]}
-                    </span>
+                    <StatusBadge
+                      status={q.difficulty}
+                      variant="tag"
+                      label={diffLabel[q.difficulty]}
+                    />
                     <span className="text-xs text-gray-400">
                       {typeLabel[q.type]} · {q.points}p
                     </span>

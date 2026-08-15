@@ -4,24 +4,14 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 
-const diffColor: Record<string, string> = {
-  EASY: 'bg-green-100 text-green-700',
-  MEDIUM: 'bg-yellow-100 text-yellow-700',
-  HARD: 'bg-red-100 text-red-700',
-}
 const diffLabel: Record<string, string> = { EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' }
 const stageTypeLabel: Record<string, string> = {
   WAJIB: 'Wajib',
   REBUTAN: 'Rebutan',
   LEMPARAN: 'Lemparan',
   CHALLENGE: 'Challenge',
-}
-const stageTypeColor: Record<string, string> = {
-  WAJIB: 'bg-blue-100 text-blue-700',
-  REBUTAN: 'bg-orange-100 text-orange-700',
-  LEMPARAN: 'bg-purple-100 text-purple-700',
-  CHALLENGE: 'bg-red-100 text-red-700',
 }
 
 export default async function QuizPreviewPage({ params }: { params: { id: string } }) {
@@ -93,11 +83,11 @@ export default async function QuizPreviewPage({ params }: { params: { id: string
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="font-bold text-gray-900">{stage.name}</h2>
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded-full font-medium ${stageTypeColor[stage.type]}`}
-                  >
-                    {stageTypeLabel[stage.type]}
-                  </span>
+                  <StatusBadge
+                    status={stage.type}
+                    label={stageTypeLabel[stage.type]}
+                    className="font-medium"
+                  />
                 </div>
                 <p className="text-xs text-gray-500">
                   {stage.questions.length} soal · {stage.timePerQuestion}dtk/soal · +
@@ -132,11 +122,11 @@ export default async function QuizPreviewPage({ params }: { params: { id: string
                         >
                           {q.category.icon} {q.category.name}
                         </span>
-                        <span
-                          className={`text-xs px-2 py-0.5 rounded-full font-medium ${diffColor[q.difficulty]}`}
-                        >
-                          {diffLabel[q.difficulty]}
-                        </span>
+                        <StatusBadge
+                          status={q.difficulty}
+                          label={diffLabel[q.difficulty]}
+                          className="font-medium"
+                        />
                       </div>
                       <span className="text-xs text-gray-400">
                         {q.type === 'MULTIPLE_CHOICE'

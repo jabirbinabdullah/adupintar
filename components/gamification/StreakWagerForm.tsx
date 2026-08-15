@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Flame } from '@/components/icons'
 
 export default function StreakWagerForm({
   atRisk,
@@ -20,8 +21,9 @@ export default function StreakWagerForm({
   if (activeWagerXp) {
     return (
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-        <p className="text-sm font-medium text-amber-800">
-          🔥 {activeWagerXp} XP dipertaruhkan — main kuis hari ini biar streak-mu lanjut & XP-nya
+        <p className="text-sm font-medium text-amber-800 flex items-start gap-1.5">
+          <Flame className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600" />
+          {activeWagerXp} XP dipertaruhkan — main kuis hari ini biar streak-mu lanjut & XP-nya
           kembali dobel!
         </p>
       </div>
@@ -51,7 +53,10 @@ export default function StreakWagerForm({
       onSubmit={handleSubmit}
       className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2"
     >
-      <p className="text-sm font-medium text-amber-800">🔥 Streak kamu terancam hilang hari ini!</p>
+      <p className="text-sm font-medium text-amber-800 flex items-center gap-1.5">
+        <Flame className="w-4 h-4 text-amber-600" />
+        Streak kamu terancam hilang hari ini!
+      </p>
       <p className="text-xs text-amber-700">
         Pertaruhkan sebagian XP-mu — main lagi sebelum hari ini berakhir, XP-nya kembali dobel.
         Kalau tidak, XP yang dipertaruhkan hilang.

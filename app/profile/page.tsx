@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 import CreateTeamForm from './CreateTeamForm'
 import AvatarUpload from './AvatarUpload'
 import XpBar from '@/components/gamification/XpBar'
@@ -27,12 +28,6 @@ const compStatusLabel: Record<string, string> = {
   PENDING: 'Menunggu',
   IN_PROGRESS: 'Berlangsung',
   FINISHED: 'Selesai',
-}
-
-const compStatusColor: Record<string, string> = {
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  IN_PROGRESS: 'bg-green-100 text-green-700',
-  FINISHED: 'bg-gray-100 text-gray-600',
 }
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
@@ -274,11 +269,11 @@ export default async function ProfilePage() {
                       )}
                     </div>
                   </div>
-                  <span
-                    className={`text-xs font-medium px-2 py-0.5 rounded-full ${compStatusColor[reg.competition.status]}`}
-                  >
-                    {compStatusLabel[reg.competition.status]}
-                  </span>
+                  <StatusBadge
+                    status={reg.competition.status}
+                    label={compStatusLabel[reg.competition.status]}
+                    className="font-medium"
+                  />
                 </div>
               )
             })}

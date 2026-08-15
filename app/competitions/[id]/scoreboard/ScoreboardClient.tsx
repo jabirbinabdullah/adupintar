@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { io } from 'socket.io-client'
+import StatusBadge from '@/components/StatusBadge'
+import { Trophy } from '@/components/icons'
 
 type Participant = {
   user: { name: string; avatarUrl?: string | null } | null
@@ -29,12 +31,6 @@ type Standing = {
 }
 
 const pName = (p: Participant | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
-
-const statusBg: Record<string, string> = {
-  PENDING: 'bg-gray-100 text-gray-400',
-  IN_PROGRESS: 'bg-green-100 text-green-700 animate-pulse',
-  FINISHED: 'bg-blue-100 text-blue-700',
-}
 
 export default function ScoreboardClient({
   competitionId,
@@ -260,15 +256,17 @@ export default function ScoreboardClient({
                     </div>
 
                     {/* Status */}
-                    <span
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0 ${statusBg[m.status]}`}
-                    >
-                      {m.status === 'IN_PROGRESS'
-                        ? '● LIVE'
-                        : m.status === 'FINISHED'
-                          ? 'Selesai'
-                          : 'Menunggu'}
-                    </span>
+                    <StatusBadge
+                      status={m.status}
+                      label={
+                        m.status === 'IN_PROGRESS'
+                          ? '● LIVE'
+                          : m.status === 'FINISHED'
+                            ? 'Selesai'
+                            : 'Menunggu'
+                      }
+                      className={`font-semibold flex-shrink-0 ${m.status === 'IN_PROGRESS' ? 'animate-pulse' : ''}`}
+                    />
                   </div>
                 )
               })}
@@ -277,7 +275,7 @@ export default function ScoreboardClient({
 
           {roundKeys.length === 0 && (
             <div className="flex flex-col items-center justify-center h-64 text-gray-600">
-              <span className="text-5xl mb-4">🏆</span>
+              <Trophy className="w-12 h-12 mb-4 text-gray-300" />
               <p className="text-lg">Menunggu kompetisi dimulai...</p>
             </div>
           )}

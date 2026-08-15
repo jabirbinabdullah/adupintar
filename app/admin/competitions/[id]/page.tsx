@@ -4,20 +4,9 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 import MatchResultEditor from './MatchResultEditor'
 import BroadcastPanel from './BroadcastPanel'
-
-const statusColor: Record<string, string> = {
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  IN_PROGRESS: 'bg-green-100 text-green-700',
-  FINISHED: 'bg-gray-100 text-gray-600',
-}
-
-const matchStatusColor: Record<string, string> = {
-  PENDING: 'bg-gray-100 text-gray-500',
-  IN_PROGRESS: 'bg-blue-100 text-blue-700',
-  FINISHED: 'bg-green-100 text-green-700',
-}
 
 function participantLabel(
   reg: { user: { name: string } | null; team: { name: string } | null } | null
@@ -129,11 +118,9 @@ export default async function AdminCompetitionDetailPage({ params }: { params: {
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
         <div className="bg-white border border-gray-200 rounded-xl p-3">
           <p className="text-xs text-gray-400 uppercase tracking-wide">Status</p>
-          <span
-            className={`text-xs font-semibold px-2 py-0.5 rounded-full mt-1 inline-block ${statusColor[competition.status]}`}
-          >
-            {competition.status}
-          </span>
+          <div className="mt-1">
+            <StatusBadge status={competition.status} />
+          </div>
         </div>
         <div className="bg-white border border-gray-200 rounded-xl p-3">
           <p className="text-xs text-gray-400 uppercase tracking-wide">Tipe</p>
@@ -291,11 +278,7 @@ export default async function AdminCompetitionDetailPage({ params }: { params: {
                         >
                           <div className="flex items-center gap-3 flex-wrap">
                             {/* Status badge */}
-                            <span
-                              className={`text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${matchStatusColor[match.status]}`}
-                            >
-                              {match.status}
-                            </span>
+                            <StatusBadge status={match.status} className="flex-shrink-0" />
 
                             {/* Peserta & Skor */}
                             <div className="flex-1 flex items-center gap-2 min-w-0">

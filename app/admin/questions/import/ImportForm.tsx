@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react'
 import Link from 'next/link'
+import { BarChart } from '@/components/icons'
 
 type RowResult = { row: number; status: 'ok' | 'error'; message?: string; content?: string }
 type ImportResult = {
@@ -101,7 +102,7 @@ export default function ImportForm() {
         >
           {file ? (
             <div>
-              <p className="text-2xl mb-2">📊</p>
+              <BarChart className="w-7 h-7 mx-auto mb-2 text-brand-500" />
               <p className="font-medium text-gray-900">{file.name}</p>
               <p className="text-sm text-gray-500 mt-1">{(file.size / 1024).toFixed(1)} KB</p>
               <button

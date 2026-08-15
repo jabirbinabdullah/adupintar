@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import { School, Layers, Trophy, FileEdit, FileText, Users } from '@/components/icons'
 import MatchChart from './MatchChart'
 
 // Kartu metrik kecil
@@ -139,7 +140,7 @@ export default async function AdminDashboardPage() {
           href="/admin/schools"
           className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
         >
-          <div className="text-2xl mb-2">🏫</div>
+          <School className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">
             Sekolah
           </h3>
@@ -149,7 +150,7 @@ export default async function AdminDashboardPage() {
           href="/admin/kelas"
           className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
         >
-          <div className="text-2xl mb-2">🎒</div>
+          <Layers className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">Kelas</h3>
           <p className="text-xs text-gray-400 mt-0.5">Kelola kelas & roster siswa</p>
         </Link>
@@ -157,7 +158,7 @@ export default async function AdminDashboardPage() {
           href="/admin/competitions"
           className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
         >
-          <div className="text-2xl mb-2">🏆</div>
+          <Trophy className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">
             Kompetisi
           </h3>
@@ -167,7 +168,7 @@ export default async function AdminDashboardPage() {
           href="/admin/questions"
           className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
         >
-          <div className="text-2xl mb-2">📝</div>
+          <FileEdit className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">
             Bank Soal
           </h3>
@@ -177,7 +178,7 @@ export default async function AdminDashboardPage() {
           href="/admin/quizzes"
           className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
         >
-          <div className="text-2xl mb-2">🗂️</div>
+          <Layers className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">
             Paket Kuis
           </h3>
@@ -187,7 +188,7 @@ export default async function AdminDashboardPage() {
           href="/admin/users"
           className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
         >
-          <div className="text-2xl mb-2">👥</div>
+          <Users className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">User</h3>
           <p className="text-xs text-gray-400 mt-0.5">Filter, ban, reset password</p>
         </Link>
@@ -195,7 +196,7 @@ export default async function AdminDashboardPage() {
           href="/admin/assessments"
           className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
         >
-          <div className="text-2xl mb-2">📄</div>
+          <FileText className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
           <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">Ujian</h3>
           <p className="text-xs text-gray-400 mt-0.5">Buat & kelola ujian/asesmen</p>
         </Link>

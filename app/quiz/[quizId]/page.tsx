@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import useSocket from '@/hooks/useSocket'
 import type { Question } from '@/pages/api/quizzes'
 import Leaderboard from '@/components/Leaderboard'
+import { Trophy } from '@/components/icons'
 
 type Player = { id: string; name: string }
 type Scores = Record<string, number>
@@ -290,7 +291,7 @@ export default function QuizPage() {
         {gameState === 'finished' && (
           <div className="space-y-6 text-center">
             <div className="bg-white border border-gray-200 rounded-2xl p-8">
-              <p className="text-4xl mb-3">🏆</p>
+              <Trophy className="w-10 h-10 mx-auto mb-3 text-amber-500" />
               <h2 className="text-xl font-bold text-gray-900">Kuis Selesai!</h2>
               {winnerName && (
                 <p className="text-gray-600 mt-2">

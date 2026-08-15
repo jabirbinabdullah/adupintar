@@ -4,6 +4,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { fetcher } from '@/lib/fetcher'
 import Avatar from '@/components/Avatar'
+import StatusBadge from '@/components/StatusBadge'
 
 type User = {
   id: string
@@ -113,82 +114,78 @@ export default function UserTable({
 
       {/* Tabel */}
       <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
-            <tr>
-              {['User', 'Email', 'Role', 'Kompetisi', 'Status', 'Aksi'].map((h) => (
-                <th key={h} className="px-4 py-3 text-left font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {users.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-gray-400 text-sm">
-                  Tidak ada user yang ditemukan.
-                </td>
+                {['User', 'Email', 'Role', 'Kompetisi', 'Status', 'Aksi'].map((h) => (
+                  <th key={h} className="px-4 py-3 text-left font-medium">
+                    {h}
+                  </th>
+                ))}
               </tr>
-            )}
-            {users.map((u) => (
-              <tr key={u.id} className={`hover:bg-gray-50 ${u.banned ? 'opacity-60' : ''}`}>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <Avatar name={u.name} url={u.avatarUrl} size={28} />
-                    <span className="font-medium text-gray-900">{u.name}</span>
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-gray-500">{u.email}</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      u.role === 'ADMIN'
-                        ? 'bg-purple-100 text-purple-700'
-                        : 'bg-gray-100 text-gray-600'
-                    }`}
-                  >
-                    {u.role}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-gray-600">{u._count.registrations}</td>
-                <td className="px-4 py-3">
-                  {u.banned ? (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-600">
-                      Dibanned
-                    </span>
-                  ) : (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-600">
-                      Aktif
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  {u.id !== currentUserId && (
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {users.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-gray-400 text-sm">
+                    Tidak ada user yang ditemukan.
+                  </td>
+                </tr>
+              )}
+              {users.map((u) => (
+                <tr key={u.id} className={`hover:bg-gray-50 ${u.banned ? 'opacity-60' : ''}`}>
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => toggleBan(u)}
-                        className={`text-xs font-medium px-2.5 py-1 rounded-lg border transition-colors ${
-                          u.banned
-                            ? 'border-green-200 text-green-600 hover:bg-green-50'
-                            : 'border-red-200 text-red-500 hover:bg-red-50'
-                        }`}
-                      >
-                        {u.banned ? 'Unban' : 'Ban'}
-                      </button>
-                      <button
-                        onClick={() => resetPassword(u)}
-                        className="text-xs font-medium px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
-                      >
-                        Reset PW
-                      </button>
+                      <Avatar name={u.name} url={u.avatarUrl} size={28} />
+                      <span className="font-medium text-gray-900">{u.name}</span>
                     </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  </td>
+                  <td className="px-4 py-3 text-gray-500">{u.email}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge
+                      status={u.role}
+                      tone={u.role === 'ADMIN' ? 'purple' : 'neutral'}
+                      label={u.role}
+                      className="font-semibold"
+                    />
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">{u._count.registrations}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge
+                      status={u.banned ? 'banned' : 'active'}
+                      tone={u.banned ? 'danger' : 'success'}
+                      label={u.banned ? 'Dibanned' : 'Aktif'}
+                      className="font-semibold"
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    {u.id !== currentUserId && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => toggleBan(u)}
+                          className={`text-xs font-medium px-2.5 py-1 rounded-lg border transition-colors ${
+                            u.banned
+                              ? 'border-green-200 text-green-600 hover:bg-green-50'
+                              : 'border-red-200 text-red-500 hover:bg-red-50'
+                          }`}
+                        >
+                          {u.banned ? 'Unban' : 'Ban'}
+                        </button>
+                        <button
+                          onClick={() => resetPassword(u)}
+                          className="text-xs font-medium px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
+                        >
+                          Reset PW
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Modal password sementara */}

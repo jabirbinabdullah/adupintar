@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import useSWR, { mutate as globalMutate } from 'swr'
 import { fetcher } from '@/lib/fetcher'
+import StatusBadge from '@/components/StatusBadge'
 
 type Category = { id: string; name: string; icon: string; color: string }
 type Question = {
@@ -39,19 +40,8 @@ type Props = {
   categories: Category[]
 }
 
-const diffColor: Record<string, string> = {
-  EASY: 'bg-green-100 text-green-700',
-  MEDIUM: 'bg-yellow-100 text-yellow-700',
-  HARD: 'bg-red-100 text-red-700',
-}
 const diffLabel: Record<string, string> = { EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' }
 const diffTime: Record<string, number> = { EASY: 10, MEDIUM: 15, HARD: 25 }
-const stageTypeColor: Record<string, string> = {
-  WAJIB: 'bg-blue-100 text-blue-700',
-  REBUTAN: 'bg-orange-100 text-orange-700',
-  LEMPARAN: 'bg-purple-100 text-purple-700',
-  CHALLENGE: 'bg-red-100 text-red-700',
-}
 const stageTypeLabel: Record<string, string> = {
   WAJIB: 'Wajib',
   REBUTAN: 'Rebutan',
@@ -296,22 +286,27 @@ export default function PaketSoalManager({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-gray-800 text-sm">{stage.name}</span>
-                      <span
-                        className={`text-xs px-1.5 py-0.5 rounded font-medium ${stageTypeColor[stage.type] ?? 'bg-gray-100 text-gray-600'}`}
-                      >
-                        {stageTypeLabel[stage.type] ?? stage.type}
-                      </span>
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOk ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
-                      >
-                        {stage.questions.length} soal {isOk ? '✓' : '(perlu 5–10)'}
-                      </span>
+                      <StatusBadge
+                        status={stage.type}
+                        label={stageTypeLabel[stage.type] ?? stage.type}
+                        variant="tag"
+                        className="font-medium"
+                      />
+                      <StatusBadge
+                        status="jumlah-soal"
+                        tone={isOk ? 'success' : 'danger'}
+                        label={`${stage.questions.length} soal ${isOk ? '✓' : '(perlu 5–10)'}`}
+                        className="font-medium"
+                      />
                     </div>
                     <div className="flex gap-2 mt-1 flex-wrap">
                       {Object.entries(byDiff).map(([d, n]) => (
-                        <span key={d} className={`text-xs px-1.5 py-0.5 rounded ${diffColor[d]}`}>
-                          {diffLabel[d]}: {n} · {diffTime[d]}s
-                        </span>
+                        <StatusBadge
+                          key={d}
+                          status={d}
+                          variant="tag"
+                          label={`${diffLabel[d]}: ${n} · ${diffTime[d]}s`}
+                        />
                       ))}
                       {Object.entries(byCat).map(([c, n]) => (
                         <span
@@ -363,12 +358,11 @@ export default function PaketSoalManager({
                             >
                               {sq.question.category.icon} {sq.question.category.name}
                             </span>
-                            <span
-                              className={`text-xs px-1.5 py-0.5 rounded ${diffColor[sq.question.difficulty]}`}
-                            >
-                              {diffLabel[sq.question.difficulty]} ·{' '}
-                              {diffTime[sq.question.difficulty]}s
-                            </span>
+                            <StatusBadge
+                              status={sq.question.difficulty}
+                              variant="tag"
+                              label={`${diffLabel[sq.question.difficulty]} · ${diffTime[sq.question.difficulty]}s`}
+                            />
                           </div>
                         </div>
                         <button

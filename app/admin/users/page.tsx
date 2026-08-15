@@ -29,7 +29,7 @@ export default async function AdminUsersPage() {
   const serialized = users.map((u) => ({ ...u, createdAt: u.createdAt.toISOString() }))
 
   return (
-    <NavbarWrapper>
+    <NavbarWrapper wide>
       <div className="mb-6 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">

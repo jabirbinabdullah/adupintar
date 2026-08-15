@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import type { Competition, Registration, User, Team, Match, LeagueStanding } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 import CompetitionActions from './CompetitionActions'
 import MatchLiveView from './MatchLiveView'
 import CompetitionChat from './CompetitionChat'
@@ -17,12 +18,6 @@ type EnrichedMatch = Match & {
 type EnrichedStanding = LeagueStanding & { registration: EnrichedRegistration }
 
 const getName = (p: EnrichedRegistration | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
-
-const statusColor: Record<string, string> = {
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  IN_PROGRESS: 'bg-green-100 text-green-700',
-  FINISHED: 'bg-gray-100 text-gray-600',
-}
 
 export default async function CompetitionDetailPage({ params }: { params: { id: string } }) {
   const competition = await prisma.competition.findUnique({
@@ -52,17 +47,9 @@ export default async function CompetitionDetailPage({ params }: { params: { id: 
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{competition.name}</h1>
           <div className="flex gap-2 mt-2 flex-wrap">
-            <span className="text-xs bg-blue-100 text-blue-700 font-medium px-2 py-0.5 rounded-full">
-              {competition.type}
-            </span>
-            <span className="text-xs bg-orange-100 text-orange-700 font-medium px-2 py-0.5 rounded-full">
-              {competition.format}
-            </span>
-            <span
-              className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor[competition.status]}`}
-            >
-              {competition.status}
-            </span>
+            <StatusBadge status={competition.type} className="font-medium" />
+            <StatusBadge status={competition.format} className="font-medium" />
+            <StatusBadge status={competition.status} className="font-medium" />
           </div>
         </div>
         {competition.status === 'FINISHED' && <ShareResult competitionId={competition.id} />}

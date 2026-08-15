@@ -90,7 +90,7 @@ export default async function LeaderboardPage() {
   }
 
   return (
-    <NavbarWrapper>
+    <NavbarWrapper wide>
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Leaderboard Global</h1>
         <p className="text-sm text-gray-500 mt-1">
@@ -126,18 +126,30 @@ export default async function LeaderboardPage() {
             <tbody className="divide-y divide-gray-100">
               {ranked.map((u, i) => {
                 const rank = i + 1
-                const rankStyle =
+                // Emas/perak/perunggu lewat badge berwarna (bukan cuma warna teks) supaya
+                // podium terbaca sekilas — sebelumnya rank 1 & 3 nyaris sama-sama kuning/oranye.
+                const medalStyle =
                   rank === 1
-                    ? 'text-yellow-500 font-bold'
+                    ? 'bg-yellow-400 text-white'
                     : rank === 2
-                      ? 'text-gray-400 font-bold'
+                      ? 'bg-slate-400 text-white'
                       : rank === 3
-                        ? 'text-amber-600 font-bold'
-                        : 'text-gray-400'
+                        ? 'bg-amber-700 text-white'
+                        : ''
 
                 return (
                   <tr key={u.id} className={`hover:bg-gray-50 ${rank <= 3 ? 'bg-gray-50/50' : ''}`}>
-                    <td className={`px-4 py-3 ${rankStyle}`}>{rank}</td>
+                    <td className="px-4 py-3">
+                      {rank <= 3 ? (
+                        <span
+                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${medalStyle}`}
+                        >
+                          {rank}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">{rank}</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <Avatar name={u.name} url={u.avatarUrl} size={28} />

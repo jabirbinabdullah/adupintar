@@ -4,18 +4,13 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 
 const TYPE_LABEL: Record<string, string> = {
   PRETEST: 'Pretest',
   POSTTEST: 'Posttest',
   HARIAN: 'Ujian Harian',
   AKHIR_SEMESTER: 'Ujian Akhir Semester',
-}
-
-const STATUS_STYLE: Record<string, string> = {
-  DRAFT: 'bg-gray-100 text-gray-600',
-  PUBLISHED: 'bg-green-100 text-green-700',
-  CLOSED: 'bg-red-100 text-red-600',
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -70,9 +65,7 @@ export default async function AssessmentsPage() {
               <Link href={`/admin/assessments/${a.id}/edit`} className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="font-medium text-gray-900 truncate">{a.title}</p>
-                  <span className={`text-xs px-1.5 py-0.5 rounded ${STATUS_STYLE[a.status]}`}>
-                    {STATUS_LABEL[a.status]}
-                  </span>
+                  <StatusBadge status={a.status} variant="tag" label={STATUS_LABEL[a.status]} />
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">
                   {TYPE_LABEL[a.type]} · {a._count.questions} soal · {a._count.attempts} attempt

@@ -6,11 +6,12 @@ import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import Avatar from '@/components/Avatar'
 import Link from 'next/link'
+import { Medal, Trophy, Target, Users, Inbox, Sparkles } from '@/components/icons'
 
-const activityIcon: Record<string, string> = {
-  JOINED_COMPETITION: '🏅',
-  WON_MATCH: '🏆',
-  QUIZ_PLAYED: '🎯',
+const activityIcon: Record<string, (props: { className?: string }) => JSX.Element> = {
+  JOINED_COMPETITION: Medal,
+  WON_MATCH: Trophy,
+  QUIZ_PLAYED: Target,
 }
 
 function timeAgo(date: Date): string {
@@ -65,7 +66,7 @@ export default async function FeedPage() {
 
       {followingIds.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-4xl mb-3">👥</p>
+          <Users className="w-10 h-10 mx-auto mb-3 text-gray-300" />
           <p className="text-gray-600 font-medium">Belum mengikuti siapapun</p>
           <p className="text-sm text-gray-400 mt-1">
             Ikuti pemain lain dari{' '}
@@ -77,7 +78,7 @@ export default async function FeedPage() {
         </div>
       ) : activities.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-4xl mb-3">📭</p>
+          <Inbox className="w-10 h-10 mx-auto mb-3 text-gray-300" />
           <p className="text-gray-500">Belum ada aktivitas terbaru.</p>
         </div>
       ) : (
@@ -89,8 +90,11 @@ export default async function FeedPage() {
             >
               <Avatar name={a.actor.name} url={a.actor.avatarUrl ?? null} size={36} />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-gray-800">
-                  <span className="mr-1.5">{activityIcon[a.type] ?? '📌'}</span>
+                <p className="text-sm text-gray-800 flex items-start gap-1.5">
+                  {(() => {
+                    const Icon = activityIcon[a.type] ?? Sparkles
+                    return <Icon className="w-4 h-4 mt-0.5 flex-shrink-0 text-brand-500" />
+                  })()}
                   {a.description}
                 </p>
                 <p className="text-xs text-gray-400 mt-0.5">{timeAgo(a.createdAt)}</p>

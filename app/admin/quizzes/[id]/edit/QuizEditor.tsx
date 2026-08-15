@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import StatusBadge from '@/components/StatusBadge'
+import { ClipboardList } from '@/components/icons'
 
 type Category = { id: string; name: string; icon: string; color: string }
 type Question = {
@@ -32,11 +34,6 @@ type Stage = {
 }
 type Quiz = { id: string; name: string; shuffleQuestions: boolean; shuffleOptions: boolean }
 
-const diffColor: Record<string, string> = {
-  EASY: 'bg-green-100 text-green-700',
-  MEDIUM: 'bg-yellow-100 text-yellow-700',
-  HARD: 'bg-red-100 text-red-700',
-}
 const diffLabel: Record<string, string> = { EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' }
 const typeLabel: Record<string, string> = {
   MULTIPLE_CHOICE: 'PG',
@@ -48,12 +45,6 @@ const stageTypeLabel: Record<StageType, string> = {
   REBUTAN: 'Rebutan',
   LEMPARAN: 'Lemparan',
   CHALLENGE: 'Challenge',
-}
-const stageTypeColor: Record<StageType, string> = {
-  WAJIB: 'bg-blue-100 text-blue-700',
-  REBUTAN: 'bg-orange-100 text-orange-700',
-  LEMPARAN: 'bg-purple-100 text-purple-700',
-  CHALLENGE: 'bg-red-100 text-red-700',
 }
 
 type Props = {
@@ -297,9 +288,11 @@ export default function QuizEditor({
                   >
                     {q.category.icon} {q.category.name}
                   </span>
-                  <span className={`text-xs px-1.5 py-0.5 rounded ${diffColor[q.difficulty]}`}>
-                    {diffLabel[q.difficulty]}
-                  </span>
+                  <StatusBadge
+                    status={q.difficulty}
+                    variant="tag"
+                    label={diffLabel[q.difficulty]}
+                  />
                   <span className="text-xs text-gray-400">
                     {typeLabel[q.type]} · {q.points}p
                   </span>
@@ -355,11 +348,12 @@ export default function QuizEditor({
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
-              <span
-                className={`inline-block px-1 py-0.5 rounded text-xs mr-1.5 ${stageTypeColor[s.type]}`}
-              >
-                {stageTypeLabel[s.type]}
-              </span>
+              <StatusBadge
+                status={s.type}
+                variant="tag"
+                label={stageTypeLabel[s.type]}
+                className="mr-1.5"
+              />
               {s.name}
               <span className="ml-1.5 text-gray-400">({s.questions.length})</span>
             </button>
@@ -381,7 +375,7 @@ export default function QuizEditor({
         {!activeStage ? (
           <div className="flex-1 flex items-center justify-center text-gray-400 text-sm">
             <div className="text-center">
-              <p className="text-4xl mb-3">📋</p>
+              <ClipboardList className="w-10 h-10 mx-auto mb-3 text-gray-300" />
               <p>Belum ada tahap.</p>
               <button
                 onClick={() => setShowNewStage(true)}
@@ -397,11 +391,12 @@ export default function QuizEditor({
             <div className="p-3 bg-gray-50 border-b border-gray-100">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`text-xs px-1.5 py-0.5 rounded font-medium ${stageTypeColor[activeStage.type]}`}
-                  >
-                    {stageTypeLabel[activeStage.type]}
-                  </span>
+                  <StatusBadge
+                    status={activeStage.type}
+                    variant="tag"
+                    label={stageTypeLabel[activeStage.type]}
+                    className="font-medium"
+                  />
                   <span className="text-xs font-semibold text-gray-700">{activeStage.name}</span>
                   <span className="text-xs text-gray-400">{activeStage.questions.length} soal</span>
                 </div>
@@ -510,11 +505,11 @@ export default function QuizEditor({
                       >
                         {sq.question.category.icon} {sq.question.category.name}
                       </span>
-                      <span
-                        className={`text-xs px-1.5 py-0.5 rounded ${diffColor[sq.question.difficulty]}`}
-                      >
-                        {diffLabel[sq.question.difficulty]}
-                      </span>
+                      <StatusBadge
+                        status={sq.question.difficulty}
+                        variant="tag"
+                        label={diffLabel[sq.question.difficulty]}
+                      />
                       <span className="text-xs text-gray-400">{typeLabel[sq.question.type]}</span>
                     </div>
                   </div>

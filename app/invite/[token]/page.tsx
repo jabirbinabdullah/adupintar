@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
+import { Trophy } from '@/components/icons'
 import AcceptInviteButton from './AcceptInviteButton'
 
 export default async function InvitePage({ params }: { params: { token: string } }) {
@@ -34,7 +36,7 @@ export default async function InvitePage({ params }: { params: { token: string }
       <div className="max-w-lg mx-auto py-10">
         <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
           <div className="bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-8 text-center">
-            <div className="text-4xl mb-2">🏆</div>
+            <Trophy className="w-10 h-10 mx-auto mb-2 text-white" />
             <h1 className="text-2xl font-bold text-white">Undangan Kompetisi</h1>
             <p className="text-indigo-100 mt-1 text-sm">Adu Pintar</p>
           </div>
@@ -53,12 +55,18 @@ export default async function InvitePage({ params }: { params: { token: string }
                 <p className="text-sm text-gray-600 mb-3">{invitation.competition.description}</p>
               )}
               <div className="flex gap-2 flex-wrap">
-                <span className="text-xs bg-blue-100 text-blue-700 font-medium px-2 py-0.5 rounded-full">
-                  {typeLabel[invitation.competition.type] ?? invitation.competition.type}
-                </span>
-                <span className="text-xs bg-orange-100 text-orange-700 font-medium px-2 py-0.5 rounded-full">
-                  {formatLabel[invitation.competition.format] ?? invitation.competition.format}
-                </span>
+                <StatusBadge
+                  status={invitation.competition.type}
+                  label={typeLabel[invitation.competition.type] ?? invitation.competition.type}
+                  className="font-medium"
+                />
+                <StatusBadge
+                  status={invitation.competition.format}
+                  label={
+                    formatLabel[invitation.competition.format] ?? invitation.competition.format
+                  }
+                  className="font-medium"
+                />
               </div>
             </div>
 

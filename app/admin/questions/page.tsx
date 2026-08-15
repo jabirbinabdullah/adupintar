@@ -4,12 +4,8 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 
-const diffColor: Record<string, string> = {
-  EASY: 'bg-green-100 text-green-700',
-  MEDIUM: 'bg-yellow-100 text-yellow-700',
-  HARD: 'bg-red-100 text-red-700',
-}
 const diffLabel: Record<string, string> = { EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' }
 const typeLabel: Record<string, string> = {
   MULTIPLE_CHOICE: 'PG',
@@ -65,7 +61,7 @@ export default async function QuestionsPage({
   }
 
   return (
-    <NavbarWrapper>
+    <NavbarWrapper wide>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Bank Soal</h1>
@@ -181,61 +177,59 @@ export default async function QuestionsPage({
           </form>
 
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-gray-500 uppercase text-xs border-b border-gray-200">
-                <tr>
-                  {['Soal', 'Kategori', 'Tipe', 'Kesulitan', 'Poin', 'Tindakan'].map((h) => (
-                    <th key={h} className="px-4 py-3 text-left font-semibold">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {questions.map((q) => (
-                  <tr key={q.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 max-w-xs">
-                      <p className="text-gray-900 line-clamp-2">{q.content}</p>
-                      {q.imageUrl && (
-                        <span className="text-xs text-blue-500 mt-0.5 block">📷 ada gambar</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span
-                        className="text-xs font-medium px-2 py-0.5 rounded-full"
-                        style={{ background: `${q.category.color}20`, color: q.category.color }}
-                      >
-                        {q.category.icon} {q.category.name}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-gray-500">{typeLabel[q.type]}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`text-xs font-medium px-2 py-0.5 rounded-full ${diffColor[q.difficulty]}`}
-                      >
-                        {diffLabel[q.difficulty]}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 font-medium">{q.points}</td>
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/admin/questions/${q.id}/edit`}
-                        className="text-xs font-medium text-brand-600 hover:underline"
-                      >
-                        Edit
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-                {questions.length === 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 text-gray-500 uppercase text-xs border-b border-gray-200">
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-gray-400">
-                      Belum ada soal yang cocok.
-                    </td>
+                    {['Soal', 'Kategori', 'Tipe', 'Kesulitan', 'Poin', 'Tindakan'].map((h) => (
+                      <th key={h} className="px-4 py-3 text-left font-semibold">
+                        {h}
+                      </th>
+                    ))}
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {questions.map((q) => (
+                    <tr key={q.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 max-w-xs">
+                        <p className="text-gray-900 line-clamp-2">{q.content}</p>
+                        {q.imageUrl && (
+                          <span className="text-xs text-blue-500 mt-0.5 block">📷 ada gambar</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span
+                          className="text-xs font-medium px-2 py-0.5 rounded-full"
+                          style={{ background: `${q.category.color}20`, color: q.category.color }}
+                        >
+                          {q.category.icon} {q.category.name}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-gray-500">{typeLabel[q.type]}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={q.difficulty} label={diffLabel[q.difficulty]} />
+                      </td>
+                      <td className="px-4 py-3 text-gray-600 font-medium">{q.points}</td>
+                      <td className="px-4 py-3">
+                        <Link
+                          href={`/admin/questions/${q.id}/edit`}
+                          className="text-xs font-medium text-brand-600 hover:underline"
+                        >
+                          Edit
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                  {questions.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-gray-400">
+                        Belum ada soal yang cocok.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {/* Pagination */}

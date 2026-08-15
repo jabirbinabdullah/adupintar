@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { Trophy } from '@/components/icons'
 
 type AttemptQuestion = {
   id: string
@@ -178,7 +179,7 @@ export default function SoloRunner({
     return (
       <div className="space-y-6 text-center">
         <div className="bg-white border border-gray-200 rounded-2xl p-8">
-          <p className="text-4xl mb-3">🏆</p>
+          <Trophy className="w-10 h-10 mx-auto mb-3 text-amber-500" />
           <h2 className="text-xl font-bold text-gray-900">Kuis Selesai!</h2>
           <p className="text-gray-600 mt-2">
             Skor kamu:{' '}

@@ -147,46 +147,41 @@ function NotificationBell({ userId }: { userId: string }) {
   )
 }
 
+type NavItem = { href: string; label: string }
+
 export default function Navbar() {
   const { data: session } = useSession()
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const isAdmin = session?.user?.role === 'ADMIN'
+
+  // Daftar link nav tunggal — dipakai untuk render desktop (row) & mobile (sheet)
+  // supaya keduanya tidak pernah bisa "menceng" satu sama lain.
+  const navItems: NavItem[] = [
+    { href: '/', label: 'Kuis' },
+    { href: '/competitions', label: 'Kompetisi' },
+    { href: '/leaderboard', label: 'Leaderboard' },
+    ...(session ? [{ href: '/solo', label: 'Kuis Solo' }] : []),
+    ...(session ? [{ href: '/duel', label: 'Duel' }] : []),
+    ...(session ? [{ href: '/feed', label: 'Feed' }] : []),
+    ...(session ? [{ href: '/assessments', label: 'Ujian' }] : []),
+    { href: '/profile', label: 'Profil' },
+  ]
 
   return (
-    <nav className="bg-white border-b border-gray-200 sticky top-0 z-10">
+    <nav className="bg-white border-b border-gray-200 sticky top-0 z-20">
       <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
         <Link href="/" className="font-bold text-brand-600 text-lg tracking-tight">
           Adu Pintar
         </Link>
-        <div className="flex items-center gap-5">
-          <Link href="/" className={navLink}>
-            Kuis
-          </Link>
-          <Link href="/competitions" className={navLink}>
-            Kompetisi
-          </Link>
-          <Link href="/leaderboard" className={navLink}>
-            Leaderboard
-          </Link>
-          {session && (
-            <Link href="/solo" className={navLink}>
-              Kuis Solo
+
+        {/* Nav lengkap — desktop & tablet ke atas */}
+        <div className="hidden md:flex items-center gap-5">
+          {navItems.map((item) => (
+            <Link key={item.href} href={item.href} className={navLink}>
+              {item.label}
             </Link>
-          )}
-          {session && (
-            <Link href="/duel" className={navLink}>
-              Duel
-            </Link>
-          )}
-          {session && (
-            <Link href="/feed" className={navLink}>
-              Feed
-            </Link>
-          )}
-          {session && (
-            <Link href="/assessments" className={navLink}>
-              Ujian
-            </Link>
-          )}
-          {session?.user?.role === 'ADMIN' && (
+          ))}
+          {isAdmin && (
             <Link
               href="/admin"
               className="text-xs font-semibold px-2.5 py-1 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors"
@@ -194,9 +189,6 @@ export default function Navbar() {
               Admin
             </Link>
           )}
-          <Link href="/profile" className={navLink}>
-            Profil
-          </Link>
           {session?.user?.id && <NotificationBell userId={session.user.id} />}
           <button
             onClick={() => signOut({ callbackUrl: '/login' })}
@@ -205,7 +197,75 @@ export default function Navbar() {
             Keluar
           </button>
         </div>
+
+        {/* Bell + hamburger — mobile saja */}
+        <div className="flex md:hidden items-center gap-3">
+          {session?.user?.id && <NotificationBell userId={session.user.id} />}
+          <button
+            onClick={() => setMobileOpen((v) => !v)}
+            className="p-1.5 -mr-1.5 text-gray-500 hover:text-brand-600 transition-colors"
+            aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-6 h-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.8}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-6 h-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.8}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            )}
+          </button>
+        </div>
       </div>
+
+      {/* Sheet menu — mobile saja */}
+      {mobileOpen && (
+        <div className="md:hidden border-t border-gray-200 bg-white px-4 py-3">
+          <div className="flex flex-col">
+            {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className="py-2.5 text-sm font-medium text-gray-700 hover:text-brand-600 border-b border-gray-50 last:border-0"
+              >
+                {item.label}
+              </Link>
+            ))}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="mt-3 text-center text-sm font-semibold px-3 py-2 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors"
+              >
+                Admin
+              </Link>
+            )}
+            <button
+              onClick={() => signOut({ callbackUrl: '/login' })}
+              className="mt-3 py-2.5 text-sm text-gray-400 hover:text-red-500 transition-colors text-left"
+            >
+              Keluar
+            </button>
+          </div>
+        </div>
+      )}
     </nav>
   )
 }

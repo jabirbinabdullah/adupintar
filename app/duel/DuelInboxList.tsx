@@ -4,15 +4,17 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { getDuelInboxForUser } from '@/lib/duel'
+import StatusBadge from '@/components/StatusBadge'
+import { Trophy } from '@/components/icons'
 
 type Inbox = Awaited<ReturnType<typeof getDuelInboxForUser>>
 type DuelRow = Inbox['pendingChallenges'][number]
 
-const STATUS_BADGE: Record<string, string> = {
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  ACTIVE: 'bg-blue-100 text-blue-700',
-  FINISHED: 'bg-green-100 text-green-700',
-  DECLINED: 'bg-gray-100 text-gray-500',
+const STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Menunggu',
+  ACTIVE: 'Berlangsung',
+  FINISHED: 'Selesai',
+  DECLINED: 'Ditolak',
 }
 
 function opponentOf(duel: DuelRow, currentUserId: string) {
@@ -36,9 +38,7 @@ function DuelCard({
         <p className="text-xs text-gray-500 mt-0.5">vs {opponent.name}</p>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
-        <span className={`text-xs px-2 py-1 rounded font-medium ${STATUS_BADGE[duel.status]}`}>
-          {duel.status}
-        </span>
+        <StatusBadge status={duel.status} variant="tag" label={STATUS_LABEL[duel.status]} />
         {children}
       </div>
     </div>
@@ -154,11 +154,14 @@ export default function DuelInboxList({
               <Link key={d.id} href={`/duel/${d.id}`} className="block">
                 <DuelCard duel={d} currentUserId={currentUserId}>
                   {d.status === 'FINISHED' && (
-                    <span className="text-xs font-medium text-gray-500">
+                    <span className="text-xs font-medium text-gray-500 flex items-center gap-1">
+                      {d.winnerId === currentUserId && (
+                        <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                      )}
                       {d.winnerId === null
                         ? 'Seri'
                         : d.winnerId === currentUserId
-                          ? '🏆 Menang'
+                          ? 'Menang'
                           : 'Kalah'}
                     </span>
                   )}

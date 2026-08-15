@@ -1,3 +1,5 @@
+import EmojiIcon from '@/components/EmojiIcon'
+
 type AchievementItem = {
   key: string
   name: string
@@ -15,12 +17,13 @@ export default function AchievementGrid({ achievements }: { achievements: Achiev
           <div
             key={a.key}
             className={`border rounded-xl p-4 text-center transition-opacity ${
-              unlocked
-                ? 'bg-white border-brand-200'
-                : 'bg-gray-50 border-gray-200 opacity-50 grayscale'
+              unlocked ? 'bg-white border-brand-200' : 'bg-gray-50 border-gray-200 opacity-60'
             }`}
           >
-            <p className="text-3xl mb-1">{a.icon}</p>
+            <EmojiIcon
+              emoji={a.icon}
+              className={`w-8 h-8 mx-auto mb-1.5 ${unlocked ? 'text-brand-600' : 'text-gray-300'}`}
+            />
             <p className="text-sm font-semibold text-gray-800">{a.name}</p>
             <p className="text-xs text-gray-500 mt-0.5">{a.description}</p>
             {unlocked && (

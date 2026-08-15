@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import { io } from 'socket.io-client'
 import type { Match, Registration, User, Team } from '@prisma/client'
 import Avatar from '@/components/Avatar'
+import StatusBadge from '@/components/StatusBadge'
 
 type EnrichedRegistration = Registration & {
   user: (User & { avatarUrl?: string | null }) | null
@@ -36,12 +37,6 @@ const statusLabel: Record<string, string> = {
   PENDING: 'Menunggu',
   IN_PROGRESS: 'Sedang Berlangsung',
   FINISHED: 'Selesai',
-}
-
-const statusColor: Record<string, string> = {
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  IN_PROGRESS: 'bg-green-100 text-green-700',
-  FINISHED: 'bg-gray-100 text-gray-600',
 }
 
 // ── MatchCard ─────────────────────────────────────────────────────────────────
@@ -126,11 +121,11 @@ function MatchCard({
           {!match.winnerId && match.status === 'FINISHED' && (
             <span className="text-xs text-gray-500 font-medium">Seri</span>
           )}
-          <span
-            className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColor[match.status]}`}
-          >
-            {statusLabel[match.status]}
-          </span>
+          <StatusBadge
+            status={match.status}
+            label={statusLabel[match.status]}
+            className="font-medium"
+          />
           {canEdit && (
             <button
               onClick={() => setOpen((v) => !v)}

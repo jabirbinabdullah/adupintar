@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { CompetitionType, CompetitionFormat, CompetitionStatus } from '@prisma/client'
+import { Medal, Handshake, Target, Users } from '@/components/icons'
 
 type Props = {
   id: string
@@ -20,10 +21,10 @@ const gradientByType: Record<CompetitionType, string> = {
   QUIZ: 'from-orange-500 to-amber-600',
 }
 
-const iconByType: Record<CompetitionType, string> = {
-  INDIVIDUAL: '🏅',
-  TEAM: '🤝',
-  QUIZ: '🎯',
+const iconByType: Record<CompetitionType, (props: { className?: string }) => JSX.Element> = {
+  INDIVIDUAL: Medal,
+  TEAM: Handshake,
+  QUIZ: Target,
 }
 
 const labelByFormat: Record<CompetitionFormat, string> = {
@@ -65,6 +66,7 @@ export default function CompetitionCard({
   showRegisterButton,
 }: Props) {
   const badge = statusBadge[status]
+  const TypeIcon = iconByType[type]
 
   return (
     <Link
@@ -86,7 +88,7 @@ export default function CompetitionCard({
           <div
             className={`w-full h-full bg-gradient-to-br ${gradientByType[type]} flex flex-col items-center justify-center gap-2 group-hover:scale-105 transition-transform duration-300`}
           >
-            <span className="text-5xl">{iconByType[type]}</span>
+            <TypeIcon className="w-12 h-12 text-white/90" />
             <span className="text-white/80 text-xs font-medium tracking-wide uppercase">
               {labelByType[type]}
             </span>
@@ -104,8 +106,9 @@ export default function CompetitionCard({
         </span>
 
         {/* Jumlah peserta di pojok kanan atas */}
-        <span className="absolute top-3 right-3 text-[11px] font-medium px-2 py-1 rounded-full bg-black/30 backdrop-blur-sm text-white/90">
-          👥 {participantCount} peserta
+        <span className="absolute top-3 right-3 text-[11px] font-medium px-2 py-1 rounded-full bg-black/30 backdrop-blur-sm text-white/90 flex items-center gap-1">
+          <Users className="w-3 h-3" />
+          {participantCount} peserta
         </span>
       </div>
 

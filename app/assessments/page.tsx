@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
+import type { BadgeTone } from '@/lib/badges'
 
 const TYPE_LABEL: Record<string, string> = {
   PRETEST: 'Pretest',
@@ -16,20 +18,20 @@ function statusOf(a: {
   windowStart: Date
   windowEnd: Date
   myAttempt: { status: string; score: number | null } | null
-}): { label: string; style: string } {
+}): { label: string; tone: BadgeTone } {
   if (a.myAttempt) {
     if (a.myAttempt.status === 'IN_PROGRESS') {
-      return { label: 'Sedang Dikerjakan', style: 'bg-blue-100 text-blue-700' }
+      return { label: 'Sedang Dikerjakan', tone: 'info' }
     }
     return {
       label: `Selesai — Skor ${a.myAttempt.score ?? '-'}`,
-      style: 'bg-green-100 text-green-700',
+      tone: 'success',
     }
   }
   const now = new Date()
-  if (now < a.windowStart) return { label: 'Belum Dibuka', style: 'bg-gray-100 text-gray-500' }
-  if (now > a.windowEnd) return { label: 'Sudah Berakhir', style: 'bg-red-100 text-red-500' }
-  return { label: 'Tersedia — Mulai Sekarang', style: 'bg-brand-100 text-brand-700' }
+  if (now < a.windowStart) return { label: 'Belum Dibuka', tone: 'neutral' }
+  if (now > a.windowEnd) return { label: 'Sudah Berakhir', tone: 'danger' }
+  return { label: 'Tersedia — Mulai Sekarang', tone: 'brand' }
 }
 
 export default async function AssessmentsPage() {
@@ -106,11 +108,13 @@ export default async function AssessmentsPage() {
                       })}
                     </p>
                   </div>
-                  <span
-                    className={`text-xs px-2 py-1 rounded flex-shrink-0 font-medium ${status.style}`}
-                  >
-                    {status.label}
-                  </span>
+                  <StatusBadge
+                    status="assessment-window"
+                    tone={status.tone}
+                    label={status.label}
+                    variant="tag"
+                    className="flex-shrink-0 font-medium"
+                  />
                 </div>
               </Link>
             )

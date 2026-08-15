@@ -109,6 +109,15 @@ tests/
 - **Response format:** selalu `{ data }` atau `{ error: string }`
 - **Secret:** tidak boleh ada di kode — gunakan `.env`
 
+## Pola UI
+
+- **Badge status/tag:** jangan buat `Record<string, string>` warna baru di halaman. Semua warna status (kompetisi, match, duel, assessment, difficulty, dst) di-resolve dari satu sumber di `lib/badges.ts` (`STATUS_TONE`) lewat komponen `<StatusBadge status="IN_PROGRESS" label="..." />` (`components/StatusBadge.tsx`). Status baru yang belum ada di `STATUS_TONE` otomatis fallback ke tone `neutral` — tambahkan entrinya di `lib/badges.ts`, jangan hardcode warna di tempat pakai. Pakai `variant="tag"` untuk metadata inline padat (beberapa badge sebaris), default `variant="pill"` untuk badge berdiri sendiri.
+- **Ikon:** jangan tambah karakter emoji mentah untuk ikon UI yang persisten (achievement, status, quick action, empty state) — renderingnya bergantung penuh pada font emoji perangkat dan bisa tampil kotak kosong. Tambahkan SVG baru di `components/icons.tsx` (stroke `currentColor`, viewBox `0 0 24 24`, mengikuti gaya ikon lonceng notifikasi yang sudah ada), lalu render langsung atau lewat `<EmojiIcon emoji="🔥" />` (`components/EmojiIcon.tsx`) kalau sumber datanya masih string emoji dari DB/katalog. Emoji yang benar-benar dipilih bebas oleh user (mis. ikon kategori soal di admin) boleh tetap emoji apa adanya.
+- **Border radius:** `rounded-lg` untuk kontrol kecil (button, input, badge/tag padat), `rounded-xl` untuk card konten (competition card, list row, panel form), `rounded-2xl` untuk container besar (hero section, stat card dashboard, modal). Jangan pilih radius secara acak per komponen baru — ikuti tingkatan ini.
+- **Lebar konten:** `NavbarWrapper` (`components/NavbarWrapper.tsx`) membungkus semua halaman dengan kolom `max-w-4xl` yang konsisten. Untuk halaman berisi tabel padat/leaderboard (banyak kolom, butuh ruang horizontal lebih), pakai `<NavbarWrapper wide>` (`max-w-6xl`) alih-alih menambah `max-w-*` sendiri di dalam halaman.
+- **Kartu kompetisi:** render `Competition` selalu lewat `<CompetitionCard />` (`components/CompetitionCard.tsx`) — jangan hand-roll ulang row/card kompetisi di halaman baru, itu sumber drift visual (lihat riwayat: `/competitions` sempat py ulang versi polos sendiri).
+- **Navbar mobile:** `components/Navbar.tsx` sudah collapse ke sheet menu di bawah breakpoint `md`. Kalau menambah item nav baru, tambahkan ke array `navItems` (dipakai bareng oleh render desktop & mobile) — jangan tambah `<Link>` manual cuma di satu sisi.
+
 ## Pola Auth
 
 ```ts

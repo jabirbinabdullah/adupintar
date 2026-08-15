@@ -4,13 +4,9 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 import { loadAttemptEnforceExpiry } from '@/lib/assessment'
 
-const STATUS_STYLE: Record<string, string> = {
-  IN_PROGRESS: 'bg-blue-100 text-blue-700',
-  SUBMITTED: 'bg-green-100 text-green-700',
-  AUTO_SUBMITTED: 'bg-yellow-100 text-yellow-700',
-}
 const STATUS_LABEL: Record<string, string> = {
   IN_PROGRESS: 'Sedang Mengerjakan',
   SUBMITTED: 'Sudah Disubmit',
@@ -51,7 +47,7 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
   const maxScore = assessment._count.questions
 
   return (
-    <NavbarWrapper>
+    <NavbarWrapper wide>
       <div className="flex items-center justify-between mb-6">
         <div>
           <p className="text-sm text-gray-500 mb-1">
@@ -103,9 +99,7 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
                     {a.user.kelas?.nickname ?? a.user.kelas?.name ?? '-'}
                   </td>
                   <td className="px-4 py-2.5">
-                    <span className={`text-xs px-1.5 py-0.5 rounded ${STATUS_STYLE[a.status]}`}>
-                      {STATUS_LABEL[a.status]}
-                    </span>
+                    <StatusBadge status={a.status} variant="tag" label={STATUS_LABEL[a.status]} />
                   </td>
                   <td className="px-4 py-2.5 text-gray-800 font-medium">
                     {a.score ?? '-'}
