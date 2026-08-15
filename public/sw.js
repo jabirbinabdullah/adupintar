@@ -1,4 +1,4 @@
-const CACHE_NAME = 'adu-pintar-v1'
+const CACHE_NAME = 'adu-pintar-v2'
 const OFFLINE_URL = '/offline'
 
 const PRECACHE_URLS = [OFFLINE_URL, '/icons/icon-192.svg', '/icons/icon-512.svg']
