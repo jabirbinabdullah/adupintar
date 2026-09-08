@@ -36,10 +36,13 @@ export type Room = {
   quizEnded: boolean
   matchId?: string
   competitionId?: string
+  quizId?: string // Quiz.id asli — beda dari room key kalau room ini match turnamen (key = Match.id)
   timePerQuestion?: number
   questions?: RoomQuestion[] // dimuat saat start-quiz dari DB
   answeredInCurrent?: string[] // socketId yang sudah menjawab soal saat ini
   spectators?: Spectator[]
+  hostSocketId?: string // socket.id pemain pertama yang join — divalidasi server-side
+  questionDeadline?: number // epoch ms — batas waktu jawab soal saat ini, ditegakkan server
 }
 
 const key = (quizId: string) => `room:${quizId}`

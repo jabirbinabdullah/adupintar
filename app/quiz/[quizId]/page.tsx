@@ -11,7 +11,11 @@ import { Trophy } from '@/components/icons'
 type Player = { id: string; name: string }
 type Scores = Record<string, number>
 type GameState = 'lobby' | 'in_progress' | 'finished'
-type ClientQuestion = Omit<Question, 'correctAnswer'> & { timeLimit?: number; difficulty?: string }
+type ClientQuestion = Omit<Question, 'correctAnswer'> & {
+  timeLimit?: number
+  difficulty?: string
+  index: number
+}
 
 export default function QuizPage() {
   const params = useParams()
@@ -109,12 +113,17 @@ export default function QuizPage() {
   const handleStartQuiz = () => socket && isHost && socket.emit('start-quiz', quizId)
   const handleNextQuestion = () => socket && isHost && socket.emit('next-question', quizId)
   const handleSubmitAnswer = (i: number) => {
-    if (socket && !hasAnswered) {
+    if (socket && !hasAnswered && currentQuestion) {
       const timeSpent =
         questionTimeLimit !== null && timeLeft !== null
           ? Math.max(1, questionTimeLimit - timeLeft)
           : undefined
-      socket.emit('submit-answer', { quizId, answerIndex: i, timeSpent })
+      socket.emit('submit-answer', {
+        quizId,
+        answerIndex: i,
+        timeSpent,
+        questionIndex: currentQuestion.index,
+      })
       setHasAnswered(true)
     }
   }
@@ -254,7 +263,7 @@ export default function QuizPage() {
                   <button
                     key={i}
                     onClick={() => handleSubmitAnswer(i)}
-                    disabled={hasAnswered}
+                    disabled={hasAnswered || timeLeft === 0}
                     className="py-4 px-3 border-2 border-gray-200 hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60 disabled:cursor-not-allowed text-sm font-medium text-gray-700 rounded-xl transition-colors text-center"
                   >
                     {opt}
