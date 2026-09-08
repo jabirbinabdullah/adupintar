@@ -405,15 +405,41 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 - [ ] Ekspor PDF rekap nilai — belum ada library PDF sama sekali di codebase ini; ditunda sampai ada keputusan pilihan library
 - [ ] Grading soal tipe Isian Singkat (`SHORT_ANSWER`) — butuh alur grading manual guru yang belum dirancang; untuk sekarang picker soal ujian dibatasi ke Pilihan Ganda & Benar/Salah saja
 
-#### Milestone 2 — Ujian Live (belum dikerjakan)
+#### Milestone 2 — Ujian Live
 
-- [ ] Perbaiki bug resolusi `quizId` di jalur tournament quiz (`pages/api/socket.ts`) — saat ini quizId yang dipakai sebenarnya adalah `Match.id`, bukan `Quiz.id` asli
-- [ ] Server-side timer enforcement di mesin Socket.io (saat ini timer murni kosmetik di client, host manual klik "berikutnya")
-- [ ] Host-authority enforcement di server (saat ini semua event `start-quiz`/`next-question` tidak divalidasi siapa host-nya)
-- [ ] Setelah mesin diperkuat: sambungkan mode Live ke `Assessment` sebagai alternatif mode async Milestone 1
+**Slice A — Perkuat Mesin Kuis Live (Socket.io)** (✅ selesai, 8 Sep 2026)
+
+- [x] Perbaiki bug resolusi `quizId` di jalur tournament quiz (`pages/api/socket.ts`) — saat ini quizId yang dipakai sebenarnya adalah `Match.id`, bukan `Quiz.id` asli
+- [x] Server-side timer enforcement di mesin Socket.io (saat ini timer murni kosmetik di client, host manual klik "berikutnya")
+- [x] Host-authority enforcement di server (saat ini semua event `start-quiz`/`next-question` tidak divalidasi siapa host-nya)
+
+Saat menelusuri item di atas ditemukan bug produksi yang belum tercatat: handler `start-quiz`
+men-destructure `{ quizId, quizDbId }` dari argumen, padahal client selalu emit `quizId` sebagai
+string polos sejak fitur turnamen kuis dibuat (2 Jun 2026) — destructuring object dari string
+primitif selalu menghasilkan `undefined`, sehingga **kuis live (standalone maupun turnamen) macet
+permanen di lobby, tidak pernah benar-benar bisa dimulai**. Diperbaiki sekaligus dengan tiga item
+di atas (satu akar masalah — lihat `CHANGELOG.md`). Logika handler diekstrak dari
+`pages/api/socket.ts` ke `lib/socketQuizHandlers.ts` (pola sama seperti `lib/quizEngine.ts`) supaya
+bisa ditest dengan `http` server + `socket.io-client` asli, bukan cuma mock. Diverifikasi juga
+manual end-to-end terhadap dev server sungguhan (bukan cuma test otomatis) — lewat verifikasi itu
+ditemukan & diperbaiki race disconnect yang bisa menyisakan player "hantu" di room state dan
+membuat auto-advance mendorong soal terus-menerus di room yang sudah ditinggal.
+
+**Ditemukan, belum diperbaiki (di luar scope slice ini):** `lib/roomStore.ts` `updateRoom` masih
+baca-ubah-tulis yang tidak atomik terhadap Redis — dua event nyaris bersamaan (mis. dua disconnect,
+atau join vs auto-advance) bisa saling menimpa. Guard di atas menutup gejala paling parah (room
+zombie), tapi race dasarnya belum diperbaiki secara umum; perlu dievaluasi ulang kalau intensitas
+pemakaian live-mode naik (mis. setelah Slice B).
+
+**Slice B — Sambungkan mode Live ke `Assessment`** (📋 direncanakan, belum dimulai)
+
+- [ ] Model attempt untuk sesi live (guru sebagai host, siswa join lewat room seperti kuis live biasa)
+- [ ] UI guru: mulai sesi Live untuk sebuah `Assessment`
+- [ ] UI siswa: join sesi Live, hormati target kelas (`AssessmentKelas`) seperti Milestone 1
+- [ ] Anti-cheat saat sesi live (reuse `AntiCheatEvent`) + keputusan XP/streak untuk mode live
 - [ ] Prinsip privasi edge-first untuk anti-cheat: proses sinyal deteksi di client, kirim hanya event/flag teragregasi ke server (bukan data mentah) — selaras arah industri lockdown browser 2026, memperkuat pola batching event yang sudah ada di Milestone 1 (ditambahkan dari riset benchmarking 13 Agu 2026)
 
-**Status:** 📋 Direncanakan, belum dimulai.
+**Status:** 🔄 Slice A selesai; Slice B direncanakan terpisah, belum dimulai.
 
 ---
 
@@ -502,4 +528,5 @@ di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 me
 | 8    | Distribusi mobile — penyempurnaan PWA               | 📋 Direncanakan (13 Agu 2026)              |
 | —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                    |
 | —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)            |
-| —    | **Sekolah** Fase 2 M2 — Ujian Live                  | 📋 Direncanakan, belum dimulai             |
+| —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live  | ✅ Selesai (8 Sep 2026)                    |
+| —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment  | 📋 Direncanakan, belum dimulai             |
