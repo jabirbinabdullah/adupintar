@@ -439,15 +439,17 @@ Strategi jangka panjang: tetap hybrid ini selama Socket.io masih jadi backbone r
 
 Fitur-fitur berikut diimplementasikan selama pengembangan tetapi belum ada di roadmap asli. Detail lengkap ada di `CHANGELOG.md`. Untuk fitur tambahan pasca-Fase 6, lihat subseksi "Fitur tambahan Fase 7" di atas.
 
-| Fitur                                                               | Selesai            |
-| ------------------------------------------------------------------- | ------------------ |
-| Sistem manajemen soal kuis (bank soal, kategori, tingkat kesulitan) | 2 Jun 2026         |
-| Import soal massal dari file XLSX                                   | 3 Jun 2026         |
-| Multi-stage quiz (kuis bertingkat dalam satu sesi)                  | 3 Jun 2026         |
-| Timer adaptif per tingkat kesulitan                                 | 9 Jun 2026         |
-| Halaman paket soal untuk admin                                      | 9 Jun 2026         |
-| Undangan peserta kompetisi via email (token 7 hari)                 | sebelum 9 Jun 2026 |
-| OAuth Google via NextAuth                                           | sebelum 9 Jun 2026 |
+| Fitur                                                                                                                          | Selesai            |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| Sistem manajemen soal kuis (bank soal, kategori, tingkat kesulitan)                                                            | 2 Jun 2026         |
+| Import soal massal dari file XLSX                                                                                              | 3 Jun 2026         |
+| Multi-stage quiz (kuis bertingkat dalam satu sesi)                                                                             | 3 Jun 2026         |
+| Timer adaptif per tingkat kesulitan                                                                                            | 9 Jun 2026         |
+| Halaman paket soal untuk admin                                                                                                 | 9 Jun 2026         |
+| Undangan peserta kompetisi via email (token 7 hari)                                                                            | sebelum 9 Jun 2026 |
+| OAuth Google via NextAuth                                                                                                      | sebelum 9 Jun 2026 |
+| Audit & overhaul UI (navbar mobile, `StatusBadge` terpusat, ikon SVG, fix service worker aktif di dev, whitelist avatar OAuth) | 15 Agu 2026        |
+| Panduan admin Bank Soal (dokumen DOCX)                                                                                         | 15 Agu 2026        |
 
 ---
 
