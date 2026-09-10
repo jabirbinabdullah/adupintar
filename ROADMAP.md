@@ -431,15 +431,46 @@ atau join vs auto-advance) bisa saling menimpa. Guard di atas menutup gejala pal
 zombie), tapi race dasarnya belum diperbaiki secara umum; perlu dievaluasi ulang kalau intensitas
 pemakaian live-mode naik (mis. setelah Slice B).
 
-**Slice B — Sambungkan mode Live ke `Assessment`** (📋 direncanakan, belum dimulai)
+**Slice B — Sambungkan mode Live ke `Assessment`** (✅ selesai, 10 Sep 2026)
 
-- [ ] Model attempt untuk sesi live (guru sebagai host, siswa join lewat room seperti kuis live biasa)
-- [ ] UI guru: mulai sesi Live untuk sebuah `Assessment`
-- [ ] UI siswa: join sesi Live, hormati target kelas (`AssessmentKelas`) seperti Milestone 1
-- [ ] Anti-cheat saat sesi live (reuse `AntiCheatEvent`) + keputusan XP/streak untuk mode live
-- [ ] Prinsip privasi edge-first untuk anti-cheat: proses sinyal deteksi di client, kirim hanya event/flag teragregasi ke server (bukan data mentah) — selaras arah industri lockdown browser 2026, memperkuat pola batching event yang sudah ada di Milestone 1 (ditambahkan dari riset benchmarking 13 Agu 2026)
+- [x] Sesi live untuk sebuah `Assessment` — reuse penuh mesin Socket.io Slice A (room ephemeral di
+      Redis, key = `Assessment.id`), **tanpa migrasi Prisma baru sama sekali**: admin jadi host lewat
+      `join-spectator` (role `ADMIN` divalidasi server-side dari JWT — tidak ada role guru terpisah di
+      app ini), siswa join lewat `join-room` yang sudah ada. Hasil per-siswa jadi permanen lewat
+      `AssessmentAttempt`/`AssessmentAnswer` Milestone 1 — dibuat saat host klik "Mulai" untuk tiap
+      siswa yang sudah di lobby (siswa yang join setelah sesi dimulai ditolak, keputusan sadar — bukan
+      gap), lalu dinilai lewat `gradeAndFinalizeAttempt` M1 dipakai apa adanya (`lib/assessment.ts`)
+      supaya semua UI admin M1 yang sudah ada (rekap, export Excel, detail per-attempt) otomatis
+      bekerja untuk hasil sesi live tanpa perubahan.
+- [x] UI guru: `/admin/assessments/[id]/live` — roster, mulai/lanjut soal, skor real-time (host-only)
+- [x] UI siswa: `/assessments/[id]/live` — eligibility (published, jendela waktu, target kelas,
+      belum pernah attempt) dicek sebelum join, sama seperti M1
+- [x] Skor & status benar/salah **disembunyikan dari siswa selama sesi berjalan** (keputusan
+      produk) — siswa cuma lihat "tersimpan", skor final cuma untuk dirinya sendiri setelah sesi
+      selesai (bukan ranking kelas, konsisten dengan M1 yang juga tidak pernah menunjukkan skor siswa
+      lain); host tetap lihat progres penuh secara real-time
+- [x] XP/streak **diberikan** untuk sesi live selesai (keputusan produk, sengaja beda dari mode
+      async yang tidak pernah memberi XP) — lewat `finishLiveAssessmentAttempt` baru, bukan `QuizResult`
+      (assessmentId bukan `Quiz.id` asli)
+- [x] Anti-cheat saat sesi live: reuse penuh capture logic M1 (diekstrak jadi hook
+      `hooks/useAntiCheatCapture.ts`, dipakai `AttemptRunner.tsx` & halaman live baru) + endpoint HTTP
+      M1 yang sudah ada (`/api/assessments/attempts/[attemptId]/events`) — nol perubahan backend
 
-**Status:** 🔄 Slice A selesai; Slice B direncanakan terpisah, belum dimulai.
+**Bug produksi kedua yang ditemukan** (di luar scope awal, ditemukan lewat verifikasi manual
+end-to-end terhadap dev server sungguhan — bukan test otomatis): `io.use` middleware Socket.io
+(`lib/socketQuizHandlers.ts`, ada sejak fitur live pertama kali dibuat) memanggil `getToken({req:
+socket.request, ...})`, tapi next-auth v4's `SessionStore` cuma baca `req.cookies` (objek/Map ala
+Next.js) — **tidak pernah** fallback ke parsing header `Cookie` mentah. `socket.request` adalah raw
+`http.IncomingMessage` dari koneksi Socket.io (di-handle engine.io langsung di atas `net.Server`, di
+luar request pipeline Next.js) yang tidak pernah punya `req.cookies`. **Akibatnya `socket.data.userId`
+selalu `null` untuk SEMUA user yang login, di semua mode kuis live, sejak fitur ini pertama kali
+dibuat** — silent, karena guest name-based play tetap terasa jalan normal tanpa userId terverifikasi
+(cuma fitur yang bergantung padanya diam-diam tidak pernah jalan: `QuestionAnswer.userId`,
+`awardXp` per jawaban benar, notifikasi `join-user`). Baru kelihatan sekarang karena Slice B
+menambah pengecekan `socket.data.role === 'ADMIN'` yang bergantung penuh pada token terverifikasi.
+Diperbaiki dengan parsing manual header `Cookie` jadi objek sebelum dipanggilkan ke `getToken`.
+
+**Status:** ✅ Selesai (10 Sep 2026).
 
 ---
 
@@ -529,4 +560,4 @@ di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 me
 | —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                    |
 | —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)            |
 | —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live  | ✅ Selesai (8 Sep 2026)                    |
-| —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment  | 📋 Direncanakan, belum dimulai             |
+| —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment  | ✅ Selesai (10 Sep 2026)                   |
