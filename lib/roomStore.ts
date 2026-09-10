@@ -11,7 +11,12 @@ import redis from './redis'
 
 const TTL_SECONDS = 60 * 60 * 2 // 2 hours
 
-export type Player = { id: string; name: string; userId?: string }
+export type Player = {
+  id: string
+  name: string
+  userId?: string
+  assessmentAttemptId?: string // AssessmentAttempt milik pemain ini, kalau room ini sesi ujian live
+}
 export type Spectator = { id: string; userId?: string; name?: string }
 export type Scores = Record<string, number>
 
@@ -37,6 +42,7 @@ export type Room = {
   matchId?: string
   competitionId?: string
   quizId?: string // Quiz.id asli — beda dari room key kalau room ini match turnamen (key = Match.id)
+  assessmentId?: string // di-set kalau room ini sesi ujian live (key = Assessment.id), bukan kuis biasa
   timePerQuestion?: number
   questions?: RoomQuestion[] // dimuat saat start-quiz dari DB
   answeredInCurrent?: string[] // socketId yang sudah menjawab soal saat ini

@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAntiCheatCapture } from '@/hooks/useAntiCheatCapture'
 
 type QuestionForClient = {
   id: string
@@ -17,7 +18,6 @@ type AttemptState = {
   expiresAt: string
   score: number | null
 }
-type CheatEventType = 'TAB_SWITCH' | 'WINDOW_BLUR' | 'COPY_ATTEMPT' | 'PASTE_ATTEMPT'
 
 export default function AttemptRunner({
   attemptId,
@@ -39,8 +39,6 @@ export default function AttemptRunner({
   const [msLeft, setMsLeft] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [savingQuestionId, setSavingQuestionId] = useState<string | null>(null)
-
-  const eventBuffer = useRef<{ type: CheatEventType; occurredAt: string }[]>([])
 
   // ── Muat attempt ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -101,66 +99,13 @@ export default function AttemptRunner({
     return () => clearInterval(interval)
   }, [attempt, doSubmit])
 
-  // ── Kirim event anti-cheat yang tertampung (batched) ───────────────────
-  const flushEvents = useCallback(() => {
-    if (eventBuffer.current.length === 0) return
-    const events = eventBuffer.current
-    eventBuffer.current = []
-    fetch(`/api/assessments/attempts/${attemptId}/events`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ events }),
-      keepalive: true,
-    }).catch(() => {})
-  }, [attemptId])
-
-  useEffect(() => {
-    if (!attempt || attempt.status !== 'IN_PROGRESS') return
-    const interval = setInterval(flushEvents, 5000)
-    window.addEventListener('beforeunload', flushEvents)
-    return () => {
-      clearInterval(interval)
-      window.removeEventListener('beforeunload', flushEvents)
-      flushEvents()
-    }
-  }, [attempt, flushEvents])
-
-  // ── Listener anti-cheat ─────────────────────────────────────────────────
-  useEffect(() => {
-    if (!attempt || attempt.status !== 'IN_PROGRESS') return
-
-    const record = (type: CheatEventType) => {
-      eventBuffer.current.push({ type, occurredAt: new Date().toISOString() })
-    }
-
-    const onVisibility = () => {
-      if (document.hidden) record('TAB_SWITCH')
-    }
-    const onBlur = () => record('WINDOW_BLUR')
-    const onCopy = (e: ClipboardEvent) => {
-      record('COPY_ATTEMPT')
-      if (blockCopyPaste) e.preventDefault()
-    }
-    const onPaste = (e: ClipboardEvent) => {
-      record('PASTE_ATTEMPT')
-      if (blockCopyPaste) e.preventDefault()
-    }
-
-    if (detectTabSwitch) {
-      document.addEventListener('visibilitychange', onVisibility)
-      window.addEventListener('blur', onBlur)
-    }
-    if (blockCopyPaste) {
-      document.addEventListener('copy', onCopy)
-      document.addEventListener('paste', onPaste)
-    }
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('blur', onBlur)
-      document.removeEventListener('copy', onCopy)
-      document.removeEventListener('paste', onPaste)
-    }
-  }, [attempt, detectTabSwitch, blockCopyPaste])
+  // ── Anti-cheat (tab-switch/blur, copy-paste) ────────────────────────────
+  const { flush: flushEvents } = useAntiCheatCapture({
+    attemptId,
+    active: attempt?.status === 'IN_PROGRESS',
+    detectTabSwitch,
+    blockCopyPaste,
+  })
 
   // ── Simpan jawaban ──────────────────────────────────────────────────────
   const selectAnswer = async (questionId: string, value: string) => {

@@ -126,7 +126,15 @@ export default async function AssessmentDetailPage({
             </div>
           )
         ) : windowOpen ? (
-          <StartAttemptButton assessmentId={id} />
+          <div className="space-y-2">
+            <StartAttemptButton assessmentId={id} />
+            <Link
+              href={`/assessments/${id}/live`}
+              className="block text-center w-full px-4 py-2.5 text-sm text-gray-600 hover:text-brand-600 border border-gray-200 hover:border-brand-300 rounded-lg transition-colors"
+            >
+              Atau ikuti Sesi Live (kalau gurumu sedang menjalankannya sekarang)
+            </Link>
+          </div>
         ) : now < assessment.windowStart ? (
           <p className="text-center text-sm text-gray-400 bg-gray-50 rounded-lg p-3">
             Ujian belum dibuka

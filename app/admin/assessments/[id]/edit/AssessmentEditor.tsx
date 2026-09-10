@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import StatusBadge from '@/components/StatusBadge'
 
 type Category = { id: string; name: string; icon: string; color: string }
@@ -220,6 +221,14 @@ export default function AssessmentEditor({
           <p className="font-semibold text-gray-800 text-sm">Detail Ujian</p>
           <div className="flex items-center gap-2">
             {metaMsg && <span className="text-xs text-green-600">{metaMsg}</span>}
+            {isPublished && (
+              <Link
+                href={`/admin/assessments/${assessment.id}/live`}
+                className="text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 px-3 py-1.5 rounded-lg"
+              >
+                Mulai Sesi Live
+              </Link>
+            )}
             {isDraft ? (
               <button
                 onClick={publish}

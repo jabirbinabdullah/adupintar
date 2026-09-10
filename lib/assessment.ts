@@ -1,6 +1,11 @@
 import type { AssessmentAttempt, Prisma } from '@prisma/client'
 import prisma from './prisma'
-import { seededShuffle, resolveCorrectAnswerText } from './quizEngine'
+import { seededShuffle, shuffle, resolveCorrectAnswerText, DIFFICULTY_TIME } from './quizEngine'
+import { awardXp } from './xp'
+import { recordDailyActivity } from './streak'
+import { recordActivity } from './activity'
+import { evaluateAchievements } from './achievements'
+import type { RoomQuestion } from './roomStore'
 
 type Tx = Prisma.TransactionClient
 
@@ -109,4 +114,87 @@ export async function loadAttemptEnforceExpiry(
     }
     return attempt
   })
+}
+
+// ─── Sesi ujian Live (Sekolah Fase 2 M2 Slice B) ─────────────────────────────
+
+// Muat soal Assessment dalam bentuk RoomQuestion, dipakai room Socket.io live
+// yang sama persis dengan kuis biasa (lib/socketQuizHandlers.ts) — bukan
+// seededShuffle (deterministik lintas reload) karena room live sudah menyimpan
+// urutan soal apa adanya di Redis selama sesi berlangsung, sama seperti
+// loadQuestionsFromDB untuk kuis live biasa.
+export async function loadAssessmentQuestionsForRoom(
+  assessmentId: string,
+  shuffleQuestions: boolean,
+  shuffleOptions: boolean
+): Promise<RoomQuestion[]> {
+  const assessment = await prisma.assessment.findUnique({
+    where: { id: assessmentId },
+    include: {
+      questions: {
+        orderBy: { order: 'asc' },
+        include: { question: true },
+      },
+    },
+  })
+  if (!assessment) return []
+
+  const ordered = shuffleQuestions ? shuffle(assessment.questions) : assessment.questions
+
+  return ordered.map((aq) => {
+    const q = aq.question
+    let options = (q.options as string[] | null) ?? ['Benar', 'Salah']
+    let correctAnswer = q.correctAnswer
+
+    if (shuffleOptions && q.type === 'MULTIPLE_CHOICE' && options.length > 1) {
+      const correctIdx = Number(q.correctAnswer)
+      const correctText = options[correctIdx]
+      const shuffled = shuffle(options)
+      const newCorrectIdx = shuffled.indexOf(correctText)
+      options = shuffled
+      correctAnswer = String(newCorrectIdx)
+    }
+
+    const difficulty = q.difficulty as 'EASY' | 'MEDIUM' | 'HARD'
+    return {
+      id: q.id,
+      content: q.content,
+      type: q.type as 'MULTIPLE_CHOICE' | 'TRUE_FALSE',
+      options,
+      correctAnswer,
+      points: aq.points ?? q.points, // sumber sama dengan gradeAndFinalizeAttempt
+      imageUrl: q.imageUrl,
+      explanation: q.explanation,
+      difficulty,
+      timeLimit: DIFFICULTY_TIME[difficulty] ?? 15,
+    }
+  })
+}
+
+// Finalisasi satu attempt di akhir sesi live: reuse gradeAndFinalizeAttempt apa
+// adanya (M1) supaya skor/isCorrect/pointsAwarded konsisten dengan mode async,
+// lalu tambahkan XP/streak/activity/achievement — SENGAJA tidak membuat
+// QuizResult (beda dari finishQuizAttemptForUser di lib/quizCompletion.ts)
+// karena assessmentId bukan Quiz.id asli.
+export async function finishLiveAssessmentAttempt(
+  userId: string,
+  attemptId: string,
+  displayName: string
+): Promise<{ score: number; totalXp: number; currentStreak: number }> {
+  const score = await prisma.$transaction((tx) =>
+    gradeAndFinalizeAttempt(tx, attemptId, 'SUBMITTED')
+  )
+
+  await recordActivity(
+    userId,
+    'QUIZ_PLAYED',
+    `${displayName} menyelesaikan ujian live dengan skor ${score}`
+  )
+  const totalXp = await awardXp(userId, 'QUIZ_COMPLETED', 20)
+  const { currentStreak } = await recordDailyActivity(userId)
+  await evaluateAchievements(userId).catch((err: unknown) =>
+    console.error('[achievement] gagal evaluasi:', err)
+  )
+
+  return { score, totalXp, currentStreak }
 }
