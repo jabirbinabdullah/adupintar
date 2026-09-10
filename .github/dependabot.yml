@@ -6,6 +6,14 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      # Next 16 menghapus command `next lint` dan butuh migrasi ke flat-config
+      # ESLint + eslint-config-next kompatibel + verifikasi ulang custom server
+      # Socket.io di Pages Router (lihat CLAUDE.md "Keputusan Router") — bump
+      # major sengaja ditunda sampai migrasi itu dikerjakan deliberately,
+      # bukan lewat auto-PR Dependabot. Patch/minor 14.x tetap diusulkan.
+      - dependency-name: 'next'
+        update-types: ['version-update:semver-major']
     groups:
       dev-tooling:
         patterns:
