@@ -57,7 +57,9 @@ import { registerQuizSocketHandlers } from '@/lib/socketQuizHandlers'
 
 // ─── Fixtures & helpers ────────────────────────────────────────────────────────
 
-const ASSESSMENT_ID = 'assess1'
+// Id unik per test (diisi di beforeEach): disconnect dari test sebelumnya yang
+// masih berjalan async tidak boleh menyentuh room milik test berikutnya.
+let ASSESSMENT_ID = 'assess1'
 const assessmentFixture = {
   id: ASSESSMENT_ID,
   status: 'PUBLISHED',
@@ -128,6 +130,8 @@ let clients: ClientSocket[] = []
 beforeEach(async () => {
   vi.clearAllMocks()
   fakeRedisStore.clear()
+  ASSESSMENT_ID = `assess-${Math.random().toString(36).slice(2, 10)}`
+  assessmentFixture.id = ASSESSMENT_ID
   clients = []
   ;({ httpServer, port } = await startServer())
 
