@@ -25,6 +25,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ### Diperbaiki
 
+- **Lost update di room kuis live** (`lib/roomStore.ts`, `lib/socketQuizHandlers.ts`) — `updateRoom` memakai read-modify-write yang tidak atomik: 30 join bersamaan hanya menyisakan 1 pemain. Sekarang update memakai compare-and-set lewat script Lua (token revisi di `room:<id>:rev`, retry dengan jitter), room format lama tetap terbaca. `join-room`, `join-spectator`, dan `disconnect` menulis pada data terbaru, dan room kosong dihapus hanya kalau masih kosong saat itu juga. Ditambah test unit `tests/unit/roomStore.test.ts` dan test join bersamaan di `socketQuizEngine.test.ts`.
 - **Rate limit** tidak lagi melempar error saat env Upstash Redis belum dikonfigurasi — fallback ke `success: true` agar dev lokal tanpa Redis tidak terhambat.
 - **Avatar eksternal 500 di `/leaderboard`** — `next.config.js` belum punya `images.remotePatterns` sama sekali; ditambahkan whitelist `res.cloudinary.com` (produksi) dan `api.dicebear.com` (avatar seed dev), lalu menyusul `lh3.googleusercontent.com` dan `platform-lookaside.fbsbx.com` (avatar OAuth Google/Facebook yang tadinya belum terdaftar dan melempar error saat render foto profil di Leaderboard).
 - **Test rate-limit** kini men-set env Upstash di `tests/setup.ts` agar `rateLimit.test.ts` menguji jalur rate-limiting asli (di-mock lewat `@/lib/redis`), bukan diam-diam lewat jalur fallback di atas.
