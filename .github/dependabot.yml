@@ -25,8 +25,23 @@ updates:
       # @commitlint/cli 21 butuh Node >=22.12, sedangkan CI memakai Node 20.
       - dependency-name: '@commitlint/*'
         update-types: ['version-update:semver-major']
+      # husky 9 mengubah format hook (setup kita masih husky 8 dengan header
+      # `. _/husky.sh`). Naik major hanya lewat migrasi hook yang disengaja.
+      - dependency-name: 'husky'
+        update-types: ['version-update:semver-major']
+      # lint-staged 17 butuh Node >=22.22, sedangkan CI memakai Node 20.
+      - dependency-name: 'lint-staged'
+        update-types: ['version-update:semver-major']
+      # eslint-config-next major mengikuti Next major — ikut migrasi Next 16.
+      - dependency-name: 'eslint-config-next'
+        update-types: ['version-update:semver-major']
     groups:
       dev-tooling:
+        # Hanya minor dan patch dalam satu PR. Major diusulkan satu per satu
+        # supaya bisa ditolak atau diuji terpisah.
+        update-types:
+          - minor
+          - patch
         patterns:
           - eslint*
           - prettier*
