@@ -11,6 +11,7 @@ import {
   getOrCreateRoom,
   getRoom,
   updateRoom,
+  updateOrCreateRoom,
   deleteRoom,
   deleteRoomIfEmpty,
 } from '@/lib/roomStore'
@@ -79,6 +80,17 @@ describe('roomStore — update atomik', () => {
     expect(updated?.players.map((p) => p.id)).toEqual(['lama'])
     expect((await getRoom('legacy'))?.players.map((p) => p.id)).toEqual(['lama'])
     expect(fakeStore.has('room:legacy:rev')).toBe(true)
+  })
+})
+
+describe('roomStore — updateOrCreateRoom', () => {
+  it('membuat room yang belum ada lalu menerapkan updater', async () => {
+    const room = await updateOrCreateRoom('baru', (r) => {
+      r.players.push(player('x'))
+    })
+
+    expect(room?.players.map((p) => p.id)).toEqual(['x'])
+    expect((await getRoom('baru'))?.players.map((p) => p.id)).toEqual(['x'])
   })
 })
 

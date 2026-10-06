@@ -7,6 +7,7 @@ import {
   updateRoom,
   deleteRoom,
   deleteRoomIfEmpty,
+  updateOrCreateRoom,
 } from '@/lib/roomStore'
 import redis from '@/lib/redis'
 import prisma from '@/lib/prisma'
@@ -409,7 +410,7 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         // join bersamaan tidak saling menimpa. Pemain pertama yang join jadi host —
         // divalidasi server-side di start-quiz/next-question. Room ujian live TIDAK
         // pernah dapat host lewat jalur ini — host cuma admin lewat join-spectator.
-        const room = await updateRoom(quizId, (r) => {
+        const room = await updateOrCreateRoom(quizId, (r) => {
           if (assessmentId) r.assessmentId = assessmentId
           if (matchFields && !r.matchId) Object.assign(r, matchFields)
           if (!r.assessmentId && r.players.length === 0) r.hostSocketId = socket.id
@@ -458,9 +459,8 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         socket.join(quizId)
         socket.join(`spectator:${quizId}`)
 
-        await getOrCreateRoom(quizId)
         const spectatorUserId = (socket.data.userId as string | undefined) ?? undefined
-        const room = await updateRoom(quizId, (r) => {
+        const room = await updateOrCreateRoom(quizId, (r) => {
           if (assessmentId) {
             r.assessmentId = assessmentId
             if (!r.hostSocketId) r.hostSocketId = socket.id
