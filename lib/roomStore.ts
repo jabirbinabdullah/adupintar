@@ -200,3 +200,21 @@ export async function deleteRoomIfEmpty(quizId: string): Promise<boolean> {
   }
   throw new Error(`deleteRoomIfEmpty: konflik berulang untuk room ${quizId}`)
 }
+
+/**
+ * Pastikan room ada lalu ubah secara atomik. Kalau room dihapus di antara
+ * pembuatan dan penulisan (mis. disconnect pemain terakhir yang bersamaan dengan
+ * join), room dibuat ulang dan penulisan dicoba lagi. Tanpa ini join bisa
+ * diam-diam gagal. Balik `null` hanya kalau room terus hilang.
+ */
+export async function updateOrCreateRoom(
+  quizId: string,
+  updater: (room: Room) => Room | void
+): Promise<Room | null> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await getOrCreateRoom(quizId)
+    const room = await updateRoom(quizId, updater)
+    if (room) return room
+  }
+  return null
+}
