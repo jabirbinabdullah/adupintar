@@ -33,9 +33,7 @@ export default async function Page() {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
 
-  const data = await prisma.competition.findMany({
-    /* ... */
-  })
+  const data = await prisma.competition.findMany({/* ... */})
 
   return <div>{/* render */}</div>
 }

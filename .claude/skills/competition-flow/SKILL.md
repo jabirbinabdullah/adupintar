@@ -169,9 +169,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const data = await prisma.competition.findUnique({
       where: { id },
-      include: {
-        /* sesuaikan */
-      },
+      include: {/* sesuaikan */},
     })
     if (!data) return res.status(404).json({ error: 'Kompetisi tidak ditemukan' })
     return res.status(200).json({ data })

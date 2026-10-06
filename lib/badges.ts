@@ -5,14 +5,7 @@
 // lihat components/StatusBadge.tsx.
 
 export type BadgeTone =
-  | 'neutral'
-  | 'info'
-  | 'success'
-  | 'warning'
-  | 'danger'
-  | 'purple'
-  | 'orange'
-  | 'brand'
+  'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple' | 'orange' | 'brand'
 
 export const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: 'bg-gray-100 text-gray-600',

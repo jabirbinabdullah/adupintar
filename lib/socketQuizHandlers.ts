@@ -157,8 +157,7 @@ async function checkStudentEligibleForLiveAssessment(
 }
 
 type LoadedRoomQuestions =
-  | { questions: RoomQuestion[]; attemptByPlayerId: Map<string, string> }
-  | { error: string }
+  { questions: RoomQuestion[]; attemptByPlayerId: Map<string, string> } | { error: string }
 
 async function loadQuestionsForQuizRoom(targetQuizId: string): Promise<LoadedRoomQuestions> {
   const quiz = await prisma.quiz.findUnique({ where: { id: targetQuizId } })
