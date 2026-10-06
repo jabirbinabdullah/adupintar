@@ -10,19 +10,10 @@ import type { RoomQuestion } from '@/lib/roomStore'
 // tanpa Upstash sungguhan (pola sama seperti tests/api/rateLimit.test.ts).
 const { fakeRedisStore } = vi.hoisted(() => ({ fakeRedisStore: new Map<string, string>() }))
 
-vi.mock('@/lib/redis', () => ({
-  default: {
-    get: vi.fn(async (key: string) => fakeRedisStore.get(key) ?? null),
-    set: vi.fn(async (key: string, value: string, opts?: { nx?: boolean }) => {
-      if (opts?.nx && fakeRedisStore.has(key)) return null
-      fakeRedisStore.set(key, value)
-      return 'OK'
-    }),
-    del: vi.fn(async (key: string) => {
-      fakeRedisStore.delete(key)
-    }),
-  },
-}))
+vi.mock('@/lib/redis', async () => {
+  const { createFakeRedis } = await import('../helpers/fakeRedis')
+  return { default: createFakeRedis(fakeRedisStore) }
+})
 
 // Baca userId terverifikasi dari query param `token` di handshake — tiap
 // client test bisa "login" sebagai user berbeda tanpa JWT sungguhan.
@@ -313,5 +304,26 @@ describe('registerQuizSocketHandlers — timer server-side', () => {
     await sleep(3500)
 
     expect(fakeRedisStore.has('room:quizAbandoned')).toBe(false)
+  }, 10000)
+})
+
+describe('registerQuizSocketHandlers — join bersamaan', () => {
+  it('dua pemain yang join bersamaan keduanya tercatat, dan hanya satu yang jadi host', async () => {
+    const [alice, bob] = await Promise.all([
+      join('quizConcurrent', 'Alice', 'alice'),
+      join('quizConcurrent', 'Bob', 'bob'),
+    ])
+
+    // Helper join resolve saat event pertama diterima, jadi tunggu state final di store
+    await vi.waitFor(
+      () => {
+        const room = JSON.parse(fakeRedisStore.get('room:quizConcurrent') ?? 'null')
+        expect(room.players.map((p: { id: string }) => p.id).sort()).toEqual(
+          [alice.id, bob.id].sort()
+        )
+        expect([alice.id, bob.id]).toContain(room.hostSocketId)
+      },
+      { timeout: 3000 }
+    )
   }, 10000)
 })

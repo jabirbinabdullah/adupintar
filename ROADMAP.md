@@ -425,11 +425,12 @@ manual end-to-end terhadap dev server sungguhan (bukan cuma test otomatis) — l
 ditemukan & diperbaiki race disconnect yang bisa menyisakan player "hantu" di room state dan
 membuat auto-advance mendorong soal terus-menerus di room yang sudah ditinggal.
 
-**Ditemukan, belum diperbaiki (di luar scope slice ini):** `lib/roomStore.ts` `updateRoom` masih
-baca-ubah-tulis yang tidak atomik terhadap Redis — dua event nyaris bersamaan (mis. dua disconnect,
-atau join vs auto-advance) bisa saling menimpa. Guard di atas menutup gejala paling parah (room
-zombie), tapi race dasarnya belum diperbaiki secara umum; perlu dievaluasi ulang kalau intensitas
-pemakaian live-mode naik (mis. setelah Slice B).
+**Ditemukan saat Slice A, sekarang sudah diperbaiki:** `lib/roomStore.ts` `updateRoom` dulu
+baca-ubah-tulis yang tidak atomik terhadap Redis, sehingga dua event nyaris bersamaan (mis. dua
+join, atau join vs disconnect) bisa saling menimpa. Sekarang `updateRoom` memakai compare-and-set
+lewat script Lua dengan token revisi dan retry, `join-room`/`join-spectator`/`disconnect` menulis
+pada data terbaru, dan penghapusan room kosong hanya terjadi kalau room masih kosong saat itu
+(lihat `CHANGELOG.md`).
 
 **Slice B — Sambungkan mode Live ke `Assessment`** (✅ selesai, 10 Sep 2026)
 

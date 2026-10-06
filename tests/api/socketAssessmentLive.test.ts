@@ -8,19 +8,10 @@ import type { RoomQuestion } from '@/lib/roomStore'
 // ─── Mock ─────────────────────────────────────────────────────────────────────
 const { fakeRedisStore } = vi.hoisted(() => ({ fakeRedisStore: new Map<string, string>() }))
 
-vi.mock('@/lib/redis', () => ({
-  default: {
-    get: vi.fn(async (key: string) => fakeRedisStore.get(key) ?? null),
-    set: vi.fn(async (key: string, value: string, opts?: { nx?: boolean }) => {
-      if (opts?.nx && fakeRedisStore.has(key)) return null
-      fakeRedisStore.set(key, value)
-      return 'OK'
-    }),
-    del: vi.fn(async (key: string) => {
-      fakeRedisStore.delete(key)
-    }),
-  },
-}))
+vi.mock('@/lib/redis', async () => {
+  const { createFakeRedis } = await import('../helpers/fakeRedis')
+  return { default: createFakeRedis(fakeRedisStore) }
+})
 
 // Baca userId + role terverifikasi dari query param handshake — tiap client
 // test bisa "login" sebagai user/admin berbeda tanpa JWT sungguhan.

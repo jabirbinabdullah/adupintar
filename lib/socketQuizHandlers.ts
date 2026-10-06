@@ -1,7 +1,13 @@
 import type { NextApiRequest } from 'next'
 import type { Server as ServerIO } from 'socket.io'
 import { getToken } from 'next-auth/jwt'
-import { getRoom, getOrCreateRoom, updateRoom, deleteRoom } from '@/lib/roomStore'
+import {
+  getRoom,
+  getOrCreateRoom,
+  updateRoom,
+  deleteRoom,
+  deleteRoomIfEmpty,
+} from '@/lib/roomStore'
 import redis from '@/lib/redis'
 import prisma from '@/lib/prisma'
 import { loadQuestionsFromDB, forClient, validateTimeSpent } from '@/lib/quizEngine'
@@ -9,7 +15,7 @@ import { awardXp } from '@/lib/xp'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
 import { loadAssessmentQuestionsForRoom, finishLiveAssessmentAttempt } from '@/lib/assessment'
 
-import type { Player, RoomQuestion } from '@/lib/roomStore'
+import type { Player, Room, RoomQuestion } from '@/lib/roomStore'
 
 // socket.request adalah raw http.IncomingMessage dari koneksi Socket.io
 // (di-handle langsung oleh engine.io di atas net.Server, di luar request
@@ -374,34 +380,43 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         currentRoomId = quizId
         socket.join(quizId)
 
-        const room = await getOrCreateRoom(quizId)
-        if (assessmentId) room.assessmentId = assessmentId
+        const existing = await getOrCreateRoom(quizId)
 
         // Ambil timePerQuestion & Quiz.id asli dari match/competition jika ini kuis turnamen
-        // (room key = Match.id di jalur ini, bukan Quiz.id — lihat Room.quizId di roomStore.ts)
-        if (matchId && !room.matchId) {
+        // (room key = Match.id di jalur ini, bukan Quiz.id — lihat Room.quizId di roomStore.ts).
+        // Query DB dilakukan di luar updateRoom: updater harus murni karena bisa diulang saat konflik.
+        let matchFields: Pick<
+          Room,
+          'matchId' | 'competitionId' | 'timePerQuestion' | 'quizId'
+        > | null = null
+        if (matchId && !existing.matchId) {
           const match = await prisma.match.findUnique({
             where: { id: matchId },
             include: { competition: true },
           })
           if (match) {
-            room.matchId = matchId
-            room.competitionId = match.competition.id
-            room.timePerQuestion = match.competition.timePerQuestion
-            room.quizId = match.competition.quizId ?? undefined
+            matchFields = {
+              matchId,
+              competitionId: match.competition.id,
+              timePerQuestion: match.competition.timePerQuestion,
+              quizId: match.competition.quizId ?? undefined,
+            }
             await prisma.match.update({ where: { id: matchId }, data: { quizRoomId: quizId } })
           }
         }
 
-        // Pemain pertama yang join jadi host — divalidasi server-side di start-quiz/next-question,
-        // bukan cuma diasumsikan client dari urutan array seperti sebelumnya. Room ujian live
-        // TIDAK pernah dapat host lewat jalur ini — host cuma admin lewat join-spectator.
-        if (!room.assessmentId && room.players.length === 0) {
-          room.hostSocketId = socket.id
-        }
-        room.players.push({ id: socket.id, name, userId: verifiedUserId })
-        room.scores[socket.id] = 0
-        await updateRoom(quizId, () => room)
+        // Semua penulisan dilakukan pada data terbaru di dalam updateRoom, supaya
+        // join bersamaan tidak saling menimpa. Pemain pertama yang join jadi host —
+        // divalidasi server-side di start-quiz/next-question. Room ujian live TIDAK
+        // pernah dapat host lewat jalur ini — host cuma admin lewat join-spectator.
+        const room = await updateRoom(quizId, (r) => {
+          if (assessmentId) r.assessmentId = assessmentId
+          if (matchFields && !r.matchId) Object.assign(r, matchFields)
+          if (!r.assessmentId && r.players.length === 0) r.hostSocketId = socket.id
+          r.players.push({ id: socket.id, name, userId: verifiedUserId })
+          r.scores[socket.id] = 0
+        })
+        if (!room) return
 
         io.to(quizId).emit('update-player-list', room.players)
       }
@@ -443,20 +458,19 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         socket.join(quizId)
         socket.join(`spectator:${quizId}`)
 
-        const room = await getOrCreateRoom(quizId)
-        if (assessmentId) {
-          room.assessmentId = assessmentId
-          if (!room.hostSocketId) room.hostSocketId = socket.id
-        }
-        if (!room.spectators) room.spectators = []
-        room.spectators.push({
-          id: socket.id,
-          userId: (socket.data.userId as string | undefined) ?? undefined,
-          name,
+        await getOrCreateRoom(quizId)
+        const spectatorUserId = (socket.data.userId as string | undefined) ?? undefined
+        const room = await updateRoom(quizId, (r) => {
+          if (assessmentId) {
+            r.assessmentId = assessmentId
+            if (!r.hostSocketId) r.hostSocketId = socket.id
+          }
+          if (!r.spectators) r.spectators = []
+          r.spectators.push({ id: socket.id, userId: spectatorUserId, name })
         })
-        await updateRoom(quizId, () => room)
+        if (!room) return
 
-        io.to(quizId).emit('update-spectator-count', room.spectators.length)
+        io.to(quizId).emit('update-spectator-count', (room.spectators ?? []).length)
 
         // Kirim snapshot state saat ini ke spectator baru
         if (room.quizEnded) {
@@ -691,39 +705,44 @@ export function registerQuizSocketHandlers(io: ServerIO) {
     // ── disconnect ────────────────────────────────────────────────────────────
     socket.on('disconnect', async () => {
       if (!currentRoomId) return
-      const room = await getRoom(currentRoomId)
-      if (!room) return
+      const roomId = currentRoomId
 
       if (socket.data.isSpectator) {
-        room.spectators = (room.spectators ?? []).filter((s) => s.id !== socket.id)
-        // Host ujian live cuma diklaim lewat join-spectator (admin), bukan
-        // room.players — kalau host itu yang disconnect, lepas klaimnya supaya
-        // admin lain (atau admin yang sama, reconnect) bisa jadi host lagi.
-        if (room.assessmentId && room.hostSocketId === socket.id) {
-          room.hostSocketId = undefined
-        }
-        await updateRoom(currentRoomId, () => room)
-        io.to(currentRoomId).emit('update-spectator-count', room.spectators.length)
+        const room = await updateRoom(roomId, (r) => {
+          r.spectators = (r.spectators ?? []).filter((s) => s.id !== socket.id)
+          // Host ujian live cuma diklaim lewat join-spectator (admin), bukan
+          // room.players — kalau host itu yang disconnect, lepas klaimnya supaya
+          // admin lain (atau admin yang sama, reconnect) bisa jadi host lagi.
+          if (r.assessmentId && r.hostSocketId === socket.id) {
+            r.hostSocketId = undefined
+          }
+        })
+        if (room) io.to(roomId).emit('update-spectator-count', (room.spectators ?? []).length)
         return
       }
 
-      delete room.scores[socket.id]
-      room.players = room.players.filter((p) => p.id !== socket.id)
-
-      if (room.players.length === 0) {
-        clearAutoAdvance(currentRoomId)
-        await deleteRoom(currentRoomId)
-      } else {
+      const room = await updateRoom(roomId, (r) => {
+        delete r.scores[socket.id]
+        r.players = r.players.filter((p) => p.id !== socket.id)
         // Kalau host yang disconnect, pemain berikutnya jadi host — konsisten
         // dengan client yang menurunkan status host dari urutan pertama di
         // update-player-list (lihat app/quiz/[quizId]/page.tsx).
-        if (room.hostSocketId === socket.id) {
-          room.hostSocketId = room.players[0].id
+        if (r.players.length > 0 && r.hostSocketId === socket.id) {
+          r.hostSocketId = r.players[0].id
         }
-        await updateRoom(currentRoomId, () => room)
-        io.to(currentRoomId).emit('update-player-list', room.players)
-        io.to(currentRoomId).emit('update-scores', room.scores)
+      })
+      if (!room) return
+
+      if (room.players.length === 0) {
+        // Hapus hanya kalau room masih kosong saat penghapusan dilakukan — pemain
+        // yang join bersamaan tidak ikut terhapus. Timer auto-advance dibersihkan
+        // hanya kalau room benar-benar dihapus.
+        if (await deleteRoomIfEmpty(roomId)) clearAutoAdvance(roomId)
+        return
       }
+
+      io.to(roomId).emit('update-player-list', room.players)
+      io.to(roomId).emit('update-scores', room.scores)
     })
   })
 }
