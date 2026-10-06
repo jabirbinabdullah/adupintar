@@ -36,6 +36,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ### Infrastruktur
 
+- **Audit keamanan CI kembali hijau** — gerbang `npm run audit` gagal sejak 10 Sep 2026 karena advisory high baru di dependensi transitif yang belum di-allowlist. Perbaikan tanpa major bump: `nodemailer` 9 → 10 (`lib/email.ts` hanya memakai `createTransport`/`sendMail`, sudah diuji dengan `jsonTransport`), `eslint-config-next` 13.4.10 → 14.2.35 (sejajar dengan `next`), `lint-staged` 15 → 16 (versi 17 butuh Node ≥22.22, sementara CI memakai Node 20), serta `overrides` di `package.json` untuk `deepmerge-ts` (^8), `mysql2` (^3.24.5), dan `glob` di bawah `@next/eslint-plugin-next` (^10.5.0). Sisa temuan (`next` critical, `postcss`, `xlsx`) tetap di allowlist `audit-ci.jsonc` dengan alasan tercatat.
 - Patch dependency dengan kerentanan keamanan: `next-auth` 4.24.14 → 4.24.15 (kritis: bypass validasi OAuth state/PKCE cookie, homoglyph pada normalisasi email), serta patch minor `socket.io`/`socket.io-client`, `prisma`/`@prisma/client`/`@prisma/adapter-pg`, `pg`, `nodemailer`. `npm audit fix` penuh sengaja tidak dijalankan — akan membump `@opentelemetry/*` ke versi yang merusak `@sentry/node-core`; `xlsx` dan `next` tetap di versi lama karena fix hanya tersedia via major bump yang berbenturan dengan keputusan Pages Router.
 
 ### Dokumentasi

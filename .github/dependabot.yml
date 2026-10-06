@@ -14,6 +14,17 @@ updates:
       # bukan lewat auto-PR Dependabot. Patch/minor 14.x tetap diusulkan.
       - dependency-name: 'next'
         update-types: ['version-update:semver-major']
+      # React 19 tidak didukung next 14 (peer dependency ^18.2). Bump React major
+      # ikut migrasi Next 16 — jangan diusulkan lewat auto-PR sebelum itu.
+      - dependency-name: 'react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'react-dom'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/react'
+        update-types: ['version-update:semver-major']
+      # @commitlint/cli 21 butuh Node >=22.12, sedangkan CI memakai Node 20.
+      - dependency-name: '@commitlint/*'
+        update-types: ['version-update:semver-major']
     groups:
       dev-tooling:
         patterns:
