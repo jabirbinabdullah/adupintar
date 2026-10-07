@@ -48,9 +48,7 @@ socket.on('<event-name>', async (payload: { quizId: string /* field lain */ }) =
     // TODO: logika handler
 
     // Broadcast ke room
-    io.to(quizId).emit('<response-event>', {
-      /* payload response */
-    })
+    io.to(quizId).emit('<response-event>', {/* payload response */})
   } catch (err) {
     console.error('[socket:<event-name>] error:', err)
     socket.emit('error', { message: 'Terjadi kesalahan server' })
@@ -81,7 +79,7 @@ Tentukan dulu di mana event ini akan dikonsumsi. Cek apakah sudah ada hook Socke
 useEffect(() => {
   if (!socket) return
 
-  const handler = (payload: { /* tipe payload */ }) => {
+  const handler = (payload: {/* tipe payload */}) => {
     // update state
   }
 
