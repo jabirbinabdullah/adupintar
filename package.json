@@ -79,7 +79,7 @@
     "jsdom": "^29.1.1",
     "lint-staged": "^16.4.0",
     "node-mocks-http": "^1.18.1",
-    "postcss": "^8.5.15",
+    "postcss": "^8.5.29",
     "prettier": "^3.9.9",
     "prisma": "^7.9.1",
     "tailwindcss": "^4.3.0",
