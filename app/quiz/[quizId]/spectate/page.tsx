@@ -1,7 +1,7 @@
 'use client'
 
 import { useParams, useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSocket from '@/hooks/useSocket'
 import Leaderboard from '@/components/Leaderboard'
 import { Trophy } from '@/components/icons'
@@ -32,6 +32,10 @@ export default function SpectatePage() {
   const [spectatorCount, setSpectatorCount] = useState(0)
   const [revealedAnswer, setRevealedAnswer] = useState<RevealedAnswer | null>(null)
   const [timePerQuestion, setTimePerQuestion] = useState(30)
+  // Dibaca di handler 'new-question' (efek socket di bawah), yang hanya
+  // di-pasang sekali per koneksi socket — closure-nya bisa jadi stale kalau
+  // baca state langsung, jadi dibaca lewat ref yang selalu berisi nilai terbaru.
+  const timePerQuestionRef = useRef(timePerQuestion)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [linkCopied, setLinkCopied] = useState(false)
 
@@ -50,13 +54,14 @@ export default function SpectatePage() {
     socket.on('update-player-list', (list: Player[]) => setPlayers(list))
     socket.on('update-scores', (s: Scores) => setScores(s))
     socket.on('quiz-started', ({ timePerQuestion: tpq }: { timePerQuestion: number }) => {
+      timePerQuestionRef.current = tpq
       setTimePerQuestion(tpq)
       setGameState('in_progress')
     })
     socket.on('new-question', (q: ClientQuestion) => {
       setCurrentQuestion(q)
       setRevealedAnswer(null)
-      setTimeLeft(q.timeLimit ?? timePerQuestion)
+      setTimeLeft(q.timeLimit ?? timePerQuestionRef.current)
     })
     socket.on('question-reveal', (reveal: RevealedAnswer) => setRevealedAnswer(reveal))
     socket.on('update-spectator-count', (count: number) => setSpectatorCount(count))

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client'
 import type { RoomQuestion } from '@/lib/roomStore'
+import type * as QuizEngineModule from '@/lib/quizEngine'
 
 // ─── Mock ─────────────────────────────────────────────────────────────────────
 // Fake Redis in-memory — cukup untuk lib/roomStore.ts jalan dengan logic asli
@@ -47,7 +48,7 @@ vi.mock('@/lib/quizCompletion', () => ({
 }))
 
 vi.mock('@/lib/quizEngine', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/quizEngine')>()
+  const actual = await importOriginal<typeof QuizEngineModule>()
   return { ...actual, loadQuestionsFromDB: vi.fn() }
 })
 

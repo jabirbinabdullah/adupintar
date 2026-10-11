@@ -168,33 +168,45 @@ export default function PaketSoalManager({
 
   const deleteStage = async (stageId: string, stageName: string) => {
     if (!confirm(`Hapus paket "${stageName}"? Semua soal dalam paket juga akan dihapus.`)) return
-    const res = await fetch(`/api/admin/stages/${stageId}`, { method: 'DELETE' })
-    if (res.ok) {
-      mutateStages(
-        (prev) => (prev?.data ? { data: prev.data.filter((s) => s.id !== stageId) } : prev),
-        { revalidate: false }
-      )
-      if (expandedId === stageId) setExpandedId(null)
-      showMsg('Paket soal dihapus')
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/admin/stages/${stageId}`, { method: 'DELETE' })
+      if (res.ok) {
+        mutateStages(
+          (prev) => (prev?.data ? { data: prev.data.filter((s) => s.id !== stageId) } : prev),
+          { revalidate: false }
+        )
+        if (expandedId === stageId) setExpandedId(null)
+        showMsg('Paket soal dihapus')
+      }
+    } finally {
+      setLoading(false)
     }
   }
 
   const removeQuestion = async (stageId: string, sqId: string) => {
-    const res = await fetch(`/api/admin/stages/${stageId}/questions/${sqId}`, { method: 'DELETE' })
-    if (!res.ok) return
-    mutateStages(
-      (prev) =>
-        prev?.data
-          ? {
-              data: prev.data.map((s) =>
-                s.id === stageId
-                  ? { ...s, questions: s.questions.filter((sq) => sq.id !== sqId) }
-                  : s
-              ),
-            }
-          : prev,
-      { revalidate: false }
-    )
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/admin/stages/${stageId}/questions/${sqId}`, {
+        method: 'DELETE',
+      })
+      if (!res.ok) return
+      mutateStages(
+        (prev) =>
+          prev?.data
+            ? {
+                data: prev.data.map((s) =>
+                  s.id === stageId
+                    ? { ...s, questions: s.questions.filter((sq) => sq.id !== sqId) }
+                    : s
+                ),
+              }
+            : prev,
+        { revalidate: false }
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   const totalSoalCount = (s: Stage) => {

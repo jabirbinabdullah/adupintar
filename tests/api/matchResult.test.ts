@@ -207,10 +207,6 @@ describe('PUT /api/competitions/[id]/matches/[matchId]', () => {
       // advanceSingleEliminationBracket: semua match selesai → winners count = 1 → kompetisi FINISHED
       const { match: matchPrisma } = { match: prisma.match }
       vi.mocked(matchPrisma.count).mockResolvedValue(1 as never) // masih ada match di round lain
-      const { findMany: _fm, ...rest } = prisma.match as unknown as {
-        findMany: unknown
-      } & typeof prisma.match
-      void _fm // suppress unused
       // Gunakan mock untuk findMany yang digunakan oleh advanceSingleEliminationBracket
       ;(prisma.match as unknown as { findMany: ReturnType<typeof vi.fn> }).findMany = vi
         .fn()

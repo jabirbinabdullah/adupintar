@@ -7,5 +7,15 @@
     "@typescript-eslint/consistent-type-imports": ["warn", { "prefer": "type-imports" }],
     "no-console": ["warn", { "allow": ["warn", "error"] }],
     "prefer-const": "error"
-  }
+  },
+  "overrides": [
+    {
+      // Script CLI (prisma db seed) — console.log adalah output progres yang
+      // memang dimaksudkan untuk terminal, bukan debug log yang lolos ke app.
+      "files": ["prisma/seed.ts"],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ]
 }

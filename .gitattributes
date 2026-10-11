@@ -1,0 +1,15 @@
+# Normalisasi line ending: repo (dan CI, yang jalan di Linux) memakai LF.
+# `endOfLine: "lf"` di .prettierrc juga mengasumsikan ini. Tanpa file ini,
+# `core.autocrlf=true` di Windows men-checkout semua file sebagai CRLF, dan
+# `prettier --check` lokal menampilkan ratusan file "salah format" yang
+# sebenarnya cuma beda line ending (lihat T9, docs/follow-up-7-oktober-2026.md).
+* text=auto eol=lf
+
+# Biarkan file biner apa adanya — jangan ikut normalisasi text=auto.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

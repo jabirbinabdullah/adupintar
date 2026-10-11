@@ -8,14 +8,6 @@ import StatusBadge from '@/components/StatusBadge'
 import MatchResultEditor from './MatchResultEditor'
 import BroadcastPanel from './BroadcastPanel'
 
-function participantLabel(
-  reg: { user: { name: string } | null; team: { name: string } | null } | null
-) {
-  if (!reg) return <span className="text-gray-400 italic">BYE</span>
-  const name = reg.user?.name ?? reg.team?.name ?? '?'
-  return <span>{name}</span>
-}
-
 export default async function AdminCompetitionDetailPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')

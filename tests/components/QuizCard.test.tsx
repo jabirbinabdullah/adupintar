@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 
 // Mock next/navigation — not available in jsdom test environment
 vi.mock('next/navigation', () => ({

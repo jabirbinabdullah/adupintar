@@ -77,11 +77,12 @@ function MatchCard({
       body: JSON.stringify(payload),
     })
     setSaving(false)
+    const data = await res.json()
     if (!res.ok) {
-      const data = await res.json()
       setError(data.error ?? 'Gagal menyimpan')
       return
     }
+    onUpdated(data.data)
     setOpen(false)
   }
 

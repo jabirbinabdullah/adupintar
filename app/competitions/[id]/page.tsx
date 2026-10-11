@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import type { Competition, Registration, User, Team, Match, LeagueStanding } from '@prisma/client'
+import type { Registration, User, Team, Match, LeagueStanding } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'

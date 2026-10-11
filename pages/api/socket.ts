@@ -17,6 +17,7 @@ const ioHandler = (req: NextApiRequest, res: NextApiResponseServerIO) => {
     return
   }
 
+  // eslint-disable-next-line no-console -- log startup satu kali, bukan debug log app
   console.log('[socket.io] initialising server…')
   const io = new ServerIO(res.socket.server as NetServer, {
     path: '/api/socket',
