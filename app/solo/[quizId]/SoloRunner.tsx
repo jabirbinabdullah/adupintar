@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import EngagementPrompt from '@/components/EngagementPrompt'
 import { Trophy } from '@/components/icons'
 
 type AttemptQuestion = {
@@ -191,6 +192,7 @@ export default function SoloRunner({
             <p className="text-sm text-gray-400 mt-1">Total XP kamu sekarang: {finalXp}</p>
           )}
         </div>
+        <EngagementPrompt />
         <button
           onClick={() => router.push(finishHref)}
           className="px-6 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold rounded-lg transition-colors"

@@ -12,6 +12,7 @@ import StreakWagerForm from '@/components/gamification/StreakWagerForm'
 import LeagueTable from '@/components/gamification/LeagueTable'
 import AchievementGrid from '@/components/gamification/AchievementGrid'
 import AiInsightsToggle from '@/components/gamification/AiInsightsToggle'
+import PushNotificationToggle from '@/components/PushNotificationToggle'
 import PracticeRecommendations from '@/components/gamification/PracticeRecommendations'
 import { yesterdayJakartaDateString } from '@/lib/streak'
 import { getWeeklyLeagueForUser } from '@/lib/league'
@@ -158,6 +159,14 @@ export default async function ProfilePage() {
             </span>
           </div>
         </div>
+      </div>
+
+      {/* Notifikasi */}
+      <div className="bg-white border border-gray-200 rounded-2xl p-6 mb-6">
+        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4">
+          Notifikasi
+        </h2>
+        <PushNotificationToggle />
       </div>
 
       {/* Gamifikasi — XP & Streak */}
