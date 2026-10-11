@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import QuizDiscoveryToggles from '@/components/QuizDiscoveryToggles'
 
 export default async function QuizzesPage() {
   const session = await getServerSession(authOptions)
@@ -42,7 +43,7 @@ export default async function QuizzesPage() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-gray-500 uppercase text-xs border-b border-gray-200">
               <tr>
-                {['Nama', 'Soal', 'Acak?', 'Dibuat oleh', 'Tindakan'].map((h) => (
+                {['Nama', 'Soal', 'Acak?', 'Dibuat oleh', 'Discovery', 'Tindakan'].map((h) => (
                   <th key={h} className="px-4 py-3 text-left font-semibold">
                     {h}
                   </th>
@@ -66,6 +67,14 @@ export default async function QuizzesPage() {
                   </td>
                   <td className="px-4 py-3 text-gray-500">{quiz.createdBy.name}</td>
                   <td className="px-4 py-3">
+                    <QuizDiscoveryToggles
+                      quizId={quiz.id}
+                      initialPublic={quiz.isPublic}
+                      initialEditorsPick={quiz.editorsPick}
+                      initialFlagged={quiz.isFlagged}
+                    />
+                  </td>
+                  <td className="px-4 py-3">
                     <div className="flex gap-3">
                       <Link
                         href={`/admin/quizzes/${quiz.id}/edit`}
@@ -85,7 +94,7 @@ export default async function QuizzesPage() {
               ))}
               {quizzes.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-gray-400">
+                  <td colSpan={6} className="px-4 py-10 text-center text-gray-400">
                     Belum ada paket kuis.
                   </td>
                 </tr>
