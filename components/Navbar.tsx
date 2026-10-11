@@ -161,6 +161,7 @@ export default function Navbar() {
     { href: '/competitions', label: 'Kompetisi' },
     { href: '/leaderboard', label: 'Leaderboard' },
     ...(session ? [{ href: '/solo', label: 'Kuis Solo' }] : []),
+    ...(session ? [{ href: '/quiz/discover', label: 'Jelajahi' }] : []),
     ...(session ? [{ href: '/duel', label: 'Duel' }] : []),
     ...(session ? [{ href: '/feed', label: 'Feed' }] : []),
     ...(session ? [{ href: '/assessments', label: 'Ujian' }] : []),

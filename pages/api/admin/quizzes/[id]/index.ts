@@ -9,6 +9,10 @@ const updateSchema = z.object({
   description: z.string().max(300).optional().nullable(),
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
+  // Discovery kuis publik (Fase 8.3)
+  isPublic: z.boolean().optional(),
+  isFlagged: z.boolean().optional(),
+  editorsPick: z.boolean().optional(),
 })
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

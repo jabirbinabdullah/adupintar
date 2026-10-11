@@ -287,12 +287,14 @@ Perluasan dari fitur generate-soal AI (DeepSeek) yang sudah ada — rule-based b
 
 Terinspirasi dari Sporcle — library besar + konten komunitas jadi motor pertumbuhan jangka panjang, bukan cuma konten dari admin.
 
-- [ ] Field baru di model `Quiz`/paket soal: `isPublic`, kepemilikan eksplisit (`authorId`)
-- [ ] Model baru `QuizRating` (userId, quizId, rating, comment opsional) atau like-count sederhana
-- [ ] Halaman discovery publik: `app/quiz/discover/` — filter kategori, sort populer/rating/terbaru
-- [ ] Moderasi: admin bisa unpublish/flag kuis publik (reuse pola moderasi chat kompetisi di Fase 5.2)
-- [ ] Rate limit submit rating (reuse `lib/rateLimit.ts`)
-- [ ] Kurasi manual ("Pilihan Editor") sebagai jalur discovery tambahan di luar sort algoritmik populer/rating/terbaru (ditambahkan dari riset benchmarking 13 Agu 2026: Sporcle menghindari masalah "rekomendasi kurang nyambung" dengan menggabungkan kurasi manual + algoritmik, bukan algoritmik saja)
+- [x] Field baru di model `Quiz`/paket soal: `isPublic`, kepemilikan eksplisit (`authorId`) — **catatan (11 Okt 2026):** kepemilikan eksplisit sudah ada lewat `createdById`/`createdBy` sejak Fase 2, jadi tidak ada field baru untuk itu. Field baru: `isPublic`, `isFlagged`, `editorsPick`, `ratingAvg`, `ratingCount` (migrasi `20261011060251_add_quiz_discovery`)
+- [x] Model baru `QuizRating` (userId, quizId, rating, comment opsional) atau like-count sederhana — `rating` 1-5 + `comment` opsional, `@@unique([quizId, userId])` (submit ulang = update, bukan entri baru)
+- [x] Halaman discovery publik: `app/quiz/discover/` — filter kategori, sort populer/rating/terbaru — plus halaman detail `app/quiz/discover/[quizId]/` dengan form rating
+- [x] Moderasi: admin bisa unpublish/flag kuis publik (reuse pola moderasi chat kompetisi di Fase 5.2) — `components/QuizDiscoveryToggles.tsx` di `app/admin/quizzes/page.tsx`, pola soft-flag sama seperti `ChatMessage.deleted`
+- [x] Rate limit submit rating (reuse `lib/rateLimit.ts`) — `pages/api/quizzes/[quizId]/rating.ts`, 10 request/60 detik per user
+- [x] Kurasi manual ("Pilihan Editor") sebagai jalur discovery tambahan di luar sort algoritmik populer/rating/terbaru (ditambahkan dari riset benchmarking 13 Agu 2026: Sporcle menghindari masalah "rekomendasi kurang nyambung" dengan menggabungkan kurasi manual + algoritmik, bukan algoritmik saja) — sort `pilihan` terpisah dari `populer`/`rating`/`terbaru`, bukan dicampur ke dalam skornya
+
+**Catatan scope (11 Okt 2026):** pembuatan kuis tetap admin-only (tidak diubah) — discovery ini untuk kuis yang **sudah ada** dan ditandai publik oleh admin, bukan jalur submission konten dari user biasa. Membuka pembuatan kuis ke semua user (UGC penuh, sesuai framing awal "konten komunitas") adalah perubahan model izin yang lebih besar dan belum diputuskan terpisah.
 
 ### 8.4 Monetisasi Freemium Hybrid (Revisi 7.3)
 

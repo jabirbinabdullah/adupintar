@@ -50,6 +50,7 @@ model User {
   sentInvitations     Invitation[]        @relation("SentInvitations")
   createdQuestions    Question[]          @relation("CreatedQuestions")
   createdQuizzes      Quiz[]              @relation("CreatedQuizzes")
+  quizRatings         QuizRating[]        @relation("QuizRatings")
   questionAnswers     QuestionAnswer[]
   xp                  UserXp?
   xpLogs              XpLog[]
@@ -436,13 +437,45 @@ model Quiz {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  // Discovery kuis publik (Fase 8.3) — authorId sudah ada lewat createdById di
+  // bawah, jadi tidak ada field kepemilikan baru. isFlagged dipisah dari
+  // isPublic supaya admin bisa menyembunyikan kuis bermasalah dari discovery
+  // tanpa harus membatalkan status publiknya (reuse pola soft-flag seperti
+  // `ChatMessage.deleted` di Fase 5.2).
+  isPublic    Boolean @default(false)
+  isFlagged   Boolean @default(false)
+  editorsPick Boolean @default(false)
+  ratingAvg   Float   @default(0)
+  ratingCount Int     @default(0)
+
   createdById String
   createdBy   User   @relation("CreatedQuizzes", fields: [createdById], references: [id])
 
   stages       QuizStage[]
   competitions Competition[]
   attempts     QuizAttempt[]
+  ratings      QuizRating[]
   duels        Duel[]
+
+  @@index([isPublic, isFlagged, editorsPick])
+}
+
+model QuizRating {
+  id        String   @id @default(cuid())
+  rating    Int // 1-5, divalidasi Zod di API, bukan di skema
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quizId String
+  quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation("QuizRatings", fields: [userId], references: [id])
+
+  // Satu rating per user per kuis — submit ulang berarti update, bukan entri baru.
+  @@unique([quizId, userId])
+  @@index([quizId])
 }
 
 model QuizStage {
