@@ -22,16 +22,16 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@types/react'
         update-types: ['version-update:semver-major']
-      # @commitlint/cli 21 butuh Node >=22.12, sedangkan CI memakai Node 20.
-      - dependency-name: '@commitlint/*'
-        update-types: ['version-update:semver-major']
       # husky 9 mengubah format hook (setup kita masih husky 8 dengan header
-      # `. _/husky.sh`). Naik major hanya lewat migrasi hook yang disengaja.
+      # `. _/husky.sh`). Naik major hanya lewat migrasi hook yang disengaja —
+      # ini bukan soal versi Node, jadi tetap diignore walau Node sudah 22.
       - dependency-name: 'husky'
         update-types: ['version-update:semver-major']
-      # lint-staged 17 butuh Node >=22.22, sedangkan CI memakai Node 20.
-      - dependency-name: 'lint-staged'
-        update-types: ['version-update:semver-major']
+      # @commitlint/cli 21 (butuh Node >=22.12) dan lint-staged 17 (butuh Node
+      # >=22.22) SEBELUMNYA diignore karena CI masih Node 20 (item 10,
+      # docs/follow-up-7-oktober-2026.md). Node sudah naik ke 22 (11 Okt 2026,
+      # lihat .github/workflows/ci.yml) — aturan ignore untuk keduanya dicabut
+      # di sini, major-nya sekarang boleh diusulkan Dependabot seperti biasa.
       # eslint-config-next major mengikuti Next major — ikut migrasi Next 16.
       - dependency-name: 'eslint-config-next'
         update-types: ['version-update:semver-major']
