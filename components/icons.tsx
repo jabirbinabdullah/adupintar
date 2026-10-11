@@ -30,6 +30,14 @@ export function Trophy(props: IconProps) {
   )
 }
 
+export function Close(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  )
+}
+
 export function Target(props: IconProps) {
   return (
     <svg {...base} {...props}>

@@ -198,7 +198,7 @@ Roadmap ini dibagi dalam tiga fase yang diadopsi secara bertahap, berdasarkan re
 
 - [x] Web Push API berbasis VAPID (`lib/webPush.ts`)
 - [x] Model `PushSubscription` + endpoint subscribe/unsubscribe
-- [x] Toggle aktif/nonaktif di UI (`components/PushNotificationToggle.tsx`)
+- [x] Toggle aktif/nonaktif di UI (`components/PushNotificationToggle.tsx`) — **catatan 11 Okt 2026:** komponennya dibuat tapi tidak pernah di-render di mana pun sampai ditemukan saat kerja 8.6; sekarang tersambung permanen di `app/profile/page.tsx` (bagian "Notifikasi"), terpisah dari kemunculan kontekstualnya di `EngagementPrompt.tsx`
 - [x] Integrasi ke `createNotifications` — kirim Socket.io + push secara paralel
 
 ### 7.2 Mobile PWA
@@ -323,8 +323,8 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 
 **Tujuan:** Perkecil gap opt-in push & re-engagement PWA vs native tanpa perlu pindah ke app native, berdasarkan riset PWA vs native 2026 dari benchmarking 13 Agu 2026.
 
-- [ ] Tunda permintaan izin push notification sampai setelah momen bernilai (mis. user selesai kuis/kompetisi pertama), bukan langsung saat register
-- [ ] Prompt "add to home screen" yang muncul di momen bernilai (mis. setelah menang match pertama), bukan di landing page
+- [x] Tunda permintaan izin push notification sampai setelah momen bernilai (mis. user selesai kuis/kompetisi pertama), bukan langsung saat register — `components/EngagementPrompt.tsx`, dipasang di layar "selesai" (`app/quiz/[quizId]/page.tsx` untuk live, `app/solo/[quizId]/SoloRunner.tsx` untuk solo & duel karena duel reuse komponen ini). **Catatan audit (11 Okt 2026):** `PushNotificationToggle.tsx` dari 7.1 sebelumnya tidak pernah di-render di mana pun — checkbox `[x]` lama untuk "Toggle aktif/nonaktif di UI" tidak akurat; baru sekarang benar-benar tersambung ke UI.
+- [x] Prompt "add to home screen" yang muncul di momen bernilai (mis. setelah menang match pertama), bukan di landing page — `hooks/useInstallPrompt.ts` (singleton modul menangkap `beforeinstallprompt` sedini mungkin lewat `components/InstallPromptCapture.tsx` di root layout) + kartu di `EngagementPrompt.tsx` yang sama, muncul di layar "selesai" setelah push (kalau ada) dibereskan. Dismiss per jenis prompt disimpan di `sessionStorage` (bukan `localStorage`) supaya tidak mengganggu di setiap kuis selesai tapi tidak permanen menyembunyikannya.
 - [ ] Definisikan trigger eksplisit kapan strategi native dievaluasi ulang (mis. ambang user aktif mobile, atau kebutuhan opt-in push yang PWA tidak bisa penuhi) — melengkapi trigger teknis Socket.io yang sudah dicatat di [Keputusan Router](#keputusan-router)
 
 ### Dasar Riset Fase 8

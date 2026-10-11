@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import useSocket from '@/hooks/useSocket'
 import type { Question } from '@/pages/api/quizzes'
 import Leaderboard from '@/components/Leaderboard'
+import EngagementPrompt from '@/components/EngagementPrompt'
 import { Trophy } from '@/components/icons'
 
 type Player = { id: string; name: string }
@@ -310,6 +311,7 @@ export default function QuizPage() {
               )}
             </div>
             <Leaderboard scores={scores} players={players} />
+            <EngagementPrompt />
             <button
               onClick={() => router.push('/')}
               className="px-6 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold rounded-lg transition-colors"

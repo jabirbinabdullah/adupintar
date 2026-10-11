@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import SessionProviderWrapper from '@/components/SessionProviderWrapper'
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
+import InstallPromptCapture from '@/components/InstallPromptCapture'
 import '../styles/globals.css'
 
 export const metadata: Metadata = {
@@ -32,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <SessionProviderWrapper session={session}>{children}</SessionProviderWrapper>
         <ServiceWorkerRegister />
+        <InstallPromptCapture />
       </body>
     </html>
   )
