@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createServer, type Server as HttpServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { randomUUID } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client'
 import type { RoomQuestion } from '@/lib/roomStore'
@@ -122,10 +123,23 @@ afterEach(async () => {
   await new Promise<void>((resolve) => httpServer.close(() => resolve()))
 })
 
+// Room id unik per pemanggilan: room konstan bisa bocor antar test, karena
+// handler disconnect test sebelumnya masih bisa menulis ke store yang sama.
+const roomId = (base: string) => `${base}-${randomUUID().slice(0, 8)}`
+
 async function join(quizId: string, name: string, userId: string, matchId?: string) {
   const socket = await connectClient(port, userId)
   clients.push(socket)
-  const joined = waitForEvent(socket, 'update-player-list')
+  // Tunggu update yang memuat socket ini sendiri. Handler menulis ke store sebelum
+  // emit, tapi update milik pemain lain bisa tiba lebih dulu dan belum memuat kita.
+  const joined = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout menunggu update-player-list')), 3000)
+    socket.on('update-player-list', (players: { id: string }[]) => {
+      if (!players.some((p) => p.id === socket.id)) return
+      clearTimeout(timer)
+      resolve()
+    })
+  })
   socket.emit('join-room', { quizId, name, userId, matchId })
   await joined
   return socket
@@ -135,8 +149,9 @@ async function join(quizId: string, name: string, userId: string, matchId?: stri
 
 describe('registerQuizSocketHandlers — start-quiz', () => {
   it('start-quiz dikirim sebagai string polos (persis cara client asli emit) berhasil memuat soal pertama', async () => {
+    const quizId = roomId('quiz1')
     mockPrisma.quiz.findUnique.mockResolvedValue({
-      id: 'quiz1',
+      id: quizId,
       shuffleQuestions: false,
       shuffleOptions: false,
     })
@@ -145,62 +160,65 @@ describe('registerQuizSocketHandlers — start-quiz', () => {
       question({ id: 'q2' }),
     ])
 
-    const host = await join('quiz1', 'Alice', 'alice')
-    const guest = await join('quiz1', 'Bob', 'bob')
+    const host = await join(quizId, 'Alice', 'alice')
+    const guest = await join(quizId, 'Bob', 'bob')
 
     const hostQuestion = waitForEvent(host, 'new-question')
     const guestQuestion = waitForEvent(guest, 'new-question')
     // Persis seperti app/quiz/[quizId]/page.tsx: emit string polos, bukan object.
-    host.emit('start-quiz', 'quiz1')
+    host.emit('start-quiz', quizId)
 
     await expect(hostQuestion).resolves.toMatchObject({ index: 0 })
     await expect(guestQuestion).resolves.toMatchObject({ index: 0 })
   })
 
   it('non-host emit start-quiz/next-question tidak berefek', async () => {
+    const quizId = roomId('quiz2')
     mockPrisma.quiz.findUnique.mockResolvedValue({
-      id: 'quiz2',
+      id: quizId,
       shuffleQuestions: false,
       shuffleOptions: false,
     })
     vi.mocked(loadQuestionsFromDB).mockResolvedValue([question()])
 
-    const host = await join('quiz2', 'Alice', 'alice')
-    const guest = await join('quiz2', 'Bob', 'bob')
+    const host = await join(quizId, 'Alice', 'alice')
+    const guest = await join(quizId, 'Bob', 'bob')
     void host
 
-    guest.emit('start-quiz', 'quiz2')
+    guest.emit('start-quiz', quizId)
     await expect(waitForEvent(guest, 'quiz-started', 500)).rejects.toThrow()
   })
 
   it('host disconnect di tengah lobby — pemain lain otomatis jadi host', async () => {
+    const quizId = roomId('quiz3')
     mockPrisma.quiz.findUnique.mockResolvedValue({
-      id: 'quiz3',
+      id: quizId,
       shuffleQuestions: false,
       shuffleOptions: false,
     })
     vi.mocked(loadQuestionsFromDB).mockResolvedValue([question()])
 
-    const host = await join('quiz3', 'Alice', 'alice')
-    const guest = await join('quiz3', 'Bob', 'bob')
+    const host = await join(quizId, 'Alice', 'alice')
+    const guest = await join(quizId, 'Bob', 'bob')
 
     const guestSeesUpdate = waitForEvent(guest, 'update-player-list')
     host.disconnect()
     await guestSeesUpdate
 
     const started = waitForEvent(guest, 'quiz-started')
-    guest.emit('start-quiz', 'quiz3')
+    guest.emit('start-quiz', quizId)
     await expect(started).resolves.toBeDefined()
   })
 })
 
 describe('registerQuizSocketHandlers — resolusi quizId turnamen', () => {
   it('menyimpan QuizResult dengan Quiz.id asli, bukan Match.id, untuk room turnamen', async () => {
+    const matchId = roomId('match1')
     mockPrisma.match.findUnique.mockImplementation(
       async (args: { include?: { competition?: boolean; participant1?: unknown } }) => {
         if (args.include?.competition) {
           return {
-            id: 'match1',
+            id: matchId,
             status: 'IN_PROGRESS',
             competition: { id: 'comp1', quizId: 'realQuiz1', timePerQuestion: 30 },
           }
@@ -216,18 +234,18 @@ describe('registerQuizSocketHandlers — resolusi quizId turnamen', () => {
     vi.mocked(loadQuestionsFromDB).mockResolvedValue([question({ id: 'q1' })])
 
     // Room key = Match.id (persis app/competitions/[id]/MatchLiveView.tsx: /quiz/${match.id})
-    const host = await join('match1', 'Alice', 'alice', 'match1')
+    const host = await join(matchId, 'Alice', 'alice', matchId)
 
     const newQuestion = waitForEvent(host, 'new-question')
-    host.emit('start-quiz', 'match1')
+    host.emit('start-quiz', matchId)
     await newQuestion
 
     const answered = waitForEvent(host, 'answer-result')
-    host.emit('submit-answer', { quizId: 'match1', answerIndex: 0, questionIndex: 0 })
+    host.emit('submit-answer', { quizId: matchId, answerIndex: 0, questionIndex: 0 })
     await answered
 
     const finished = waitForEvent(host, 'quiz-finished')
-    host.emit('next-question', 'match1') // satu-satunya soal — kuis selesai
+    host.emit('next-question', matchId) // satu-satunya soal — kuis selesai
     await finished
 
     expect(mockFinishQuizAttemptForUser).toHaveBeenCalledWith(
@@ -238,8 +256,9 @@ describe('registerQuizSocketHandlers — resolusi quizId turnamen', () => {
 
 describe('registerQuizSocketHandlers — timer server-side', () => {
   it('menolak jawaban setelah deadline & auto-advance ke soal berikutnya tanpa aksi host', async () => {
+    const quizId = roomId('quizTimer')
     mockPrisma.quiz.findUnique.mockResolvedValue({
-      id: 'quizTimer',
+      id: quizId,
       shuffleQuestions: false,
       shuffleOptions: false,
     })
@@ -248,10 +267,10 @@ describe('registerQuizSocketHandlers — timer server-side', () => {
       question({ id: 'q2', timeLimit: 1 }),
     ])
 
-    const host = await join('quizTimer', 'Alice', 'alice')
+    const host = await join(quizId, 'Alice', 'alice')
 
     const firstQuestion = waitForEvent(host, 'new-question')
-    host.emit('start-quiz', 'quizTimer')
+    host.emit('start-quiz', quizId)
     await expect(firstQuestion).resolves.toMatchObject({ index: 0 })
 
     // Lewat deadline (1 detik) tapi sebelum grace auto-advance (+2 detik) habis.
@@ -261,7 +280,7 @@ describe('registerQuizSocketHandlers — timer server-side', () => {
     host.once('answer-result', () => {
       answerReceived = true
     })
-    host.emit('submit-answer', { quizId: 'quizTimer', answerIndex: 0, questionIndex: 0 })
+    host.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
     await sleep(300)
     expect(answerReceived).toBe(false)
 
@@ -276,8 +295,9 @@ describe('registerQuizSocketHandlers — timer server-side', () => {
     // tapi lolos dari cleanup normal handler disconnect karena lost-update
     // race di updateRoom (baca-ubah-tulis tidak atomik). Auto-advance tidak
     // boleh terus mendorong soal berikutnya selamanya untuk room begini.
+    const quizId = roomId('quizAbandoned')
     mockPrisma.quiz.findUnique.mockResolvedValue({
-      id: 'quizAbandoned',
+      id: quizId,
       shuffleQuestions: false,
       shuffleOptions: false,
     })
@@ -286,38 +306,39 @@ describe('registerQuizSocketHandlers — timer server-side', () => {
       question({ id: 'q2', timeLimit: 1 }),
     ])
 
-    const host = await join('quizAbandoned', 'Alice', 'alice')
+    const host = await join(quizId, 'Alice', 'alice')
     const firstQuestion = waitForEvent(host, 'new-question')
-    host.emit('start-quiz', 'quizAbandoned')
+    host.emit('start-quiz', quizId)
     await firstQuestion
 
     // Simulasikan langsung state "hantu" tanpa lewat disconnect handler asli
     // (persis bentuk korupsi yang ditemukan, bukan cuma "0 pemain").
-    const raw = fakeRedisStore.get('room:quizAbandoned')
+    const raw = fakeRedisStore.get(`room:${quizId}`)
     expect(raw).toBeDefined()
     const room = JSON.parse(raw!)
     room.players = [{ id: 'ghost-socket-id-tidak-terhubung', name: 'Ghost' }]
-    fakeRedisStore.set('room:quizAbandoned', JSON.stringify(room))
+    fakeRedisStore.set(`room:${quizId}`, JSON.stringify(room))
 
     // Lewat 1x siklus timeLimit+grace tanpa satu pun socket pemain yang
     // benar-benar terhubung ke server.
     await sleep(3500)
 
-    expect(fakeRedisStore.has('room:quizAbandoned')).toBe(false)
+    expect(fakeRedisStore.has(`room:${quizId}`)).toBe(false)
   }, 10000)
 })
 
 describe('registerQuizSocketHandlers — join bersamaan', () => {
   it('dua pemain yang join bersamaan keduanya tercatat, dan hanya satu yang jadi host', async () => {
+    const quizId = roomId('quizConcurrent')
     const [alice, bob] = await Promise.all([
-      join('quizConcurrent', 'Alice', 'alice'),
-      join('quizConcurrent', 'Bob', 'bob'),
+      join(quizId, 'Alice', 'alice'),
+      join(quizId, 'Bob', 'bob'),
     ])
 
-    // Helper join resolve saat event pertama diterima, jadi tunggu state final di store
+    // Tunggu state final di store untuk memastikan kedua join tercatat
     await vi.waitFor(
       () => {
-        const room = JSON.parse(fakeRedisStore.get('room:quizConcurrent') ?? 'null')
+        const room = JSON.parse(fakeRedisStore.get(`room:${quizId}`) ?? 'null')
         expect(room.players.map((p: { id: string }) => p.id).sort()).toEqual(
           [alice.id, bob.id].sort()
         )
