@@ -294,6 +294,8 @@ Terinspirasi dari Sporcle — library besar + konten komunitas jadi motor pertum
 - [x] Rate limit submit rating (reuse `lib/rateLimit.ts`) — `pages/api/quizzes/[quizId]/rating.ts`, 10 request/60 detik per user
 - [x] Kurasi manual ("Pilihan Editor") sebagai jalur discovery tambahan di luar sort algoritmik populer/rating/terbaru (ditambahkan dari riset benchmarking 13 Agu 2026: Sporcle menghindari masalah "rekomendasi kurang nyambung" dengan menggabungkan kurasi manual + algoritmik, bukan algoritmik saja) — sort `pilihan` terpisah dari `populer`/`rating`/`terbaru`, bukan dicampur ke dalam skornya
 
+**Status:** ✅ Selesai (11 Okt 2026), PR #51.
+
 **Catatan scope (11 Okt 2026):** pembuatan kuis tetap admin-only (tidak diubah) — discovery ini untuk kuis yang **sudah ada** dan ditandai publik oleh admin, bukan jalur submission konten dari user biasa. Membuka pembuatan kuis ke semua user (UGC penuh, sesuai framing awal "konten komunitas") adalah perubahan model izin yang lebih besar dan belum diputuskan terpisah.
 
 ### 8.4 Monetisasi Freemium Hybrid (Revisi 7.3)
@@ -328,6 +330,8 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 - [x] Tunda permintaan izin push notification sampai setelah momen bernilai (mis. user selesai kuis/kompetisi pertama), bukan langsung saat register — `components/EngagementPrompt.tsx`, dipasang di layar "selesai" (`app/quiz/[quizId]/page.tsx` untuk live, `app/solo/[quizId]/SoloRunner.tsx` untuk solo & duel karena duel reuse komponen ini). **Catatan audit (11 Okt 2026):** `PushNotificationToggle.tsx` dari 7.1 sebelumnya tidak pernah di-render di mana pun — checkbox `[x]` lama untuk "Toggle aktif/nonaktif di UI" tidak akurat; baru sekarang benar-benar tersambung ke UI.
 - [x] Prompt "add to home screen" yang muncul di momen bernilai (mis. setelah menang match pertama), bukan di landing page — `hooks/useInstallPrompt.ts` (singleton modul menangkap `beforeinstallprompt` sedini mungkin lewat `components/InstallPromptCapture.tsx` di root layout) + kartu di `EngagementPrompt.tsx` yang sama, muncul di layar "selesai" setelah push (kalau ada) dibereskan. Dismiss per jenis prompt disimpan di `sessionStorage` (bukan `localStorage`) supaya tidak mengganggu di setiap kuis selesai tapi tidak permanen menyembunyikannya.
 - [ ] Definisikan trigger eksplisit kapan strategi native dievaluasi ulang (mis. ambang user aktif mobile, atau kebutuhan opt-in push yang PWA tidak bisa penuhi) — melengkapi trigger teknis Socket.io yang sudah dicatat di [Keputusan Router](#keputusan-router)
+
+**Status:** 🔄 Sebagian (11 Okt 2026), PR #44 — 2 dari 3 item selesai. Item ketiga adalah keputusan strategi (ambang/kriteria evaluasi ulang), bukan kode, dan belum diputuskan.
 
 ### Dasar Riset Fase 8
 
@@ -528,39 +532,39 @@ di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 me
 
 ## Status
 
-| Fase | Item                                                | Status                                     |
-| ---- | --------------------------------------------------- | ------------------------------------------ |
-| 1    | Validasi Input (Zod)                                | ✅ Selesai (31 Mei 2026)                   |
-| 1    | Migrasi ke PostgreSQL                               | ✅ Selesai (31 Mei 2026)                   |
-| 1    | Tailwind CSS                                        | ✅ Selesai (31 Mei 2026)                   |
-| 1    | Testing (Vitest)                                    | ✅ Selesai (31 Mei 2026)                   |
-| 1    | Amankan /api/dev/make-admin                         | ✅ Selesai (31 Mei 2026)                   |
-| 2    | Migrasi App Router                                  | ✅ Selesai (1 Jun 2026)                    |
-| 2    | Redis untuk Socket state                            | ✅ Selesai (1 Jun 2026)                    |
-| 2    | NextAuth.js                                         | ✅ Selesai (1 Jun 2026)                    |
-| 3    | Match real-time                                     | ✅ Selesai (2 Jun 2026)                    |
-| 3    | Sistem notifikasi                                   | ✅ Selesai (2 Jun 2026)                    |
-| 3    | History & statistik                                 | ✅ Selesai (2 Jun 2026)                    |
-| 3    | Upload avatar                                       | ✅ Selesai (2 Jun 2026)                    |
-| 4    | Persistensi skor kuis                               | ✅ Selesai (2 Jun 2026)                    |
-| 4    | Turnamen kuis                                       | ✅ Selesai (2 Jun 2026)                    |
-| 4    | Production-ready (deploy, rate limit, Sentry, test) | ✅ Selesai (2 Jun 2026)                    |
-| 5    | Sistem pertemanan / follow                          | ✅ Selesai (2 Jun 2026)                    |
-| 5    | Chat kompetisi                                      | ✅ Selesai (2 Jun 2026)                    |
-| 5    | Share hasil                                         | ✅ Selesai (2 Jun 2026)                    |
-| 6    | Statistik platform (admin dashboard)                | ✅ Selesai (2 Jun 2026)                    |
-| 6    | Manajemen user                                      | ✅ Selesai (2 Jun 2026)                    |
-| 7    | Notifikasi push                                     | ✅ Selesai (12 Jun 2026)                   |
-| 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026)                   |
-| 7    | Monetisasi (entry fee via Midtrans)                 | 🔄 Direvisi → Fase 8.4 (1 Agu 2026)        |
-| 8    | Gamifikasi & retensi — slice 1 (XP, streak)         | ✅ Selesai (1 Agu 2026)                    |
-| 8    | Gamifikasi & retensi — slice 2 (liga, achievement)  | ✅ Selesai (14 Agu 2026)                   |
-| 8    | AI & personalisasi lanjutan                         | ✅ Selesai (14 Agu 2026)                   |
-| 8    | Komunitas & konten buatan pengguna                  | 📋 Direncanakan (1 Agu 2026)               |
-| 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis |
-| 8    | Mode gameplay asinkron (solo & duel)                | ✅ Selesai (13 Agu 2026)                   |
-| 8    | Distribusi mobile — penyempurnaan PWA               | 📋 Direncanakan (13 Agu 2026)              |
-| —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                    |
-| —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)            |
-| —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live  | ✅ Selesai (8 Sep 2026)                    |
-| —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment  | ✅ Selesai (10 Sep 2026)                   |
+| Fase | Item                                                | Status                                                  |
+| ---- | --------------------------------------------------- | ------------------------------------------------------- |
+| 1    | Validasi Input (Zod)                                | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Migrasi ke PostgreSQL                               | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Tailwind CSS                                        | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Testing (Vitest)                                    | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Amankan /api/dev/make-admin                         | ✅ Selesai (31 Mei 2026)                                |
+| 2    | Migrasi App Router                                  | ✅ Selesai (1 Jun 2026)                                 |
+| 2    | Redis untuk Socket state                            | ✅ Selesai (1 Jun 2026)                                 |
+| 2    | NextAuth.js                                         | ✅ Selesai (1 Jun 2026)                                 |
+| 3    | Match real-time                                     | ✅ Selesai (2 Jun 2026)                                 |
+| 3    | Sistem notifikasi                                   | ✅ Selesai (2 Jun 2026)                                 |
+| 3    | History & statistik                                 | ✅ Selesai (2 Jun 2026)                                 |
+| 3    | Upload avatar                                       | ✅ Selesai (2 Jun 2026)                                 |
+| 4    | Persistensi skor kuis                               | ✅ Selesai (2 Jun 2026)                                 |
+| 4    | Turnamen kuis                                       | ✅ Selesai (2 Jun 2026)                                 |
+| 4    | Production-ready (deploy, rate limit, Sentry, test) | ✅ Selesai (2 Jun 2026)                                 |
+| 5    | Sistem pertemanan / follow                          | ✅ Selesai (2 Jun 2026)                                 |
+| 5    | Chat kompetisi                                      | ✅ Selesai (2 Jun 2026)                                 |
+| 5    | Share hasil                                         | ✅ Selesai (2 Jun 2026)                                 |
+| 6    | Statistik platform (admin dashboard)                | ✅ Selesai (2 Jun 2026)                                 |
+| 6    | Manajemen user                                      | ✅ Selesai (2 Jun 2026)                                 |
+| 7    | Notifikasi push                                     | ✅ Selesai (12 Jun 2026)                                |
+| 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026)                                |
+| 7    | Monetisasi (entry fee via Midtrans)                 | 🔄 Direvisi → Fase 8.4 (1 Agu 2026)                     |
+| 8    | Gamifikasi & retensi — slice 1 (XP, streak)         | ✅ Selesai (1 Agu 2026)                                 |
+| 8    | Gamifikasi & retensi — slice 2 (liga, achievement)  | ✅ Selesai (14 Agu 2026)                                |
+| 8    | AI & personalisasi lanjutan                         | ✅ Selesai (14 Agu 2026)                                |
+| 8    | Komunitas & konten buatan pengguna (discovery)      | ✅ Selesai (11 Okt 2026) — lihat catatan scope di 8.3   |
+| 8    | Monetisasi freemium hybrid                          | 📋 Direncanakan, menunggu keputusan bisnis              |
+| 8    | Mode gameplay asinkron (solo & duel)                | ✅ Selesai (13 Agu 2026)                                |
+| 8    | Distribusi mobile — penyempurnaan PWA               | 🔄 Sebagian (11 Okt 2026) — 2/3 item selesai, lihat 8.6 |
+| —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                                 |
+| —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)                         |
+| —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live  | ✅ Selesai (8 Sep 2026)                                 |
+| —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment  | ✅ Selesai (10 Sep 2026)                                |
