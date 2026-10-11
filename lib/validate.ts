@@ -1,6 +1,6 @@
 import type { NextApiResponse } from 'next'
 import type { ZodSchema } from 'zod'
-import { ZodError } from 'zod'
+import type { ZodError } from 'zod'
 
 // ── App Router version (Route Handlers) ──────────────────────────────────────
 // Returns { success, data, errors } — caller decides what to do with it

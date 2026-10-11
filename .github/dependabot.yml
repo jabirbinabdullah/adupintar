@@ -35,6 +35,12 @@ updates:
       # eslint-config-next major mengikuti Next major — ikut migrasi Next 16.
       - dependency-name: 'eslint-config-next'
         update-types: ['version-update:semver-major']
+      # vitest 5 mengubah tipe matcher jest-dom dan menggagalkan type-check
+      # (lihat PR #38, ditutup lewat "@dependabot ignore this major version").
+      # Dicatat di sini juga supaya aturannya ada di repo, bukan cuma di sisi
+      # Dependabot.
+      - dependency-name: 'vitest'
+        update-types: ['version-update:semver-major']
     groups:
       dev-tooling:
         # Hanya minor dan patch dalam satu PR. Major diusulkan satu per satu

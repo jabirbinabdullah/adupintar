@@ -205,13 +205,8 @@ export default function ScoreboardClient({
                 {format === 'SINGLE_ELIMINATION' ? `Babak ${activeRound}` : `Ronde ${activeRound}`}
               </h2>
               {(rounds[activeRound] ?? []).map((m) => {
-                const p1Win =
-                  m.winnerId === m.participant1?.user?.name || m.winnerId
-                    ? m.winner && pName(m.winner) === pName(m.participant1)
-                    : false
-                const p2Win = m.winnerId
-                  ? m.winner && pName(m.winner) === pName(m.participant2)
-                  : false
+                const p1Win = Boolean(m.winnerId) && pName(m.winner) === pName(m.participant1)
+                const p2Win = Boolean(m.winnerId) && pName(m.winner) === pName(m.participant2)
 
                 return (
                   <div
@@ -223,7 +218,7 @@ export default function ScoreboardClient({
                     {/* P1 */}
                     <div className="flex-1 text-right">
                       <p
-                        className={`text-lg font-bold truncate ${m.winnerId && pName(m.winner) === pName(m.participant1) ? 'text-yellow-300' : 'text-white'}`}
+                        className={`text-lg font-bold truncate ${p1Win ? 'text-yellow-300' : 'text-white'}`}
                       >
                         {pName(m.participant1)}
                       </p>
@@ -249,7 +244,7 @@ export default function ScoreboardClient({
                     {/* P2 */}
                     <div className="flex-1 text-left">
                       <p
-                        className={`text-lg font-bold truncate ${m.winnerId && pName(m.winner) === pName(m.participant2) ? 'text-yellow-300' : 'text-white'}`}
+                        className={`text-lg font-bold truncate ${p2Win ? 'text-yellow-300' : 'text-white'}`}
                       >
                         {pName(m.participant2)}
                       </p>

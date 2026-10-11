@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { Server as SocketIOServer } from 'socket.io'
 import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client'
 import type { RoomQuestion } from '@/lib/roomStore'
+import type * as QuizEngineModule from '@/lib/quizEngine'
 
 // ─── Mock ─────────────────────────────────────────────────────────────────────
 const { fakeRedisStore } = vi.hoisted(() => ({ fakeRedisStore: new Map<string, string>() }))
@@ -40,7 +41,7 @@ vi.mock('@/lib/prisma', () => ({ default: mockPrisma }))
 vi.mock('@/lib/xp', () => ({ awardXp: vi.fn().mockResolvedValue(0) }))
 vi.mock('@/lib/quizCompletion', () => ({ finishQuizAttemptForUser: vi.fn() }))
 vi.mock('@/lib/quizEngine', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/quizEngine')>()
+  const actual = await importOriginal<typeof QuizEngineModule>()
   return { ...actual, loadQuestionsFromDB: vi.fn() }
 })
 

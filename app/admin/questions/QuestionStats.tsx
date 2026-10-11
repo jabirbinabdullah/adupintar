@@ -116,7 +116,6 @@ export default function QuestionStats({ questionId }: Props) {
           {data.monthlyTrend.map((m) => {
             const heightPct = maxMonthly > 0 ? Math.max((m.answered / maxMonthly) * 100, 4) : 4
             const correctPct = m.answered > 0 ? (m.correct / m.answered) * 100 : 0
-            const [, mm] = m.month.split('-')
             const monthName = new Date(m.month + '-01').toLocaleString('id-ID', { month: 'short' })
             return (
               <div key={m.month} className="flex-1 flex flex-col items-center gap-1">

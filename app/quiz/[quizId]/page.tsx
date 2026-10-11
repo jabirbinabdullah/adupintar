@@ -1,7 +1,7 @@
 'use client'
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import useSocket from '@/hooks/useSocket'
 import type { Question } from '@/pages/api/quizzes'
@@ -37,6 +37,10 @@ export default function QuizPage() {
   const [answerResult, setAnswerResult] = useState<boolean | null>(null)
   const [xpAwarded, setXpAwarded] = useState(0)
   const [timePerQuestion, setTimePerQuestion] = useState(30)
+  // Dibaca di handler 'new-question' (lihat efek socket di bawah), yang hanya
+  // di-pasang sekali per koneksi socket — closure-nya bisa jadi stale kalau
+  // baca state langsung, jadi dibaca lewat ref yang selalu berisi nilai terbaru.
+  const timePerQuestionRef = useRef(timePerQuestion)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [questionTimeLimit, setQuestionTimeLimit] = useState<number | null>(null)
   const [spectatorCount, setSpectatorCount] = useState(0)
@@ -58,6 +62,7 @@ export default function QuizPage() {
       if (socket.id === list[0]?.id) setIsHost(true)
     })
     socket.on('quiz-started', ({ timePerQuestion: tpq }: { timePerQuestion: number }) => {
+      timePerQuestionRef.current = tpq
       setTimePerQuestion(tpq)
       setGameState('in_progress')
     })
@@ -66,7 +71,7 @@ export default function QuizPage() {
       setHasAnswered(false)
       setAnswerResult(null)
       setXpAwarded(0)
-      const limit = q.timeLimit ?? timePerQuestion
+      const limit = q.timeLimit ?? timePerQuestionRef.current
       setTimeLeft(limit)
       setQuestionTimeLimit(limit)
     })
