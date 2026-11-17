@@ -6,7 +6,8 @@ import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import QuizEditor from './QuizEditor'
 
-export default async function EditQuizPage({ params }: { params: { id: string } }) {
+export default async function EditQuizPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const session = await getServerSession(authOptions)
   if (!session || session.user.role !== 'ADMIN') redirect('/')
 

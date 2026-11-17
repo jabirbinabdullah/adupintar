@@ -5,7 +5,8 @@ import ScoreboardClient from './ScoreboardClient'
 // Halaman ini tidak pakai NavbarWrapper — full screen untuk proyektor/display
 export const metadata = { title: 'Live Scoreboard — Adu Pintar' }
 
-export default async function ScoreboardPage({ params }: { params: { id: string } }) {
+export default async function ScoreboardPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const competition = await prisma.competition.findUnique({
     where: { id: params.id },
     include: {

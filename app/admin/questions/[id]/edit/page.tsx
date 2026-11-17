@@ -7,7 +7,8 @@ import NavbarWrapper from '@/components/NavbarWrapper'
 import QuestionForm from '../../QuestionForm'
 import QuestionStats from '../../QuestionStats'
 
-export default async function EditQuestionPage({ params }: { params: { id: string } }) {
+export default async function EditQuestionPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const session = await getServerSession(authOptions)
   if (!session || session.user.role !== 'ADMIN') redirect('/')
 

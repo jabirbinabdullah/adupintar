@@ -5,7 +5,8 @@ import StatusBadge from '@/components/StatusBadge'
 import { Trophy } from '@/components/icons'
 import AcceptInviteButton from './AcceptInviteButton'
 
-export default async function InvitePage({ params }: { params: { token: string } }) {
+export default async function InvitePage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params
   const invitation = await prisma.invitation.findUnique({
     where: { token: params.token },
     include: {
