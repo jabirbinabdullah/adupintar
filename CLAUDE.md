@@ -164,6 +164,11 @@ npx prisma migrate dev --name <nama>       # buat migration baru
 npx prisma generate                        # regenerate Prisma client
 ```
 
+## Gerbang Keamanan
+
+- Sebelum menganggap selesai perubahan apa pun pada `lib/auth.ts`, `pages/api/auth/**` (NextAuth), `pages/api/admin/**`, `app/admin/**`, atau `app/invite/**`, jalankan `/security-review` pada diff-nya dan perbaiki temuannya.
+- Hal yang wajib dicek ulang: setiap API route admin tetap memeriksa `session.user.role === 'ADMIN'` di server (bukan hanya di UI), undangan hanya bisa diterima saat statusnya `PENDING` dan belum kedaluwarsa (`pages/api/invite/[token]/accept.ts`), dan tidak ada field `password` yang ikut terkirim.
+
 ## Yang Harus Dihindari
 
 - Jangan gunakan `any` di TypeScript
