@@ -13,17 +13,16 @@ const typeLabel: Record<string, string> = {
   SHORT_ANSWER: 'Isian',
 }
 
-export default async function QuestionsPage({
-  searchParams,
-}: {
-  searchParams: {
+export default async function QuestionsPage(props: {
+  searchParams: Promise<{
     categoryId?: string
     difficulty?: string
     type?: string
     q?: string
     page?: string
-  }
+  }>
 }) {
+  const searchParams = await props.searchParams
   const session = await getServerSession(authOptions)
   if (!session || session.user.role !== 'ADMIN') redirect('/')
 

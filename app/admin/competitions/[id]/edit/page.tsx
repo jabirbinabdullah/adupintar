@@ -5,9 +5,10 @@ import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import EditCompetitionForm from './EditCompetitionForm'
 
-type Props = { params: { id: string } }
+type Props = { params: Promise<{ id: string }> }
 
-export default async function EditCompetitionPage({ params }: Props) {
+export default async function EditCompetitionPage(props: Props) {
+  const params = await props.params
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
   if (session.user.role !== 'ADMIN') redirect('/')

@@ -19,7 +19,8 @@ type EnrichedStanding = LeagueStanding & { registration: EnrichedRegistration }
 
 const getName = (p: EnrichedRegistration | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
 
-export default async function CompetitionDetailPage({ params }: { params: { id: string } }) {
+export default async function CompetitionDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const competition = await prisma.competition.findUnique({
     where: { id: params.id },
     include: {

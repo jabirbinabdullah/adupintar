@@ -4,7 +4,6 @@ import { Redis } from '@upstash/redis'
 // @upstash/redis menggunakan HTTP/REST, cocok untuk Vercel serverless
 
 declare global {
-  // eslint-disable-next-line no-var -- ambient global declarations require `var`, `let`/`const` are not valid here
   var redis: Redis | undefined
 }
 

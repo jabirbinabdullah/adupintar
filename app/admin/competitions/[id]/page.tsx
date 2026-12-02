@@ -8,7 +8,10 @@ import StatusBadge from '@/components/StatusBadge'
 import MatchResultEditor from './MatchResultEditor'
 import BroadcastPanel from './BroadcastPanel'
 
-export default async function AdminCompetitionDetailPage({ params }: { params: { id: string } }) {
+export default async function AdminCompetitionDetailPage(props: {
+  params: Promise<{ id: string }>
+}) {
+  const params = await props.params
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
   if (session.user.role !== 'ADMIN') redirect('/')

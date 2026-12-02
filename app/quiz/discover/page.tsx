@@ -19,11 +19,10 @@ const sortLabel: Record<string, string> = {
 // jadi jalur sort sendiri, terpisah dari sort algoritmik (populer/rating/
 // terbaru), bukan dicampur ke dalamnya — lihat riset benchmarking 13 Agu 2026
 // soal Sporcle menghindari "rekomendasi kurang nyambung".
-export default async function DiscoverQuizPage({
-  searchParams,
-}: {
-  searchParams: { categoryId?: string; sort?: string; page?: string }
+export default async function DiscoverQuizPage(props: {
+  searchParams: Promise<{ categoryId?: string; sort?: string; page?: string }>
 }) {
+  const searchParams = await props.searchParams
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
 

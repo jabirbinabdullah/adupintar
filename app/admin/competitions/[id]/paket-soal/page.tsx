@@ -6,7 +6,8 @@ import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import PaketSoalManager from './PaketSoalManager'
 
-export default async function PaketSoalPage({ params }: { params: { id: string } }) {
+export default async function PaketSoalPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
   const session = await getServerSession(authOptions)
   if (!session || session.user.role !== 'ADMIN') redirect('/')
 
