@@ -1,11 +1,20 @@
 import webpush from 'web-push'
 import prisma from './prisma'
 
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT!,
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-  process.env.VAPID_PRIVATE_KEY!
-)
+// Kunci VAPID diatur saat pertama dipakai, bukan saat modul dimuat: tanpa env VAPID
+// (mis. build preview) modul tetap bisa di-import dan push dilewati.
+let vapidReady = false
+
+function ensureVapid(): boolean {
+  if (vapidReady) return true
+  const subject = process.env.VAPID_SUBJECT
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+  const privateKey = process.env.VAPID_PRIVATE_KEY
+  if (!subject || !publicKey || !privateKey) return false
+  webpush.setVapidDetails(subject, publicKey, privateKey)
+  vapidReady = true
+  return true
+}
 
 export interface PushPayload {
   title: string
@@ -14,7 +23,7 @@ export interface PushPayload {
 }
 
 export async function sendPushToUsers(userIds: string[], payload: PushPayload): Promise<void> {
-  if (userIds.length === 0) return
+  if (userIds.length === 0 || !ensureVapid()) return
 
   const subscriptions = await prisma.pushSubscription.findMany({
     where: { userId: { in: userIds } },
