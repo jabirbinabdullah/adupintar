@@ -1,4 +1,12 @@
 #!/bin/sh
 . "$(dirname "$0")/_/husky.sh"
 
+# Pindai rahasia dulu (gitleaks, lihat .pre-commit-config.yaml). Commit ditolak
+# bila pre-commit belum terpasang, supaya rahasia tidak lolos diam-diam.
+if ! command -v pre-commit >/dev/null 2>&1; then
+  echo "pre-commit belum terpasang. Pasang dengan: pip install pre-commit" >&2
+  exit 1
+fi
+pre-commit run --hook-stage pre-commit
+
 npx lint-staged

@@ -1,5 +1,6 @@
-# Hook sebelum commit. Pasang sekali setelah clone:
-#   pip install pre-commit && pre-commit install
+# Hook sebelum commit, dipanggil dari .husky/pre-commit. Pasang sekali setelah clone:
+#   pip install pre-commit
+# (`pre-commit install` tidak dipakai: ia menolak karena core.hooksPath=.husky.)
 repos:
   # Tolak commit yang berisi kunci, token atau sandi.
   - repo: https://github.com/gitleaks/gitleaks
