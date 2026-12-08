@@ -169,6 +169,12 @@ npx prisma generate                        # regenerate Prisma client
 - Sebelum menganggap selesai perubahan apa pun pada `lib/auth.ts`, `pages/api/auth/**` (NextAuth), `pages/api/admin/**`, `app/admin/**`, atau `app/invite/**`, jalankan `/security-review` pada diff-nya dan perbaiki temuannya.
 - Hal yang wajib dicek ulang: setiap API route admin tetap memeriksa `session.user.role === 'ADMIN'` di server (bukan hanya di UI), undangan hanya bisa diterima saat statusnya `PENDING` dan belum kedaluwarsa (`pages/api/invite/[token]/accept.ts`), dan tidak ada field `password` yang ikut terkirim.
 
+## CI Lokal dan Pemindaian Rahasia
+
+- Bila GitHub Actions tidak jalan (kuota habis atau masalah penagihan), bukti "hijau" sebelum PR adalah `powershell -ExecutionPolicy Bypass -File scripts/ci-local.ps1`. Setelah Actions pulih, CI GitHub kembali menjadi acuan.
+- `.husky/pre-commit` dan `scripts/ci-local.ps1` menjalankan gitleaks lewat Docker, jadi Docker Desktop harus menyala saat commit.
+- Salah deteksi yang sudah diperiksa: beri komentar `gitleaks:allow` di barisnya, atau catat fingerprint-nya di `.gitleaksignore` untuk temuan di riwayat lama. Jangan lewati hook dengan `--no-verify`.
+
 ## Yang Harus Dihindari
 
 - Jangan gunakan `any` di TypeScript
