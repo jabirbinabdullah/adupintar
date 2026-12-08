@@ -97,6 +97,9 @@
       "glob": "^10.5.0"
     },
     "ws": "^8.23.1",
-    "effect": "^3.22.6"
+    "effect": "^3.22.6",
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.8"
+    }
   }
 }
