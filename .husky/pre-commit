@@ -1,4 +1,16 @@
 #!/bin/sh
 . "$(dirname "$0")/_/husky.sh"
 
+# Tolak commit yang berisi kunci, token atau sandi (gitleaks lewat Docker).
+# Samakan versi dengan .github/workflows/secret-scan.yml dan scripts/ci-local.ps1.
+if ! docker info >/dev/null 2>&1; then
+  echo "Commit ditolak: Docker tidak berjalan, pemindaian rahasia tidak bisa dilakukan." >&2
+  echo "Nyalakan Docker Desktop lalu ulangi." >&2
+  exit 1
+fi
+# Hanya baris tambahan yang dipindai, agar commit yang menghapus rahasia tidak ikut ditolak.
+staged=$(git diff --cached --no-color --no-ext-diff -U0)
+printf '%s\n' "$staged" | sed -n 's/^+//p' |
+  docker run --rm -i --network none ghcr.io/gitleaks/gitleaks:v8.30.1 stdin --redact --no-banner -v
+
 npx lint-staged
