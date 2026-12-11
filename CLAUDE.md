@@ -145,7 +145,7 @@ State room disimpan di Redis via `lib/roomStore.ts`. Server Socket.io berjalan d
 ## Environment Variables
 
 Lihat `.env.example` untuk development lokal dan `.env.production.example` untuk production.
-Variabel wajib: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `REDIS_URL`.
+Variabel wajib: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`.
 
 ## Perintah Umum
 
