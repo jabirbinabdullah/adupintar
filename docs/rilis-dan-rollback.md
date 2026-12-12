@@ -37,4 +37,15 @@ Tag hanya dibuat dari commit di `master`. Tag yang sudah dikirim tidak diubah; b
 ## Yang belum dipastikan
 
 - **Cara migrasi dijalankan di production.** Skrip `build` hanya `prisma generate && next build`. Skill `prisma-migrate` menyebut `prisma migrate deploy` perlu dijalankan saat deploy, tetapi belum tercatat di mana langkah itu dijalankan. Pemilik proyek perlu mengisi bagian ini setelah memeriksa pengaturan build di Vercel.
-- **Jadwal cron.** `vercel.json` (berisi `buildCommand`, wilayah `sin1`, dan tiga jadwal cron: `streak-reminder`, `league-finalize`, `weekly-ai-summary`) dihapus pada 15 Oktober 2026 dengan alasan "belum siap deploy, sampai ada keputusan platform deploy". Sejak itu tidak ada jadwal cron di repo. Pemilik proyek perlu memutuskan apakah file itu dikembalikan atau jadwalnya diatur di tempat lain.
+
+## Jadwal cron
+
+`vercel.json` memuat tiga jadwal (waktu UTC) dan wilayah `sin1`:
+
+| Endpoint                      | Jadwal            | Fungsi                         |
+| ----------------------------- | ----------------- | ------------------------------ |
+| `/api/cron/streak-reminder`   | setiap hari 12:00 | pengingat streak               |
+| `/api/cron/league-finalize`   | Minggu 17:10      | finalisasi liga mingguan       |
+| `/api/cron/weekly-ai-summary` | Minggu 17:30      | ringkasan performa mingguan AI |
+
+Ketiganya menolak permintaan (401) bila `CRON_SECRET` belum diisi di environment Production Vercel. Pastikan variabel itu ada. File ini sempat dihapus pada 15 Oktober 2026 (commit `35c819a`) dan dikembalikan setelahnya.
