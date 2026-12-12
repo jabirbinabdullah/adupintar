@@ -6,7 +6,7 @@ Platform kuis multiplayer real-time dan manajemen kompetisi tim/individu. Dibang
 
 | Kategori    | Teknologi                                       |
 | ----------- | ----------------------------------------------- |
-| Framework   | Next.js 14.2 (App Router + Pages Router)        |
+| Framework   | Next.js 16 (App Router + Pages Router)          |
 | Database    | PostgreSQL via Prisma ORM                       |
 | Auth        | NextAuth.js 4.x — JWT + Google/Facebook OAuth   |
 | Real-time   | Socket.io 4.x                                   |
@@ -19,11 +19,12 @@ Platform kuis multiplayer real-time dan manajemen kompetisi tim/individu. Dibang
 
 ### Prasyarat
 
-- Node.js 18+
+- Node.js 22.12+
 - PostgreSQL (lokal atau cloud)
 - Redis di Upstash (aplikasi memakai REST API-nya)
 - Akun Cloudinary
 - Akun Google & Facebook (untuk OAuth, opsional)
+- Docker Desktop (untuk pemindaian rahasia di hook commit dan gate lokal)
 
 ### Setup
 
@@ -33,6 +34,9 @@ npm install
 
 # Salin env vars dan isi nilainya
 cp .env.example .env
+
+# Buat Prisma Client (wajib; migrate dev tidak membuatnya)
+npx prisma generate
 
 # Jalankan migrasi database
 npx prisma migrate dev
@@ -190,7 +194,7 @@ lib/                    # Utilities & helpers
   ai.ts                  # Client DeepSeek (generate soal, hint, ringkasan mingguan)
   recommendations.ts     # Rekomendasi latihan personal (rule-based)
 components/             # React components (termasuk components/skeletons untuk loading.tsx)
-tests/                  # 42 file, 394 test
+tests/                  # 51 file, 439 test
 prisma/                 # Schema + migrations
 ```
 
@@ -200,6 +204,7 @@ prisma/                 # Schema + migrations
 npm install                              # Install dependencies & setup husky
 npm run dev                              # Dev server (port 3000)
 npm test                                 # Jalankan semua test
+npx prisma generate                      # Buat ulang Prisma Client setelah schema berubah
 npx prisma studio                        # GUI database
 npx prisma migrate dev --name <nama>     # Buat migration baru
 npx prisma db seed                       # Isi database dengan data dummy (testing lokal)
@@ -211,11 +216,11 @@ Proyek ini menerapkan beberapa best practices untuk menjaga kualitas kode:
 
 1.  **Conventional Commits:** Gunakan format `tipe: deskripsi` (contoh: `feat: tambah kuis`, `fix: perbaiki bug`).
 2.  **Linting & Formatting:** Dijalankan otomatis saat commit via `husky` dan `lint-staged`.
-3.  **Automated Testing:** CI akan menjalankan lint, type-check, security audit, dan tests pada setiap push/PR.
+3.  **Automated Testing:** Sebelum PR, jalankan gate lokal `scripts/ci-local.ps1` (install, Prettier, lint, type-check, security audit, tests, dan pemindaian rahasia dengan gitleaks). Workflow GitHub Actions hanya berjalan manual (`workflow_dispatch`) agar tidak memakai kuota.
 4.  **AI-Ready:** Gunakan dokumen `GEMINI.md` sebagai panduan bagi agen AI.
 
 ## Status Project
 
 - TypeScript: 0 error
-- Tests: 394 passed (42 file)
+- Tests: 439 passed (51 file)
 - Versi: 1.2.0 (lihat `CHANGELOG.md` untuk perubahan setelah rilis ini)
