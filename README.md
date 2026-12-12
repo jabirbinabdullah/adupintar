@@ -223,4 +223,4 @@ Proyek ini menerapkan beberapa best practices untuk menjaga kualitas kode:
 
 - TypeScript: 0 error
 - Tests: 439 passed (51 file)
-- Versi: 1.2.0 (lihat `CHANGELOG.md` untuk perubahan setelah rilis ini)
+- Versi: 1.3.0 (lihat `CHANGELOG.md`; cara merilis dan kembali ke versi lama ada di `docs/rilis-dan-rollback.md`)
