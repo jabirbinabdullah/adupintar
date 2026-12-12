@@ -7,6 +7,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
+---
+
+## [1.3.0] — 2026-12-12
+
 ### Ditambahkan
 
 - **Gamifikasi — XP & Streak** (Fase 8.1, slice 1) — model `UserXp`/`XpLog`/`Streak`; XP diberikan saat jawaban benar dan saat kuis multiplayer selesai (`pages/api/socket.ts`), ditampilkan realtime di banner jawaban; streak harian dihitung berbasis tanggal WIB (`lib/streak.ts`) supaya tidak salah geser untuk user yang main larut malam; reminder push sebelum streak hilang lewat cron endpoint baru `pages/api/cron/streak-reminder.ts` (Vercel Cron, terproteksi `CRON_SECRET`); komponen `XpBar`/`StreakIndicator` tampil di `/profile`.
@@ -18,10 +22,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 - **Sekolah Fase 2 Milestone 2 Slice B — Sesi Ujian Live**: guru bisa menjalankan sebuah `Assessment` sebagai sesi live (host-paced, mirip kuis live biasa) alih-alih cuma async — reuse penuh mesin Socket.io Slice A, nol migrasi Prisma baru. Admin jadi host lewat `join-spectator` (role `ADMIN` divalidasi dari JWT), siswa join lewat `join-room` yang sudah ada; hasil per-siswa jadi permanen lewat `AssessmentAttempt`/`AssessmentAnswer` M1, dinilai lewat `gradeAndFinalizeAttempt` M1 apa adanya (`lib/assessment.ts`) sehingga rekap/export Excel admin yang sudah ada otomatis bekerja untuk sesi live juga. Skor & benar/salah disembunyikan dari siswa selama sesi berjalan (cuma host yang lihat progres real-time); XP/streak diberikan lewat `finishLiveAssessmentAttempt` baru (sengaja tanpa `QuizResult`, beda dari kuis biasa). Anti-cheat reuse capture logic M1 lewat hook baru `hooks/useAntiCheatCapture.ts` (diekstrak dari `AttemptRunner.tsx`) + endpoint event M1 yang sudah ada — nol perubahan backend anti-cheat. UI baru: `/admin/assessments/[id]/live`, `/assessments/[id]/live`.
 - **Panduan admin Bank Soal** (`docs/Panduan-Admin-Bank-Soal.docx`) — alur tambah soal manual, generate soal dengan AI, dan impor massal via Excel, termasuk tabel format kolom impor dan daftar pesan error yang mungkin muncul.
 - **Skrip seed data** (`prisma/seed.ts`, `npx prisma db seed`) — mengisi ~120 user, 27 tim, 15 kategori, 240 soal, 15 paket kuis, dan 36 kompetisi (lengkap dengan registrasi, bracket/round-robin, standing, chat, undangan, notifikasi, follow, activity feed, quiz result) untuk simulasi & pengujian fitur; konten soal/deskripsi pakai template Bahasa Indonesia terlokalisasi. Dev dependency baru: `tsx`, `@faker-js/faker`.
+- **Discovery kuis publik** (Fase 8.3, #51) — library kuis komunitas sebagai motor pertumbuhan; migrasi `add_quiz_discovery`.
 
 ### Diubah
 
 - **Audit UI menyeluruh** (39 route) — navbar (`components/Navbar.tsx`) kini collapse ke menu hamburger di bawah breakpoint `md` (sebelumnya overflow di layar HP tanpa cara menjangkau item di luar layar); sistem warna badge status disatukan lewat `lib/badges.ts` (`STATUS_TONE`) + `components/StatusBadge.tsx`, menggantikan ~20 `Record<status, colorClass>` lokal yang sudah saling drift; emoji mentah untuk ikon UI persisten diganti SVG (`components/icons.tsx`, `components/EmojiIcon.tsx`); `CompetitionCard` dipakai ulang di `/competitions` (sebelumnya hand-roll versi polos sendiri); `NavbarWrapper` dapat varian `wide` (`max-w-6xl`) untuk halaman tabel padat (leaderboard, list admin); tabel admin dibungkus `overflow-x-auto`; medali peringkat 1-3 di leaderboard; empty state untuk chart match kosong. Konvensi (radius scale, badge/icon/container) didokumentasikan di `CLAUDE.md` bagian "Pola UI".
+- **Next.js 14 → 16 dan ESLint 8 → 9** (#55).
+- **Node.js 22** dipakai di CI dan Vercel (#50); `engines` mewajibkan Node ≥ 22.12.
+- **Prompt push dan install PWA** ditunda sampai momen yang bernilai bagi pengguna, dan toggle push permanen disambungkan (#44).
+- **Ekspor Excel**: `xlsx` 0.18.5 diganti SheetJS 0.20.3 dari folder `vendor` untuk menutup kerentanan (#68).
+- **`@sentry/nextjs` naik ke v11** (#71).
 
 ### Diperbaiki
 
@@ -38,10 +48,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 - **Audit keamanan CI kembali hijau** — gerbang `npm run audit` gagal sejak 10 Sep 2026 karena advisory high baru di dependensi transitif yang belum di-allowlist. Perbaikan tanpa major bump: `nodemailer` 9 → 10 (`lib/email.ts` hanya memakai `createTransport`/`sendMail`, sudah diuji dengan `jsonTransport`), `eslint-config-next` 13.4.10 → 14.2.35 (sejajar dengan `next`), `lint-staged` 15 → 16 (versi 17 butuh Node ≥22.22, sementara CI memakai Node 20), serta `overrides` di `package.json` untuk `deepmerge-ts` (^8), `mysql2` (^3.24.5), dan `glob` di bawah `@next/eslint-plugin-next` (^10.5.0). Sisa temuan (`next` critical, `postcss`, `xlsx`) tetap di allowlist `audit-ci.jsonc` dengan alasan tercatat.
 - Patch dependency dengan kerentanan keamanan: `next-auth` 4.24.14 → 4.24.15 (kritis: bypass validasi OAuth state/PKCE cookie, homoglyph pada normalisasi email), serta patch minor `socket.io`/`socket.io-client`, `prisma`/`@prisma/client`/`@prisma/adapter-pg`, `pg`, `nodemailer`. `npm audit fix` penuh sengaja tidak dijalankan — akan membump `@opentelemetry/*` ke versi yang merusak `@sentry/node-core`; `xlsx` dan `next` tetap di versi lama karena fix hanya tersedia via major bump yang berbenturan dengan keputusan Pages Router.
+- **Build Vercel**: `prisma generate` dijalankan sebelum `next build` (#61).
+- **Kerentanan dependensi** ditambal agar `audit-ci` hijau lagi (#57, #70).
+- **Pemindaian rahasia dengan gitleaks** di hook pre-commit dan gate lokal (#59, #69), serta skrip gate lokal `scripts/ci-local.ps1` (#60).
+- **Workflow GitHub Actions dibuat manual** (`workflow_dispatch`) agar kuota gratis tidak terpakai otomatis (#73).
+- **Dependabot**: grup dev-tooling dibatasi ke minor dan patch (#36); versi mayor vitest diabaikan (#43).
 
 ### Dokumentasi
 
 - README didokumentasikan kredensial default skrip seed (`admin@test.com` / `Password123!`), yang sebelumnya hanya ada di source dan console log saat script jalan.
+- `CLAUDE.md`: `/security-review` wajib untuk perubahan auth, admin, dan undangan (#56). README dan contoh `.env` diperbarui (#74, #75).
 
 ---
 
