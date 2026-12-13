@@ -1,7 +1,7 @@
 // Tambahkan matcher khusus DOM ke Vitest, seperti:
 // expect(element).toBeInTheDocument()
 // expect(element).toHaveTextContent('...')
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 
 // lib/rateLimit.ts fallback ke success:true tanpa hit Redis kalau env Upstash
 // tidak diset (untuk dev lokal tanpa Redis) — test butuh env ini supaya jalur
