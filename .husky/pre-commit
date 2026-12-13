@@ -1,16 +1,33 @@
 #!/bin/sh
 . "$(dirname "$0")/_/husky.sh"
 
-# Tolak commit yang berisi kunci, token atau sandi (gitleaks lewat Docker).
-# Samakan versi dengan .github/workflows/secret-scan.yml dan scripts/ci-local.ps1.
-if ! docker info >/dev/null 2>&1; then
-  echo "Commit ditolak: Docker tidak berjalan, pemindaian rahasia tidak bisa dilakukan." >&2
-  echo "Nyalakan Docker Desktop lalu ulangi." >&2
+# Tolak commit yang berisi kunci, token atau sandi (gitleaks). Pakai Docker
+# kalau daemon-nya berjalan; kalau tidak (mis. sandbox tanpa Docker), fallback
+# ke binary `gitleaks` native di PATH. Samakan versi dengan
+# .github/workflows/secret-scan.yml, scripts/ci-local.ps1, dan scripts/ci-local.sh.
+#
+# Hanya baris tambahan yang dipindai, agar commit yang menghapus rahasia tidak
+# ikut ditolak. Ditulis ke file sementara agar satu masukan yang sama dipakai
+# oleh jalur Docker maupun native.
+tmpfile=$(mktemp)
+trap 'rm -f "$tmpfile"' EXIT
+git diff --cached --no-color --no-ext-diff -U0 | sed -n 's/^+//p' > "$tmpfile"
+
+if docker info >/dev/null 2>&1; then
+  docker run --rm -i --network none ghcr.io/gitleaks/gitleaks:v8.30.1 stdin --redact --no-banner -v < "$tmpfile"
+  scan_status=$?
+elif command -v gitleaks >/dev/null 2>&1; then
+  echo "Docker tidak berjalan — pakai binary 'gitleaks' native di PATH." >&2
+  gitleaks stdin --redact --no-banner -v < "$tmpfile"
+  scan_status=$?
+else
+  echo "Commit ditolak: Docker tidak berjalan dan binary 'gitleaks' tidak ditemukan di PATH." >&2
+  echo "Nyalakan Docker Desktop, atau unduh gitleaks dari https://github.com/gitleaks/gitleaks/releases." >&2
   exit 1
 fi
-# Hanya baris tambahan yang dipindai, agar commit yang menghapus rahasia tidak ikut ditolak.
-staged=$(git diff --cached --no-color --no-ext-diff -U0)
-printf '%s\n' "$staged" | sed -n 's/^+//p' |
-  docker run --rm -i --network none ghcr.io/gitleaks/gitleaks:v8.30.1 stdin --redact --no-banner -v
+
+if [ "$scan_status" -ne 0 ]; then
+  exit "$scan_status"
+fi
 
 npx lint-staged
