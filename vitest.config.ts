@@ -10,9 +10,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
-    // Batasi jumlah worker agar tidak timeout di mesin dengan resource terbatas
     pool: 'forks',
-    forks: { maxForks: 2, minForks: 1 },
     testTimeout: 20000,
     coverage: {
       provider: 'v8',
