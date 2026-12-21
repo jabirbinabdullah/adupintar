@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const setVapidDetails = vi.fn()
 const sendNotification = vi.fn()
-vi.mock('web-push', () => ({ default: { setVapidDetails, sendNotification } }))
+vi.mock('web-push', () => ({ setVapidDetails, sendNotification }))
 
 const findMany = vi.fn()
 vi.mock('@/lib/prisma', () => ({

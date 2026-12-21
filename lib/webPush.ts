@@ -1,4 +1,4 @@
-import webpush from 'web-push'
+import { setVapidDetails, sendNotification } from 'web-push'
 import prisma from './prisma'
 
 // Kunci VAPID diatur saat pertama dipakai, bukan saat modul dimuat: tanpa env VAPID
@@ -11,7 +11,7 @@ function ensureVapid(): boolean {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
   const privateKey = process.env.VAPID_PRIVATE_KEY
   if (!subject || !publicKey || !privateKey) return false
-  webpush.setVapidDetails(subject, publicKey, privateKey)
+  setVapidDetails(subject, publicKey, privateKey)
   vapidReady = true
   return true
 }
@@ -35,7 +35,7 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload): 
 
   const results = await Promise.allSettled(
     subscriptions.map((sub) =>
-      webpush.sendNotification(
+      sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
         body
       )
