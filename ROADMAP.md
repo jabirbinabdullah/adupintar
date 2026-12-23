@@ -304,7 +304,7 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 
 - [x] Tier gratis vs **Langganan Organizer** (batas kompetisi per bulan untuk tier gratis; tanpa batas + export XLSX lanjutan + branding kustom untuk tier berbayar)
 - [ ] Entry fee per-kompetisi tetap tersedia sebagai opsi tambahan (bukan wajib) via Midtrans, khusus kompetisi berhadiah — melanjutkan rencana 7.3 awal sebagai pelengkap, bukan satu-satunya jalur monetisasi. **Ditunda (23 Des 2026):** butuh akun merchant dan status legal bisnis; sengaja tidak disentuh di sprint 8.4.
-- [x] Model baru: `Subscription` (teamId, plan, status, periodEnd) — migrasi `add_team_subscription`, lalu `add_demographics_snapshot`
+- [x] Model baru: `Subscription` (teamId, plan, status, periodEnd) — migrasi `add_team_subscription`
 
 **Status:** ✅ Langganan Organizer selesai (23 Des 2026). Entry fee Midtrans masih ditunda.
 
@@ -322,8 +322,8 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 - Status efektif selalu dihitung dari `plan` + `status` + `periodEnd` saat dibaca (`isOrganizerActive`), jadi langganan berhenti tepat waktu tanpa cron.
 - Kuota dicek di dalam transaksi yang mengunci baris `Team` (`SELECT ... FOR UPDATE`), supaya request bersamaan tidak bisa menembus batas.
 - Branding: logo dan nama tim, nama tampilan khusus, warna aksen, dan satu sponsor utama per kompetisi (nama, logo, tautan) di halaman kompetisi, scoreboard, dan file export.
-- Export lanjutan: performa per peserta, analisis soal, profil peserta, dan rekap semua kompetisi tim. Export untuk ketua tim tidak memuat email peserta.
-- Profil demografis (gender, tahun lahir, negara, provinsi) opsional dengan persetujuan yang bisa dicabut (data dihapus), disimpan di tabel terpisah `UserDemographics`, dan hanya tampil sebagai agregat. Ambang jumlah saja bisa ditembus dengan akun buatan penyelenggara, jadi jumlahnya diberi derau acak, kelompok di bawah 10 orang disembunyikan, dan hasil per kompetisi dibekukan pada export pertama (`DemographicsSnapshot`). Teks persetujuan dan izin orang tua untuk pengguna di bawah umur perlu ditinjau terhadap UU PDP.
+- Export lanjutan: performa per peserta, analisis soal, dan rekap semua kompetisi tim. Export untuk ketua tim tidak memuat email peserta.
+- **Profil demografis peserta dicoret dari sprint ini (23 Des 2026)** — implementasi awal (tabel `UserDemographics` + agregat `DemographicsSnapshot`, opt-in dengan persetujuan yang bisa dicabut) sudah secara teknis solid (derau acak, ambang kelompok minimal 10 orang, dibekukan per export), tapi mengumpulkan data gender/tahun lahir/negara/provinsi perlu tinjauan izin orang tua untuk pengguna di bawah umur terhadap UU PDP sebelum diputuskan, dan itu di luar scope sprint ini. Diajukan ulang terpisah kalau memang mau dilanjutkan.
 - Ketua tim hanya bisa memakai paket kuis yang ditandai publik oleh admin, supaya soal yang belum dirilis tidak terbuka.
 - Statistik match di `/leaderboard` hanya menghitung kompetisi platform, karena ketua tim mengisi hasil kompetisinya sendiri.
 

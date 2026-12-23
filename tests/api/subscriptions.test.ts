@@ -8,7 +8,6 @@ vi.mock('@/lib/prisma', () => ({
     team: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     subscription: { upsert: vi.fn() },
     competition: { findUnique: vi.fn(), update: vi.fn() },
-    userDemographics: { upsert: vi.fn(), deleteMany: vi.fn() },
   },
 }))
 
@@ -19,7 +18,6 @@ import listHandler from '@/pages/api/admin/subscriptions/index'
 import updateHandler from '@/pages/api/admin/subscriptions/[teamId]'
 import brandingHandler from '@/pages/api/teams/branding'
 import sponsorHandler from '@/pages/api/competitions/[id]/sponsor'
-import demographicsHandler from '@/pages/api/users/demographics'
 import { ADMIN, LEADER, makeReq, makeRes } from '../helpers/apiMock'
 
 const PAID = { plan: 'ORGANIZER', status: 'ACTIVE', periodEnd: new Date(Date.now() + 86_400_000) }
@@ -135,47 +133,5 @@ describe('/api/competitions/[id]/sponsor', () => {
     owned(PAID)
     expect((await call('PUT', body))._status).toBe(400)
     expect(cloudinary.uploader.upload).not.toHaveBeenCalled()
-  })
-})
-
-describe('/api/users/demographics', () => {
-  const FILLED = { gender: 'FEMALE', birthYear: 2010, country: 'ID', province: 'Jawa Barat' }
-  const put = async (body: object) => {
-    const res = makeRes()
-    await demographicsHandler(makeReq('PUT', { body }), res)
-    return res
-  }
-  beforeEach(() => vi.mocked(getServerSession).mockResolvedValue(LEADER))
-
-  it.each([[{ ...FILLED }], [{ ...FILLED, consent: false }]])(
-    'tidak menyimpan apa pun tanpa persetujuan',
-    async (body) => {
-      expect((await put(body))._status).toBe(400)
-      expect(prisma.userDemographics.upsert).not.toHaveBeenCalled()
-    }
-  )
-
-  it('menyimpan data milik user sendiri', async () => {
-    expect((await put({ ...FILLED, consent: true, userId: 'orang-lain' }))._status).toBe(200)
-    expect(prisma.userDemographics.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { userId: 'leader-1' },
-        create: { userId: 'leader-1', ...FILLED },
-      })
-    )
-  })
-
-  it('mengosongkan provinsi kalau negaranya bukan Indonesia', async () => {
-    const res = await put({ ...FILLED, country: 'MY', consent: true })
-    expect(res._json.data).toMatchObject({ country: 'MY', province: null })
-  })
-
-  it('mencabut persetujuan menghapus barisnya', async () => {
-    const res = makeRes()
-    await demographicsHandler(makeReq('DELETE'), res)
-    expect(res._status).toBe(200)
-    expect(prisma.userDemographics.deleteMany).toHaveBeenCalledWith({
-      where: { userId: 'leader-1' },
-    })
   })
 })
