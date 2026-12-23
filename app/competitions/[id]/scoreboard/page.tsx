@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import prisma from '@/lib/prisma'
+import { publicMatchInclude, publicParticipantInclude } from '@/lib/publicParticipant'
 import ScoreboardClient from './ScoreboardClient'
 
 // Halaman ini tidak pakai NavbarWrapper — full screen untuk proyektor/display
@@ -12,15 +13,11 @@ export default async function ScoreboardPage(props: { params: Promise<{ id: stri
     include: {
       matches: {
         orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
-        include: {
-          participant1: { include: { user: true, team: true } },
-          participant2: { include: { user: true, team: true } },
-          winner: { include: { user: true, team: true } },
-        },
+        include: publicMatchInclude,
       },
       standings: {
         orderBy: { points: 'desc' },
-        include: { registration: { include: { user: true, team: true } } },
+        include: { registration: { include: publicParticipantInclude } },
       },
     },
   })

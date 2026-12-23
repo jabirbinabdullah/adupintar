@@ -4,34 +4,12 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { io } from 'socket.io-client'
-import type { Match, Registration, User, Team } from '@prisma/client'
 import Avatar from '@/components/Avatar'
 import StatusBadge from '@/components/StatusBadge'
+import { participantName as getName } from '@/lib/publicParticipant'
+import type { PublicMatch, PublicRegistration, PublicStanding } from '@/lib/publicParticipant'
 
-type EnrichedRegistration = Registration & {
-  user: (User & { avatarUrl?: string | null }) | null
-  team: (Team & { avatarUrl?: string | null }) | null
-}
-type EnrichedMatch = Match & {
-  participant1: EnrichedRegistration | null
-  participant2: EnrichedRegistration | null
-  winner: EnrichedRegistration | null
-}
-
-type EnrichedStanding = {
-  id: string
-  played: number
-  wins: number
-  draws: number
-  losses: number
-  points: number
-  registration: EnrichedRegistration
-}
-
-const getName = (p: EnrichedRegistration | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
-
-const getAvatar = (p: EnrichedRegistration | null) =>
-  p?.user?.avatarUrl ?? p?.team?.avatarUrl ?? null
+const getAvatar = (p: PublicRegistration | null) => p?.user?.avatarUrl ?? p?.team?.avatarUrl ?? null
 
 const statusLabel: Record<string, string> = {
   PENDING: 'Menunggu',
@@ -49,12 +27,12 @@ function MatchCard({
   competitionId,
   onUpdated,
 }: {
-  match: EnrichedMatch
+  match: PublicMatch
   isAdmin: boolean
   format: string
   competitionType: string
   competitionId: string
-  onUpdated: (updated: EnrichedMatch) => void
+  onUpdated: (updated: PublicMatch) => void
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -246,7 +224,7 @@ function MatchCard({
 
 // ── Leaderboard (live) ────────────────────────────────────────────────────────
 
-function LeagueTable({ standings }: { standings: EnrichedStanding[] }) {
+function LeagueTable({ standings }: { standings: PublicStanding[] }) {
   return (
     <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
       <table className="w-full text-sm">
@@ -290,14 +268,14 @@ export default function MatchLiveView({
   competitionId: string
   format: string
   competitionType: string
-  initialMatches: EnrichedMatch[]
-  initialStandings: EnrichedStanding[]
+  initialMatches: PublicMatch[]
+  initialStandings: PublicStanding[]
 }) {
   const { data: session } = useSession()
   const isAdmin = session?.user?.role === 'ADMIN'
 
-  const [matches, setMatches] = useState<EnrichedMatch[]>(initialMatches)
-  const [standings, setStandings] = useState<EnrichedStanding[]>(initialStandings)
+  const [matches, setMatches] = useState<PublicMatch[]>(initialMatches)
+  const [standings, setStandings] = useState<PublicStanding[]>(initialStandings)
 
   // Sambungkan ke socket dan join room kompetisi
   useEffect(() => {
@@ -305,7 +283,7 @@ export default function MatchLiveView({
 
     socket.emit('join-comp', competitionId)
 
-    socket.on('match-updated', (updated: EnrichedMatch) => {
+    socket.on('match-updated', (updated: PublicMatch) => {
       setMatches((prev) =>
         prev.some((m) => m.id === updated.id)
           ? prev.map((m) => (m.id === updated.id ? updated : m))
@@ -314,7 +292,7 @@ export default function MatchLiveView({
     })
 
     // Refresh standings dari server setelah match selesai (agar akurat)
-    socket.on('match-updated', async (updated: EnrichedMatch) => {
+    socket.on('match-updated', async (updated: PublicMatch) => {
       if (updated.status === 'FINISHED' && format === 'ROUND_ROBIN') {
         const res = await fetch(`/api/competitions/${competitionId}/standings`)
         if (res.ok) {
@@ -330,7 +308,7 @@ export default function MatchLiveView({
     }
   }, [competitionId, format])
 
-  const handleMatchUpdated = (updated: EnrichedMatch) => {
+  const handleMatchUpdated = (updated: PublicMatch) => {
     setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
   }
 
@@ -340,7 +318,7 @@ export default function MatchLiveView({
       ;(acc[m.round] = acc[m.round] ?? []).push(m)
       return acc
     },
-    {} as Record<number, EnrichedMatch[]>
+    {} as Record<number, PublicMatch[]>
   )
 
   return (
