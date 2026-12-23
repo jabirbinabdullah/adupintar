@@ -31,6 +31,7 @@ const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     match: { findUnique: vi.fn(), update: vi.fn() },
     quiz: { findUnique: vi.fn() },
+    assessment: { findUnique: vi.fn().mockResolvedValue(null) },
     questionAnswer: { create: vi.fn() },
     question: { update: vi.fn() },
     $transaction: vi.fn().mockResolvedValue([{}, {}]),

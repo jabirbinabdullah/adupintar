@@ -156,6 +156,27 @@ async function checkStudentEligibleForLiveAssessment(
   return { ok: true }
 }
 
+// ID room dikirim client dan dipakai langsung sebagai nama room Socket.io, jadi
+// harus string tanpa ':' — kalau tidak, client bisa menyusup ke namespace
+// internal (`spectator:`, `user:`, `comp:`) lewat join-room/join-spectator.
+function isValidRoomId(roomId: unknown): roomId is string {
+  return typeof roomId === 'string' && !roomId.includes(':')
+}
+
+// Sesi ujian ditentukan dari data server (state room atau tabel Assessment),
+// bukan dari ada/tidaknya assessmentId di payload client.
+async function resolveAssessmentSession(
+  roomId: string
+): Promise<{ room: Room | null; assessmentId: string | null }> {
+  const room = await getRoom(roomId)
+  if (room?.assessmentId) return { room, assessmentId: room.assessmentId }
+  const assessment = await prisma.assessment.findUnique({
+    where: { id: roomId },
+    select: { id: true },
+  })
+  return { room, assessmentId: assessment ? roomId : null }
+}
+
 type LoadedRoomQuestions =
   { questions: RoomQuestion[]; attemptByPlayerId: Map<string, string> } | { error: string }
 
@@ -343,7 +364,7 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         quizId,
         name,
         matchId,
-        assessmentId,
+        assessmentId: claimedAssessmentId,
       }: {
         quizId: string
         name: string
@@ -351,18 +372,30 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         matchId?: string
         assessmentId?: string
       }) => {
+        if (!isValidRoomId(quizId)) {
+          socket.emit('quiz-error', 'ID room tidak valid.')
+          return
+        }
+
         // Gunakan userId dari session terverifikasi — abaikan nilai dari client
         const verifiedUserId = (socket.data.userId as string | null | undefined) ?? undefined
 
         // Room sesi ujian live — cek eligibility (published, jendela waktu,
         // target kelas, belum pernah attempt) SEBELUM join room sama sekali.
         // Reuse pola persis POST /api/assessments/[id]/attempts.
+        const { room: existingRoom, assessmentId } = await resolveAssessmentSession(quizId)
+
+        // Payload tidak boleh menjadikan room lain sebagai sesi ujian
+        if (claimedAssessmentId && claimedAssessmentId !== assessmentId) {
+          socket.emit('quiz-error', 'Ujian tidak ditemukan.')
+          return
+        }
+
         if (assessmentId) {
           if (!verifiedUserId) {
             socket.emit('quiz-error', 'Silakan login terlebih dahulu.')
             return
           }
-          const existingRoom = await getRoom(quizId)
           if (existingRoom?.questions && existingRoom.questions.length > 0) {
             socket.emit('quiz-error', 'Sesi sudah dimulai, tidak bisa bergabung lagi.')
             return
@@ -434,13 +467,23 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         name?: string
         assessmentId?: string
       }) => {
-        // Sesi ujian live: cuma ADMIN yang boleh jadi host (join sebagai
-        // spectator-dengan-hak-host) — tidak ada role guru terpisah di app ini.
+        if (!isValidRoomId(quizId)) {
+          socket.emit('quiz-error', 'ID room tidak valid.')
+          return
+        }
+
+        // Sesi ujian live: cuma ADMIN yang boleh masuk room spectator (room ini
+        // menerima kunci jawaban) — tidak ada role guru terpisah di app ini.
+        if (
+          socket.data.role !== 'ADMIN' &&
+          (assessmentId || (await resolveAssessmentSession(quizId)).assessmentId)
+        ) {
+          socket.emit('quiz-error', 'Hanya admin yang bisa memantau sesi ujian live.')
+          return
+        }
+
+        // assessmentId di payload = admin mau jadi host sesi ujian
         if (assessmentId) {
-          if (socket.data.role !== 'ADMIN') {
-            socket.emit('quiz-error', 'Hanya admin yang bisa memulai sesi ujian live.')
-            return
-          }
           const assessment = await prisma.assessment.findUnique({ where: { id: assessmentId } })
           const now = new Date()
           if (!assessment || assessment.status !== 'PUBLISHED') {
@@ -581,6 +624,12 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         // jadi sumber kebenaran.
         if (room.questionDeadline && Date.now() > room.questionDeadline) return
 
+        // Sesi ujian: hanya peserta yang punya attempt yang dilayani. Tanpa ini,
+        // socket lain (tidak join, atau join tanpa attempt) masuk ke jalur kuis
+        // biasa di bawah dan menerima kunci jawaban.
+        const player = room.players.find((p) => p.id === socket.id)
+        if (room.assessmentId && !player?.assessmentAttemptId) return
+
         // Cegah jawaban ganda — atomic Redis NX agar race condition tidak lolos
         const answerKey = `ans:${quizId}:q${room.currentQuestionIndex}:${socket.id}`
         const claimed = await redis.set(answerKey, '1', { nx: true, ex: 300 })
@@ -588,7 +637,6 @@ export function registerQuizSocketHandlers(io: ServerIO) {
 
         const question = room.questions[room.currentQuestionIndex]
         const isCorrect = question.correctAnswer === String(answerIndex)
-        const player = room.players.find((p) => p.id === socket.id)
 
         await updateRoom(quizId, (r) => {
           if (!r.answeredInCurrent) r.answeredInCurrent = []
