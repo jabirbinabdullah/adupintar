@@ -156,3 +156,55 @@ describe('QuizPage — jawaban ditolak', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('QuizPage — akun dipakai di koneksi lain', () => {
+  it('kembali ke form gabung dengan pemberitahuan, dan tidak merebut lagi otomatis', async () => {
+    await join()
+    startQuiz()
+    server('player-replaced')
+
+    expect(screen.queryByText('Soal contoh')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gabung' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mulai Kuis!' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('tab atau perangkat lain')
+
+    reconnect('socket-2')
+    expect(joinCalls()).toHaveLength(1)
+  })
+
+  it('tidak menghapus layar hasil kalau kuis sudah selesai', async () => {
+    await join()
+    startQuiz()
+    server('quiz-finished', {})
+    server('player-replaced')
+
+    expect(screen.getByText('Kuis Selesai!')).toBeInTheDocument()
+  })
+
+  it('soal susulan yang sudah dijawab akun ini tidak bisa dijawab lagi', async () => {
+    await join()
+    server('quiz-started', { timePerQuestion: 30 })
+    server('new-question', {
+      text: 'Soal contoh',
+      options: ['Opsi A', 'Opsi B'],
+      index: 0,
+      alreadyAnswered: true,
+    })
+
+    expect(screen.getByRole('button', { name: 'Opsi A' })).toBeDisabled()
+  })
+
+  it('soal susulan memakai sisa waktu dari server', async () => {
+    await join()
+    server('quiz-started', { timePerQuestion: 30 })
+    server('new-question', {
+      text: 'Soal contoh',
+      options: ['Opsi A', 'Opsi B'],
+      index: 0,
+      timeLimit: 30,
+      timeLeft: 7,
+    })
+
+    expect(screen.getByText('7s')).toBeInTheDocument()
+  })
+})

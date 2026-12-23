@@ -54,6 +54,7 @@ export type Room = {
   assessmentId?: string // di-set kalau room ini sesi ujian live (key = Assessment.id), bukan kuis biasa
   timePerQuestion?: number
   questions?: RoomQuestion[] // dimuat saat start-quiz dari DB
+  sessionId?: string // id sesi kuis — membatasi klaim jawaban supaya tidak terbawa ke sesi berikutnya
   answeredInCurrent?: string[] // socketId yang sudah menjawab soal saat ini
   spectators?: Spectator[]
   hostSocketId?: string // socket.id pemain pertama yang join — divalidasi server-side

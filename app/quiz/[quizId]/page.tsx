@@ -16,6 +16,9 @@ type ClientQuestion = Omit<Question, 'correctAnswer'> & {
   timeLimit?: number
   difficulty?: string
   index: number
+  // Hanya pada soal susulan untuk koneksi yang mengambil alih di tengah kuis
+  timeLeft?: number
+  alreadyAnswered?: boolean
 }
 type JoinPayload = { quizId: string; name: string; userId?: string; matchId?: string }
 
@@ -80,11 +83,11 @@ export default function QuizPage() {
       questionIndexRef.current = q.index
       setNotice(null)
       setCurrentQuestion(q)
-      setHasAnswered(false)
+      setHasAnswered(Boolean(q.alreadyAnswered))
       setAnswerResult(null)
       setXpAwarded(0)
       const limit = q.timeLimit ?? timePerQuestionRef.current
-      setTimeLeft(limit)
+      setTimeLeft(q.timeLeft ?? limit)
       setQuestionTimeLimit(limit)
     })
     socket.on('update-scores', (s: Scores) => setScores(s))
@@ -120,6 +123,20 @@ export default function QuizPage() {
         }
       )
     })
+    socket.on('player-replaced', () => {
+      // Setelah kuis selesai (ref sudah null) layar hasil dibiarkan.
+      if (!joinPayloadRef.current) return
+      // Jangan merebut tempatnya lagi secara otomatis saat reconnect.
+      joinPayloadRef.current = null
+      needsRejoinRef.current = false
+      questionIndexRef.current = null
+      setHasJoined(false)
+      setIsHost(false)
+      setPlayers([])
+      setCurrentQuestion(null)
+      setGameState('lobby')
+      setNotice('Akun ini bergabung dari tab atau perangkat lain. Kuis dilanjutkan di sana.')
+    })
     socket.on('quiz-finished', (s: Scores) => {
       joinPayloadRef.current = null
       setScores(s)
@@ -136,6 +153,7 @@ export default function QuizPage() {
         'answer-rejected',
         'disconnect',
         'connect',
+        'player-replaced',
         'quiz-finished',
         'update-spectator-count',
       ].forEach((e) => socket.off(e))
