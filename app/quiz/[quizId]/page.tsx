@@ -4,7 +4,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import useSocket from '@/hooks/useSocket'
-import type { Question } from '@/pages/api/quizzes'
+import type { RoomQuestion } from '@/lib/roomStore'
 import Leaderboard from '@/components/Leaderboard'
 import EngagementPrompt from '@/components/EngagementPrompt'
 import { Trophy } from '@/components/icons'
@@ -12,9 +12,8 @@ import { Trophy } from '@/components/icons'
 type Player = { id: string; name: string }
 type Scores = Record<string, number>
 type GameState = 'lobby' | 'in_progress' | 'finished'
-type ClientQuestion = Omit<Question, 'correctAnswer'> & {
-  timeLimit?: number
-  difficulty?: string
+// Bentuk soal yang dikirim server lewat forClient() — tanpa kunci dan pembahasan
+type ClientQuestion = Omit<RoomQuestion, 'correctAnswer' | 'explanation'> & {
   index: number
   // Hanya pada soal susulan untuk koneksi yang mengambil alih di tengah kuis
   timeLeft?: number
@@ -324,7 +323,9 @@ export default function QuizPage() {
           <div className="space-y-6">
             <div className="bg-white border border-gray-200 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-4">
-                <p className="text-lg font-semibold text-gray-900 flex-1">{currentQuestion.text}</p>
+                <p className="text-lg font-semibold text-gray-900 flex-1">
+                  {currentQuestion.content}
+                </p>
                 {timeLeft !== null && timeLeft <= 10 && (
                   <span
                     className={`ml-4 text-2xl font-bold tabular-nums transition-colors ${timeLeft <= 5 ? 'text-red-600 animate-pulse' : 'text-orange-500'}`}

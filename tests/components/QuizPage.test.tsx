@@ -56,7 +56,7 @@ async function join() {
 
 function startQuiz() {
   server('quiz-started', { timePerQuestion: 30 })
-  server('new-question', { text: 'Soal contoh', options: ['Opsi A', 'Opsi B'], index: 0 })
+  server('new-question', { content: 'Soal contoh', options: ['Opsi A', 'Opsi B'], index: 0 })
 }
 
 beforeEach(() => {
@@ -147,7 +147,7 @@ describe('QuizPage — jawaban ditolak', () => {
   it('mengabaikan penolakan untuk soal yang sudah lewat', async () => {
     const user = await join()
     startQuiz()
-    server('new-question', { text: 'Soal kedua', options: ['Opsi C', 'Opsi D'], index: 1 })
+    server('new-question', { content: 'Soal kedua', options: ['Opsi C', 'Opsi D'], index: 1 })
     await user.click(screen.getByRole('button', { name: 'Opsi C' }))
 
     server('answer-rejected', { questionIndex: 0 })
@@ -185,7 +185,7 @@ describe('QuizPage — akun dipakai di koneksi lain', () => {
     await join()
     server('quiz-started', { timePerQuestion: 30 })
     server('new-question', {
-      text: 'Soal contoh',
+      content: 'Soal contoh',
       options: ['Opsi A', 'Opsi B'],
       index: 0,
       alreadyAnswered: true,
@@ -198,7 +198,7 @@ describe('QuizPage — akun dipakai di koneksi lain', () => {
     await join()
     server('quiz-started', { timePerQuestion: 30 })
     server('new-question', {
-      text: 'Soal contoh',
+      content: 'Soal contoh',
       options: ['Opsi A', 'Opsi B'],
       index: 0,
       timeLimit: 30,
@@ -206,5 +206,22 @@ describe('QuizPage — akun dipakai di koneksi lain', () => {
     })
 
     expect(screen.getByText('7s')).toBeInTheDocument()
+  })
+})
+
+describe('QuizPage — tampilan soal', () => {
+  it('menampilkan teks soal dari field content yang dikirim server', async () => {
+    await join()
+    server('quiz-started', { timePerQuestion: 30 })
+    server('new-question', {
+      id: 'q1',
+      content: 'Berapa bit dalam satu byte?',
+      type: 'MULTIPLE_CHOICE',
+      options: ['4', '8'],
+      index: 0,
+      total: 1,
+    })
+
+    expect(screen.getByText('Berapa bit dalam satu byte?')).toBeInTheDocument()
   })
 })
