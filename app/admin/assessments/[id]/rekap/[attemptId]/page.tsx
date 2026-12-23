@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import StatusBadge from '@/components/StatusBadge'
 
 const EVENT_LABEL: Record<string, string> = {
   TAB_SWITCH: 'Pindah Tab',
@@ -109,18 +110,35 @@ export default async function AttemptDetailPage({
                 <p className="text-sm text-gray-800 flex-1">
                   <span className="text-gray-400">{idx + 1}.</span> {a.question.content}
                 </p>
-                <span
-                  className={`text-xs px-2 py-0.5 rounded flex-shrink-0 ${
-                    a.isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'
-                  }`}
-                >
-                  {a.isCorrect ? `+${a.pointsAwarded}` : '0'}
-                </span>
+                {a.isCorrect === null ? (
+                  // Masih dikerjakan: belum ada yang perlu dinilai
+                  attempt.status !== 'IN_PROGRESS' && (
+                    <StatusBadge
+                      status="GRADING_PENDING"
+                      label="Menunggu dinilai"
+                      variant="tag"
+                      className="flex-shrink-0"
+                    />
+                  )
+                ) : (
+                  <StatusBadge
+                    status={
+                      a.isCorrect
+                        ? 'GRADING_CORRECT'
+                        : a.pointsAwarded
+                          ? 'GRADING_PARTIAL'
+                          : 'GRADING_WRONG'
+                    }
+                    label={`+${a.pointsAwarded ?? 0}`}
+                    variant="tag"
+                    className="flex-shrink-0"
+                  />
+                )}
               </div>
               <p className="text-xs text-gray-500">
                 Jawaban siswa: <strong>{a.answer ?? '(tidak dijawab)'}</strong>
               </p>
-              {!a.isCorrect && (
+              {a.isCorrect === false && (
                 <p className="text-xs text-gray-500">
                   Jawaban benar: <strong className="text-green-700">{correctText}</strong>
                 </p>

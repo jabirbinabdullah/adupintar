@@ -200,7 +200,7 @@ describe('PUT /api/admin/assessments/[id]/questions', () => {
     expect(res.status).toHaveBeenCalledWith(400)
   })
 
-  it('menolak soal SHORT_ANSWER', async () => {
+  it('menerima soal SHORT_ANSWER (butuh penilaian manual, bukan ditolak)', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
     vi.mocked(prisma.assessment.findUnique).mockResolvedValue({
       id: 'a1',
@@ -209,12 +209,17 @@ describe('PUT /api/admin/assessments/[id]/questions', () => {
     vi.mocked(prisma.question.findMany).mockResolvedValue([
       { id: 'q1', type: 'SHORT_ANSWER' },
     ] as never)
+    vi.mocked(prisma.assessmentQuestion.findMany).mockResolvedValue([
+      { order: 1, questionId: 'q1' },
+    ] as never)
 
     const { req, res } = makeReqRes('PUT', { id: 'a1' }, { questions: [{ questionId: 'q1' }] })
     await questionsHandler(req, res)
 
-    expect(res.status).toHaveBeenCalledWith(400)
-    expect(prisma.assessmentQuestion.createMany).not.toHaveBeenCalled()
+    expect(prisma.assessmentQuestion.createMany).toHaveBeenCalledWith({
+      data: [{ assessmentId: 'a1', questionId: 'q1', points: null, order: 1 }],
+    })
+    expect(res.status).toHaveBeenCalledWith(200)
   })
 
   it('menyimpan daftar soal MC/TF dengan urutan sesuai array', async () => {

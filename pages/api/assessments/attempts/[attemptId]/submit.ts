@@ -2,7 +2,12 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { gradeAndFinalizeAttempt, loadAttemptEnforceExpiry } from '@/lib/assessment'
+import {
+  attemptNeedsManualGrading,
+  computeAssessmentMaxScore,
+  gradeAndFinalizeAttempt,
+  loadAttemptEnforceExpiry,
+} from '@/lib/assessment'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
@@ -17,16 +22,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!attempt) return res.status(404).json({ error: 'Attempt tidak ditemukan' })
   if (attempt.userId !== session.user.id) return res.status(403).json({ error: 'Akses ditolak' })
 
+  const maxScore = await computeAssessmentMaxScore(attempt.assessmentId)
+
   // Idempoten: kalau sudah difinalisasi (submit manual sebelumnya, atau baru
   // saja auto-submit karena waktu habis via loadAttemptEnforceExpiry di atas),
   // kembalikan hasil yang sudah ada alih-alih error.
   if (attempt.status !== 'IN_PROGRESS') {
-    return res.status(200).json({ data: { score: attempt.score, status: attempt.status } })
+    const needsManualGrading = await attemptNeedsManualGrading(attemptId)
+    return res.status(200).json({
+      data: { score: attempt.score, status: attempt.status, maxScore, needsManualGrading },
+    })
   }
 
   const score = await prisma.$transaction((tx) =>
     gradeAndFinalizeAttempt(tx, attemptId, 'SUBMITTED')
   )
+  const needsManualGrading = await attemptNeedsManualGrading(attemptId)
 
-  return res.status(200).json({ data: { score, status: 'SUBMITTED' } })
+  return res
+    .status(200)
+    .json({ data: { score, status: 'SUBMITTED', maxScore, needsManualGrading } })
 }

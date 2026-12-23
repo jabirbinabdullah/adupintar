@@ -18,6 +18,7 @@ vi.mock('@/lib/prisma', () => ({
       createMany: vi.fn(),
       findMany: vi.fn(),
       update: vi.fn(),
+      count: vi.fn(),
     },
     assessmentQuestion: { findMany: vi.fn() },
     $transaction: vi.fn(),
@@ -237,6 +238,68 @@ describe('PATCH /api/assessments/attempts/[attemptId]/answers/[questionId] — a
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
+  it('jawaban kosong menghapus jawaban (disimpan sebagai null)', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.assessmentAttempt.findUnique).mockResolvedValue({
+      id: 'att-1',
+      assessmentId: 'a1',
+      userId: 'user-1',
+      status: 'IN_PROGRESS',
+      expiresAt: new Date('2026-08-02T09:30:00.000Z'),
+    } as never)
+    vi.mocked(prisma.assessmentAnswer.update).mockResolvedValue({ answer: null } as never)
+
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { attemptId: 'att-1', questionId: 'q1' },
+      { answer: '   ' }
+    )
+    await answerHandler(req, res)
+
+    expect(prisma.assessmentAnswer.update).toHaveBeenCalledWith({
+      where: { attemptId_questionId: { attemptId: 'att-1', questionId: 'q1' } },
+      data: expect.objectContaining({ answer: null }),
+    })
+    expect(res.status).toHaveBeenCalledWith(200)
+  })
+
+  it('jawaban berisi disimpan apa adanya (tanpa trim) agar cocok dengan teks opsi', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.assessmentAttempt.findUnique).mockResolvedValue({
+      id: 'att-1',
+      assessmentId: 'a1',
+      userId: 'user-1',
+      status: 'IN_PROGRESS',
+      expiresAt: new Date('2026-08-02T09:30:00.000Z'),
+    } as never)
+    vi.mocked(prisma.assessmentAnswer.update).mockResolvedValue({} as never)
+
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { attemptId: 'att-1', questionId: 'q1' },
+      { answer: ' Jakarta ' }
+    )
+    await answerHandler(req, res)
+
+    expect(prisma.assessmentAnswer.update).toHaveBeenCalledWith({
+      where: { attemptId_questionId: { attemptId: 'att-1', questionId: 'q1' } },
+      data: expect.objectContaining({ answer: ' Jakarta ' }),
+    })
+  })
+
+  it('menolak jawaban lebih dari 500 karakter', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { attemptId: 'att-1', questionId: 'q1' },
+      { answer: 'x'.repeat(501) }
+    )
+    await answerHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(prisma.assessmentAnswer.update).not.toHaveBeenCalled()
+  })
+
   it('menolak akses jika attempt milik user lain', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
     vi.mocked(prisma.assessmentAttempt.findUnique).mockResolvedValue({
@@ -277,9 +340,10 @@ describe('POST /api/assessments/attempts/[attemptId]/submit — submit final', (
       { id: 'aa2', attemptId: 'att-1', questionId: 'q2', answer: 'Salah', question: Q2 },
     ] as never)
     vi.mocked(prisma.assessmentQuestion.findMany).mockResolvedValue([
-      { questionId: 'q1', points: null },
-      { questionId: 'q2', points: null },
+      { questionId: 'q1', points: null, question: { points: 10 } },
+      { questionId: 'q2', points: null, question: { points: 5 } },
     ] as never)
+    vi.mocked(prisma.assessmentAnswer.count).mockResolvedValue(0 as never)
 
     const { req, res } = makeReqRes('POST', { attemptId: 'att-1' })
     await submitHandler(req, res)
@@ -297,7 +361,50 @@ describe('POST /api/assessments/attempts/[attemptId]/submit — submit final', (
       expect.objectContaining({ data: expect.objectContaining({ status: 'SUBMITTED', score: 10 }) })
     )
     expect(res.status).toHaveBeenCalledWith(200)
-    expect(res.json).toHaveBeenCalledWith({ data: { score: 10, status: 'SUBMITTED' } })
+    expect(res.json).toHaveBeenCalledWith({
+      data: { score: 10, status: 'SUBMITTED', maxScore: 15, needsManualGrading: false },
+    })
+  })
+
+  it('menyisakan soal SHORT_ANSWER untuk dinilai manual (skor sementara)', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.assessmentAttempt.findUnique).mockResolvedValue({
+      id: 'att-1',
+      assessmentId: 'a1',
+      userId: 'user-1',
+      status: 'IN_PROGRESS',
+      expiresAt: new Date('2026-08-02T09:30:00.000Z'),
+    } as never)
+    vi.mocked(prisma.assessmentAttempt.findUniqueOrThrow).mockResolvedValue({
+      id: 'att-1',
+      assessmentId: 'a1',
+    } as never)
+    const Q3 = { id: 'q3', type: 'SHORT_ANSWER', correctAnswer: 'Soekarno', points: 10 }
+    vi.mocked(prisma.assessmentAnswer.findMany).mockResolvedValue([
+      { id: 'aa1', attemptId: 'att-1', questionId: 'q1', answer: 'Jakarta', question: Q1 },
+      { id: 'aa3', attemptId: 'att-1', questionId: 'q3', answer: 'Sukarno', question: Q3 },
+    ] as never)
+    vi.mocked(prisma.assessmentQuestion.findMany).mockResolvedValue([
+      { questionId: 'q1', points: null, question: { points: 10 } },
+      { questionId: 'q3', points: null, question: { points: 10 } },
+    ] as never)
+    vi.mocked(prisma.assessmentAnswer.count).mockResolvedValue(1 as never)
+
+    const { req, res } = makeReqRes('POST', { attemptId: 'att-1' })
+    await submitHandler(req, res)
+
+    // q1 (MC) auto-graded, q3 (SHORT_ANSWER) dibiarkan null — tidak di-update sama sekali
+    expect(prisma.assessmentAnswer.update).toHaveBeenCalledTimes(1)
+    expect(prisma.assessmentAnswer.update).toHaveBeenCalledWith({
+      where: { id: 'aa1' },
+      data: { isCorrect: true, pointsAwarded: 10 },
+    })
+    expect(prisma.assessmentAttempt.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'SUBMITTED', score: 10 }) })
+    )
+    expect(res.json).toHaveBeenCalledWith({
+      data: { score: 10, status: 'SUBMITTED', maxScore: 20, needsManualGrading: true },
+    })
   })
 
   it('idempoten — mengembalikan hasil yang sudah ada jika sudah difinalisasi', async () => {
@@ -310,12 +417,18 @@ describe('POST /api/assessments/attempts/[attemptId]/submit — submit final', (
       score: 15,
       expiresAt: new Date('2026-08-02T09:30:00.000Z'),
     } as never)
+    vi.mocked(prisma.assessmentQuestion.findMany).mockResolvedValue([
+      { questionId: 'q1', points: null, question: { points: 15 } },
+    ] as never)
+    vi.mocked(prisma.assessmentAnswer.count).mockResolvedValue(0 as never)
 
     const { req, res } = makeReqRes('POST', { attemptId: 'att-1' })
     await submitHandler(req, res)
 
     expect(res.status).toHaveBeenCalledWith(200)
-    expect(res.json).toHaveBeenCalledWith({ data: { score: 15, status: 'SUBMITTED' } })
+    expect(res.json).toHaveBeenCalledWith({
+      data: { score: 15, status: 'SUBMITTED', maxScore: 15, needsManualGrading: false },
+    })
     expect(prisma.assessmentAnswer.update).not.toHaveBeenCalled()
   })
 })
