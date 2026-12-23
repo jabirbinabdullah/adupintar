@@ -334,6 +334,17 @@ export default function QuizPage() {
                   </span>
                 )}
               </div>
+              {currentQuestion.imageUrl && (
+                // key: elemen baru per gambar, supaya gambar soal sebelumnya tidak
+                // tertinggal di layar selama gambar berikutnya dimuat.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={currentQuestion.imageUrl}
+                  src={currentQuestion.imageUrl}
+                  alt="Gambar soal"
+                  className="max-w-full max-h-64 mx-auto rounded-lg mb-4"
+                />
+              )}
               <div className="grid grid-cols-2 gap-3">
                 {currentQuestion.options.map((opt, i) => (
                   <button

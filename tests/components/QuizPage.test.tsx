@@ -225,3 +225,32 @@ describe('QuizPage — tampilan soal', () => {
     expect(screen.getByText('Berapa bit dalam satu byte?')).toBeInTheDocument()
   })
 })
+
+describe('QuizPage — gambar soal', () => {
+  const imageUrl = 'https://res.cloudinary.com/demo/image/upload/soal.png'
+  const showQuestion = (index: number, url: string | null) =>
+    server('new-question', {
+      id: `q${index}`,
+      content: `Soal ${index}`,
+      options: ['Opsi A', 'Opsi B'],
+      imageUrl: url,
+      index,
+    })
+
+  it('menampilkan gambar kalau soal punya imageUrl', async () => {
+    await join()
+    server('quiz-started', { timePerQuestion: 30 })
+    showQuestion(0, imageUrl)
+
+    expect(screen.getByRole('img', { name: 'Gambar soal' })).toHaveAttribute('src', imageUrl)
+  })
+
+  it('tidak menampilkan gambar, termasuk sisa soal sebelumnya, kalau imageUrl kosong', async () => {
+    await join()
+    server('quiz-started', { timePerQuestion: 30 })
+    showQuestion(0, imageUrl)
+    showQuestion(1, null)
+
+    expect(screen.queryByRole('img', { name: 'Gambar soal' })).not.toBeInTheDocument()
+  })
+})
