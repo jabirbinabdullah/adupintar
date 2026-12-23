@@ -3,7 +3,7 @@ import { createServer, type Server as HttpServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Server as SocketIOServer } from 'socket.io'
 import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client'
-import type { RoomQuestion } from '@/lib/roomStore'
+import type { Room, RoomQuestion } from '@/lib/roomStore'
 import type * as QuizEngineModule from '@/lib/quizEngine'
 
 // ─── Mock ─────────────────────────────────────────────────────────────────────
@@ -34,6 +34,8 @@ const { mockPrisma } = vi.hoisted(() => ({
     match: { findUnique: vi.fn(), update: vi.fn() },
     quiz: { findUnique: vi.fn() },
     $transaction: vi.fn(),
+    questionAnswer: { create: vi.fn() },
+    question: { update: vi.fn() },
   },
 }))
 vi.mock('@/lib/prisma', () => ({ default: mockPrisma }))
@@ -443,5 +445,109 @@ describe('registerQuizSocketHandlers — sesi ujian live: akses room spectator',
     const ready = waitForEvent(siswa, 'update-spectator-count')
     siswa.emit('join-spectator', { quizId })
     await expect(ready).resolves.toBe(1)
+  })
+})
+
+describe('registerQuizSocketHandlers — sesi ujian live: kunci jawaban tidak bocor ke peserta', () => {
+  beforeEach(() => {
+    mockPrisma.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+      kelasId: where.id === 'luar' ? 'kelasB' : 'kelasA',
+    }))
+    mockPrisma.assessment.findUnique.mockImplementation(
+      async ({ where }: { where: { id: string } }) =>
+        where.id === ASSESSMENT_ID ? assessmentFixture : null
+    )
+    // Seperti constraint unik (assessmentId, userId) di DB asli
+    const attempted = new Set<string>()
+    mockPrisma.assessmentAttempt.create.mockImplementation(
+      async ({ data }: { data: { assessmentId: string; userId: string } }) => {
+        const unique = `${data.assessmentId}:${data.userId}`
+        if (attempted.has(unique)) throw new Error('Unique constraint failed')
+        attempted.add(unique)
+        return { id: `attempt-${data.userId}`, ...data }
+      }
+    )
+    mockLoadAssessmentQuestions.mockResolvedValue([question({ explanation: 'Karena A' })])
+  })
+
+  async function connectAs(userId: string): Promise<ClientSocket> {
+    const socket = await connectClient(port, userId, 'USER')
+    clients.push(socket)
+    return socket
+  }
+
+  // join-room tanpa assessmentId, seperti client yang payload-nya dimodifikasi
+  async function joinPolos(userId: string): Promise<ClientSocket> {
+    const socket = await connectAs(userId)
+    const joined = waitForEvent(socket, 'update-player-list')
+    socket.emit('join-room', { quizId: ASSESSMENT_ID, name: userId })
+    await joined
+    return socket
+  }
+
+  async function startSession(admin: ClientSocket, student: ClientSocket) {
+    const started = waitForEvent(student, 'new-question')
+    admin.emit('start-quiz', ASSESSMENT_ID)
+    await started
+  }
+
+  async function expectNoAnswerResult(socket: ClientSocket) {
+    const noResult = expect(waitForEvent(socket, 'answer-result', 400)).rejects.toThrow()
+    socket.emit('submit-answer', { quizId: ASSESSMENT_ID, answerIndex: 1, questionIndex: 0 })
+    await noResult
+  }
+
+  it('cek kelayakan tetap jalan untuk join-room tanpa assessmentId', async () => {
+    const luar = await connectAs('luar')
+    const err = waitForEvent<string>(luar, 'quiz-error')
+    luar.emit('join-room', { quizId: ASSESSMENT_ID, name: 'Luar' })
+    await expect(err).resolves.toMatch(/tidak ditemukan/i)
+  })
+
+  it('koneksi kedua tidak bisa bergabung setelah sesi dimulai', async () => {
+    const admin = await joinAsHost()
+    const alice = await joinAsStudent('alice', 'Alice')
+    await startSession(admin, alice)
+
+    const kedua = await connectAs('alice')
+    const err = waitForEvent<string>(kedua, 'quiz-error')
+    kedua.emit('join-room', { quizId: ASSESSMENT_ID, name: 'Tab Kedua' })
+    await expect(err).resolves.toMatch(/sudah dimulai/)
+  })
+
+  it('siswa yang join pertama tanpa assessmentId tidak menjadi host', async () => {
+    await joinPolos('alice')
+    const room = JSON.parse(fakeRedisStore.get(`room:${ASSESSMENT_ID}`)!) as Room
+    expect(room.assessmentId).toBe(ASSESSMENT_ID)
+    expect(room.hostSocketId).toBeUndefined()
+  })
+
+  it('assessmentId yang tidak sama dengan ID room ditolak', async () => {
+    const siswa = await connectAs('alice')
+    const err = waitForEvent<string>(siswa, 'quiz-error')
+    siswa.emit('join-room', {
+      quizId: `quiz-${ASSESSMENT_ID}`,
+      name: 'Alice',
+      assessmentId: ASSESSMENT_ID,
+    })
+    await expect(err).resolves.toBeTruthy()
+    expect(fakeRedisStore.has(`room:quiz-${ASSESSMENT_ID}`)).toBe(false)
+  })
+
+  it('submit-answer dari socket yang tidak pernah join tidak dibalas', async () => {
+    const admin = await joinAsHost()
+    const alice = await joinAsStudent('alice', 'Alice')
+    await startSession(admin, alice)
+
+    await expectNoAnswerResult(await connectAs('alice'))
+  })
+
+  it('pemain tanpa attempt (koneksi ganda sejak lobby) tidak mendapat kunci jawaban', async () => {
+    const admin = await joinAsHost()
+    const alice = await joinAsStudent('alice', 'Alice')
+    const kedua = await joinPolos('alice')
+    await startSession(admin, alice)
+
+    await expectNoAnswerResult(kedua)
   })
 })
