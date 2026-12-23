@@ -54,6 +54,7 @@ vi.mock('@/lib/quizEngine', async (importOriginal) => {
 })
 
 import { loadQuestionsFromDB } from '@/lib/quizEngine'
+import { awardXp } from '@/lib/xp'
 import { registerQuizSocketHandlers } from '@/lib/socketQuizHandlers'
 
 // ─── Fixtures & helpers ────────────────────────────────────────────────────────
@@ -349,4 +350,242 @@ describe('registerQuizSocketHandlers — join bersamaan', () => {
       { timeout: 3000 }
     )
   }, 10000)
+})
+
+describe('registerQuizSocketHandlers — submit-answer dari non-peserta', () => {
+  const setupQuiz = (quizId: string) => {
+    mockPrisma.quiz.findUnique.mockResolvedValue({
+      id: quizId,
+      shuffleQuestions: false,
+      shuffleOptions: false,
+    })
+    vi.mocked(loadQuestionsFromDB).mockResolvedValue([
+      question({ id: 'q1', explanation: 'Pembahasan rahasia' }),
+    ])
+  }
+
+  async function startQuiz(quizId: string) {
+    const host = await join(quizId, 'Alice', 'alice')
+    const firstQuestion = waitForEvent(host, 'new-question')
+    host.emit('start-quiz', quizId)
+    await firstQuestion
+    return host
+  }
+
+  it('socket yang tidak pernah join-room ditolak, tanpa menerima kunci jawaban', async () => {
+    const quizId = roomId('quizOutsider')
+    setupQuiz(quizId)
+    await startQuiz(quizId)
+
+    const outsider = await connectClient(port, 'mallory')
+    clients.push(outsider)
+    let answerResult: unknown
+    outsider.on('answer-result', (payload: unknown) => {
+      answerResult = payload
+    })
+
+    const rejected = waitForEvent(outsider, 'answer-rejected')
+    outsider.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
+
+    await expect(rejected).resolves.toEqual({ questionIndex: 0 })
+    expect(answerResult).toBeUndefined()
+    const room = JSON.parse(fakeRedisStore.get(`room:${quizId}`)!)
+    expect(room.scores[outsider.id!]).toBeUndefined()
+    expect(room.answeredInCurrent ?? []).toEqual([])
+    expect([...fakeRedisStore.keys()].filter((k) => k.startsWith(`ans:${quizId}:`))).toEqual([])
+  })
+
+  it('pemain yang reconnect ditolak dulu, lalu bisa menjawab setelah join-room ulang', async () => {
+    const quizId = roomId('quizRejoin')
+    setupQuiz(quizId)
+    const host = await startQuiz(quizId)
+    const bob = await join(quizId, 'Bob', 'bob')
+
+    const hostSeesLeave = waitForEvent(host, 'update-player-list')
+    bob.disconnect()
+    await hostSeesLeave
+    const bobAgain = await connectClient(port, 'bob')
+    clients.push(bobAgain)
+
+    const rejected = waitForEvent(bobAgain, 'answer-rejected')
+    bobAgain.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
+    await rejected
+
+    const ack = await bobAgain.timeout(3000).emitWithAck('join-room', { quizId, name: 'Bob' })
+    expect(ack).toEqual({ quizRunning: true })
+
+    const answered = waitForEvent(bobAgain, 'answer-result')
+    bobAgain.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
+    await expect(answered).resolves.toMatchObject({ correct: true, yourScore: 10 })
+  })
+
+  it('ack join-room melaporkan quizRunning false kalau sesi sebelumnya sudah hilang', async () => {
+    const quizId = roomId('quizGone')
+    setupQuiz(quizId)
+    const host = await startQuiz(quizId)
+
+    // Pemain tunggal putus: room dihapus bersama sesi kuisnya.
+    host.disconnect()
+    await vi.waitFor(() => expect(fakeRedisStore.has(`room:${quizId}`)).toBe(false))
+
+    const again = await connectClient(port, 'alice')
+    clients.push(again)
+    await expect(
+      again.timeout(3000).emitWithAck('join-room', { quizId, name: 'Alice' })
+    ).resolves.toEqual({ quizRunning: false })
+  })
+})
+
+describe('registerQuizSocketHandlers — satu akun satu pemain per room', () => {
+  const setupQuiz = (quizId: string) => {
+    mockPrisma.quiz.findUnique.mockResolvedValue({
+      id: quizId,
+      shuffleQuestions: false,
+      shuffleOptions: false,
+    })
+    vi.mocked(loadQuestionsFromDB).mockResolvedValue([
+      question({ id: 'q1' }),
+      question({ id: 'q2' }),
+    ])
+  }
+
+  const readRoom = (quizId: string) => JSON.parse(fakeRedisStore.get(`room:${quizId}`)!)
+
+  async function startQuiz(quizId: string, host: ClientSocket) {
+    const firstQuestion = waitForEvent(host, 'new-question')
+    host.emit('start-quiz', quizId)
+    await firstQuestion
+  }
+
+  async function answer(socket: ClientSocket, quizId: string, answerIndex = 0) {
+    const answered = waitForEvent(socket, 'answer-result')
+    socket.emit('submit-answer', { quizId, answerIndex, questionIndex: 0 })
+    await answered
+  }
+
+  async function expectNoAnswerResult(socket: ClientSocket, quizId: string) {
+    const noResult = expect(waitForEvent(socket, 'answer-result', 400)).rejects.toThrow()
+    socket.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
+    await noResult
+  }
+
+  async function connectAs(userId: string) {
+    const socket = await connectClient(port, userId)
+    clients.push(socket)
+    return socket
+  }
+
+  const rejoin = (socket: ClientSocket, quizId: string, name: string) =>
+    socket.timeout(3000).emitWithAck('join-room', { quizId, name })
+
+  it('koneksi kedua menggantikan yang lama, membawa skor dan status host', async () => {
+    const quizId = roomId('quizReplace')
+    setupQuiz(quizId)
+    const lama = await join(quizId, 'Alice', 'alice')
+    const bob = await join(quizId, 'Bob', 'bob')
+    await startQuiz(quizId, lama)
+    await answer(lama, quizId)
+
+    const replaced = waitForEvent(lama, 'player-replaced')
+    const baru = await connectAs('alice')
+    await rejoin(baru, quizId, 'Alice')
+    await replaced
+
+    const room = readRoom(quizId)
+    expect(room.players.map((p: { id: string }) => p.id)).toEqual([baru.id, bob.id])
+    expect(room.scores).toEqual({ [baru.id!]: 10, [bob.id!]: 0 })
+    expect(room.hostSocketId).toBe(baru.id)
+
+    const lamaDapatSoal = expect(waitForEvent(lama, 'new-question', 400)).rejects.toThrow()
+    const baruDapatSoal = waitForEvent(baru, 'new-question')
+    baru.emit('next-question', quizId)
+    await expect(baruDapatSoal).resolves.toMatchObject({ index: 1 })
+    await lamaDapatSoal
+  })
+
+  it('koneksi pengganti di tengah kuis menerima soal berjalan, tanpa kunci jawaban', async () => {
+    const quizId = roomId('quizSnapshot')
+    setupQuiz(quizId)
+    const lama = await join(quizId, 'Alice', 'alice')
+    await startQuiz(quizId, lama)
+
+    const baru = await connectAs('alice')
+    const started = waitForEvent(baru, 'quiz-started')
+    const current = waitForEvent<Record<string, unknown>>(baru, 'new-question')
+    await rejoin(baru, quizId, 'Alice')
+
+    await expect(started).resolves.toMatchObject({ totalQuestions: 2 })
+    const snapshot = await current
+    expect(snapshot).toMatchObject({ index: 0, alreadyAnswered: false })
+    expect(snapshot.timeLeft).toBeGreaterThan(0)
+    expect(snapshot.timeLeft).toBeLessThanOrEqual(30)
+    expect(snapshot).not.toHaveProperty('correctAnswer')
+    expect(snapshot).not.toHaveProperty('explanation')
+  })
+
+  it('akun yang sudah menjawab tidak bisa menjawab lagi lewat koneksi pengganti', async () => {
+    const quizId = roomId('quizNoReanswer')
+    setupQuiz(quizId)
+    const lama = await join(quizId, 'Alice', 'alice')
+    await startQuiz(quizId, lama)
+    await answer(lama, quizId)
+
+    const baru = await connectAs('alice')
+    const current = waitForEvent(baru, 'new-question')
+    await rejoin(baru, quizId, 'Alice')
+    await expect(current).resolves.toMatchObject({ alreadyAnswered: true })
+
+    await expectNoAnswerResult(baru, quizId)
+    expect(readRoom(quizId).scores).toEqual({ [baru.id!]: 10 })
+    expect(awardXp).toHaveBeenCalledTimes(1)
+  })
+
+  it('mengintip kunci dari koneksi kedua menghabiskan jatah jawab akun itu', async () => {
+    const quizId = roomId('quizPeek')
+    setupQuiz(quizId)
+    const utama = await join(quizId, 'Alice', 'alice')
+    await startQuiz(quizId, utama)
+
+    const pengintip = await connectAs('alice')
+    await rejoin(pengintip, quizId, 'Alice')
+    await answer(pengintip, quizId, 1)
+    await rejoin(utama, quizId, 'Alice')
+
+    await expectNoAnswerResult(utama, quizId)
+    expect(readRoom(quizId).scores).toEqual({ [utama.id!]: 0 })
+  })
+
+  it('join-room dua kali dari socket yang sama tidak menggandakan pemain', async () => {
+    const quizId = roomId('quizTwice')
+    const alice = await join(quizId, 'Alice', 'alice')
+    const notReplaced = expect(waitForEvent(alice, 'player-replaced', 400)).rejects.toThrow()
+
+    await rejoin(alice, quizId, 'Alice')
+
+    await notReplaced
+    expect(readRoom(quizId).players).toHaveLength(1)
+  })
+
+  it('pemain anonim tidak saling menggantikan', async () => {
+    const quizId = roomId('quizAnon')
+    await join(quizId, 'Tamu 1', '')
+    await join(quizId, 'Tamu 2', '')
+
+    expect(readRoom(quizId).players).toHaveLength(2)
+  })
+
+  it('sesi baru di room yang sama tidak mewarisi jatah jawab sesi lama', async () => {
+    const quizId = roomId('quizNewSession')
+    setupQuiz(quizId)
+    const pertama = await join(quizId, 'Alice', 'alice')
+    await startQuiz(quizId, pertama)
+    await answer(pertama, quizId)
+    pertama.disconnect()
+    await vi.waitFor(() => expect(fakeRedisStore.has(`room:${quizId}`)).toBe(false))
+
+    const kedua = await join(quizId, 'Alice', 'alice')
+    await startQuiz(quizId, kedua)
+
+    await answer(kedua, quizId)
+  })
 })
