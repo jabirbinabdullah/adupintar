@@ -5,7 +5,11 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
-import { computeAssessmentMaxScore, loadAttemptEnforceExpiry } from '@/lib/assessment'
+import {
+  computeAssessmentMaxScore,
+  finalizeExpiredAttempts,
+  pendingGradingWhere,
+} from '@/lib/assessment'
 
 const STATUS_LABEL: Record<string, string> = {
   IN_PROGRESS: 'Sedang Mengerjakan',
@@ -25,17 +29,11 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
   })
   if (!assessment) notFound()
 
-  const pendingGradingCount = await prisma.assessmentAnswer.count({
-    where: { attempt: { assessmentId: id }, answer: { not: null }, isCorrect: null },
-  })
+  await finalizeExpiredAttempts(id)
 
-  // Lazy sweep — finalisasi attempt yang expiresAt-nya sudah lewat tapi belum
-  // tersentuh request lain (lihat lib/assessment.ts).
-  const stale = await prisma.assessmentAttempt.findMany({
-    where: { assessmentId: id, status: 'IN_PROGRESS', expiresAt: { lt: new Date() } },
-    select: { id: true },
+  const pendingGradingCount = await prisma.assessmentAnswer.count({
+    where: pendingGradingWhere(id),
   })
-  await Promise.all(stale.map((a) => loadAttemptEnforceExpiry(a.id)))
 
   const attempts = await prisma.assessmentAttempt.findMany({
     where: { assessmentId: id },
@@ -47,7 +45,7 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
       _count: {
         select: {
           cheatEvents: true,
-          answers: { where: { answer: { not: null }, isCorrect: null } },
+          answers: { where: pendingGradingWhere() },
         },
       },
     },

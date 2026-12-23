@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
+import { finalizeExpiredAttempts, finishedAttemptWhere } from '@/lib/assessment'
 import ShortAnswerGrading from './ShortAnswerGrading'
 
 export default async function QuestionGradingPage({
@@ -29,8 +30,10 @@ export default async function QuestionGradingPage({
 
   const maxPoints = assessmentQuestion.points ?? assessmentQuestion.question.points
 
+  await finalizeExpiredAttempts(id)
+
   const answers = await prisma.assessmentAnswer.findMany({
-    where: { questionId, answer: { not: null }, attempt: { assessmentId: id } },
+    where: { questionId, answer: { not: null }, attempt: finishedAttemptWhere(id) },
     orderBy: { attempt: { startedAt: 'asc' } },
     include: {
       attempt: {

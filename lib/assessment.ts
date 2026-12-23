@@ -106,15 +106,40 @@ export async function gradeAndFinalizeAttempt(
   return score
 }
 
-// Attempt masih punya jawaban Isian Singkat yang sudah disubmit siswa tapi
-// belum dinilai guru? isCorrect cuma null untuk kasus itu — jawaban kosong
-// langsung diset isCorrect:false di gradeAndFinalizeAttempt di atas, jadi tidak
-// perlu join ke Question.type di sini.
+// Attempt yang sudah selesai (boleh dinilai guru). Attempt yang masih berjalan
+// tidak boleh: gradeAndFinalizeAttempt menghitung ulang skor saat submit dan
+// akan membuang poin manual yang sudah diberikan.
+export function finishedAttemptWhere(assessmentId?: string): Prisma.AssessmentAttemptWhereInput {
+  return { assessmentId, status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] } }
+}
+
+// Jawaban Isian Singkat yang menunggu dinilai guru. isCorrect null saja tidak
+// cukup: semua baris jawaban dibuat saat attempt dimulai dan tetap null sampai
+// attempt difinalisasi.
+export function pendingGradingWhere(assessmentId?: string): Prisma.AssessmentAnswerWhereInput {
+  return {
+    answer: { not: null },
+    isCorrect: null,
+    question: { type: 'SHORT_ANSWER' },
+    attempt: finishedAttemptWhere(assessmentId),
+  }
+}
+
 export async function attemptNeedsManualGrading(attemptId: string): Promise<boolean> {
   const count = await prisma.assessmentAnswer.count({
-    where: { attemptId, answer: { not: null }, isCorrect: null },
+    where: { attemptId, ...pendingGradingWhere() },
   })
   return count > 0
+}
+
+// Lazy sweep — finalisasi attempt yang expiresAt-nya sudah lewat tapi belum
+// tersentuh request lain, sebelum halaman admin membacanya.
+export async function finalizeExpiredAttempts(assessmentId: string): Promise<void> {
+  const stale = await prisma.assessmentAttempt.findMany({
+    where: { assessmentId, status: 'IN_PROGRESS', expiresAt: { lt: new Date() } },
+    select: { id: true },
+  })
+  await Promise.all(stale.map((a) => loadAttemptEnforceExpiry(a.id)))
 }
 
 // Skor maksimum sebenarnya (jumlah poin semua soal, pakai override per-soal
@@ -168,7 +193,11 @@ export async function gradeShortAnswerBatch(
   return prisma.$transaction(async (tx) => {
     const attemptIds = grades.map((g) => g.attemptId)
     const answers = await tx.assessmentAnswer.findMany({
-      where: { attemptId: { in: attemptIds }, questionId },
+      where: {
+        attemptId: { in: attemptIds },
+        questionId,
+        attempt: finishedAttemptWhere(assessmentId),
+      },
     })
     const answerByAttempt = new Map(answers.map((a) => [a.attemptId, a]))
 

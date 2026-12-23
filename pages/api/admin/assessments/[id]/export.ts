@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { pendingGradingWhere } from '@/lib/assessment'
 import * as XLSX from 'xlsx'
 
 const fmt = (d: Date | null | undefined) =>
@@ -50,7 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             _count: {
               select: {
                 cheatEvents: true,
-                answers: { where: { answer: { not: null }, isCorrect: null } },
+                answers: { where: pendingGradingWhere() },
               },
             },
           },
@@ -95,7 +96,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       a.user.kelas?.nickname ?? a.user.kelas?.name ?? '-',
       STATUS_LABEL[a.status] ?? a.status,
       a.score ?? '-',
-      a._count.answers > 0 ? `Menunggu (${a._count.answers} isian)` : 'Lengkap',
+      a.status === 'IN_PROGRESS'
+        ? '-'
+        : a._count.answers > 0
+          ? `Menunggu (${a._count.answers} isian)`
+          : 'Lengkap',
       fmt(a.startedAt),
       fmt(a.submittedAt),
       a._count.cheatEvents,

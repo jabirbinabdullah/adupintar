@@ -111,12 +111,15 @@ export default async function AttemptDetailPage({
                   <span className="text-gray-400">{idx + 1}.</span> {a.question.content}
                 </p>
                 {a.isCorrect === null ? (
-                  <StatusBadge
-                    status="GRADING_PENDING"
-                    label="Menunggu dinilai"
-                    variant="tag"
-                    className="flex-shrink-0"
-                  />
+                  // Masih dikerjakan: belum ada yang perlu dinilai
+                  attempt.status !== 'IN_PROGRESS' && (
+                    <StatusBadge
+                      status="GRADING_PENDING"
+                      label="Menunggu dinilai"
+                      variant="tag"
+                      className="flex-shrink-0"
+                    />
+                  )
                 ) : (
                   <StatusBadge
                     status={

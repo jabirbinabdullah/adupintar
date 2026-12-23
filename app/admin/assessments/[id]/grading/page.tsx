@@ -5,6 +5,11 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
+import {
+  finalizeExpiredAttempts,
+  finishedAttemptWhere,
+  pendingGradingWhere,
+} from '@/lib/assessment'
 
 export default async function AssessmentGradingPage({
   params,
@@ -22,6 +27,8 @@ export default async function AssessmentGradingPage({
   })
   if (!assessment) notFound()
 
+  await finalizeExpiredAttempts(id)
+
   const shortAnswerQuestions = await prisma.assessmentQuestion.findMany({
     where: { assessmentId: id, question: { type: 'SHORT_ANSWER' } },
     orderBy: { order: 'asc' },
@@ -32,10 +39,14 @@ export default async function AssessmentGradingPage({
     shortAnswerQuestions.map(async (aq) => {
       const [total, pending] = await Promise.all([
         prisma.assessmentAnswer.count({
-          where: { questionId: aq.questionId, answer: { not: null } },
+          where: {
+            questionId: aq.questionId,
+            answer: { not: null },
+            attempt: finishedAttemptWhere(id),
+          },
         }),
         prisma.assessmentAnswer.count({
-          where: { questionId: aq.questionId, answer: { not: null }, isCorrect: null },
+          where: { questionId: aq.questionId, ...pendingGradingWhere(id) },
         }),
       ])
       return { total, pending }

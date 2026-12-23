@@ -91,4 +91,28 @@ describe('GET /api/admin/assessments/[id]/export', () => {
     const rekap = XLSX.utils.sheet_to_json<string[]>(wb.Sheets['Rekap Nilai'], { header: 1 })
     expect(rekap[1]).toContain('Budi')
   })
+
+  it('menulis Penilaian "-" untuk attempt yang masih dikerjakan', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
+    vi.mocked(prisma.assessment.findUnique).mockResolvedValue({
+      title: 'Ujian',
+      _count: { questions: 1 },
+      attempts: [
+        {
+          status: 'IN_PROGRESS',
+          score: null,
+          user: { name: 'Budi', email: 'budi@x.com', kelas: null },
+          _count: { cheatEvents: 0, answers: 0 },
+        },
+      ],
+    } as never)
+
+    const { req, res } = makeReqRes({ id: 'a1' })
+    await exportHandler(req, res)
+
+    const buffer = vi.mocked(res.send).mock.calls[0][0] as Buffer
+    const sheet = XLSX.read(buffer, { type: 'buffer' }).Sheets['Rekap Nilai']
+    const [header, budi] = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1 })
+    expect(budi[header.indexOf('Penilaian')]).toBe('-')
+  })
 })
