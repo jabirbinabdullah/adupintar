@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import useSocket from '@/hooks/useSocket'
 import type { RoomQuestion } from '@/lib/roomStore'
 import Leaderboard from '@/components/Leaderboard'
+import QuestionImage from '@/components/QuestionImage'
 import EngagementPrompt from '@/components/EngagementPrompt'
 import { Trophy } from '@/components/icons'
 
@@ -334,17 +335,7 @@ export default function QuizPage() {
                   </span>
                 )}
               </div>
-              {currentQuestion.imageUrl && (
-                // key: elemen baru per gambar, supaya gambar soal sebelumnya tidak
-                // tertinggal di layar selama gambar berikutnya dimuat.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={currentQuestion.imageUrl}
-                  src={currentQuestion.imageUrl}
-                  alt="Gambar soal"
-                  className="max-w-full max-h-64 mx-auto rounded-lg mb-4"
-                />
-              )}
+              <QuestionImage url={currentQuestion.imageUrl} />
               <div className="grid grid-cols-2 gap-3">
                 {currentQuestion.options.map((opt, i) => (
                   <button
