@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { canManageCompetition } from '@/lib/competitionAccess'
 import { z } from 'zod'
 import { sendInvitationEmail } from '@/lib/email'
 
@@ -20,16 +21,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const { id } = req.query
   if (typeof id !== 'string') return res.status(400).json({ error: 'ID tidak valid' })
 
-  // Boleh kirim undangan: admin atau peserta yang sudah terdaftar
-  const isAdmin = session.user.role === 'ADMIN'
-  if (!isAdmin) {
+  // Boleh kirim undangan: admin, ketua tim penyelenggara, atau peserta terdaftar
+  if (!(await canManageCompetition(session.user, id))) {
     const registration = await prisma.registration.findFirst({
       where: { competitionId: id, userId: session.user.id },
     })
     if (!registration) {
       return res
         .status(403)
-        .json({ error: 'Hanya admin atau peserta terdaftar yang dapat mengundang' })
+        .json({ error: 'Hanya penyelenggara atau peserta terdaftar yang dapat mengundang' })
     }
   }
 

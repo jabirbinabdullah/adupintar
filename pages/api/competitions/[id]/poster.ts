@@ -2,26 +2,28 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { canManageCompetition } from '@/lib/competitionAccess'
+import { imageDataSchema } from '@/lib/schemas'
 import cloudinary from '@/lib/cloudinary'
 
 export const config = { api: { bodyParser: { sizeLimit: '5mb' } } }
 
 // POST — upload poster kompetisi (base64 data URL)
-// Hanya admin yang bisa mengakses endpoint ini
+// Hanya admin atau ketua tim penyelenggara
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
   const session = await getServerSession(req, res, authOptions)
-  if (!session || session.user.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Hanya admin yang dapat mengupload poster' })
-  }
+  if (!session) return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
 
   const competitionId = String(req.query.id)
-  const { imageData } = req.body as { imageData?: string }
-
-  if (!imageData || !imageData.startsWith('data:image/')) {
-    return res.status(400).json({ error: 'Data gambar tidak valid' })
+  if (!(await canManageCompetition(session.user, competitionId))) {
+    return res.status(403).json({ error: 'Hanya penyelenggara yang dapat mengupload poster' })
   }
+
+  const parsed = imageDataSchema.safeParse(req.body?.imageData)
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message })
+  const imageData = parsed.data
 
   try {
     const result = await cloudinary.uploader.upload(imageData, {

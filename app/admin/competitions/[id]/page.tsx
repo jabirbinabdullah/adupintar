@@ -3,9 +3,10 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { publicMatchInclude, publicParticipantInclude } from '@/lib/publicParticipant'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
-import MatchResultEditor from './MatchResultEditor'
+import MatchList from '@/components/competitions/MatchList'
 import BroadcastPanel from './BroadcastPanel'
 
 export default async function AdminCompetitionDetailPage(props: {
@@ -21,38 +22,24 @@ export default async function AdminCompetitionDetailPage(props: {
     include: {
       quiz: { select: { id: true, name: true } },
       registrations: {
-        include: { user: true, team: true },
+        include: {
+          user: { select: { name: true, email: true } },
+          team: { select: { name: true } },
+        },
         orderBy: { createdAt: 'asc' },
       },
       matches: {
-        include: {
-          participant1: { include: { user: true, team: true } },
-          participant2: { include: { user: true, team: true } },
-          winner: { include: { user: true, team: true } },
-        },
+        include: publicMatchInclude,
         orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
       },
       standings: {
-        include: { registration: { include: { user: true, team: true } } },
+        include: { registration: { include: publicParticipantInclude } },
         orderBy: { points: 'desc' },
       },
     },
   })
 
   if (!competition) notFound()
-
-  // Kelompokkan match per round
-  const matchesByRound = competition.matches.reduce<Record<number, typeof competition.matches>>(
-    (acc, m) => {
-      if (!acc[m.round]) acc[m.round] = []
-      acc[m.round].push(m)
-      return acc
-    },
-    {}
-  )
-  const rounds = Object.keys(matchesByRound)
-    .map(Number)
-    .sort((a, b) => a - b)
 
   const totalMatches = competition.matches.length
   const finishedMatches = competition.matches.filter((m) => m.status === 'FINISHED').length
@@ -243,119 +230,7 @@ export default async function AdminCompetitionDetailPage(props: {
         <div className="lg:col-span-2">
           <h2 className="text-base font-semibold text-gray-800 mb-3">Match</h2>
 
-          {rounds.length === 0 ? (
-            <div className="bg-white border border-gray-200 rounded-xl px-4 py-8 text-center">
-              <p className="text-sm text-gray-400">
-                {competition.status === 'PENDING'
-                  ? 'Kompetisi belum dimulai. Match akan dibuat otomatis saat kompetisi dimulai.'
-                  : 'Belum ada match.'}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {rounds.map((round) => (
-                <div key={round}>
-                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">
-                    {competition.format === 'SINGLE_ELIMINATION'
-                      ? `Babak ${round}`
-                      : `Ronde ${round}`}
-                  </h3>
-                  <div className="space-y-2">
-                    {matchesByRound[round].map((match) => {
-                      const p1Name =
-                        match.participant1?.user?.name ?? match.participant1?.team?.name ?? 'BYE'
-                      const p2Name =
-                        match.participant2?.user?.name ?? match.participant2?.team?.name ?? 'BYE'
-                      return (
-                        <div
-                          key={match.id}
-                          className="bg-white border border-gray-200 rounded-xl px-4 py-3 space-y-2"
-                        >
-                          <div className="flex items-center gap-3 flex-wrap">
-                            {/* Status badge */}
-                            <StatusBadge status={match.status} className="flex-shrink-0" />
-
-                            {/* Peserta & Skor */}
-                            <div className="flex-1 flex items-center gap-2 min-w-0">
-                              <span
-                                className={`text-sm font-medium truncate ${match.winnerId === match.participant1?.id ? 'text-green-700' : 'text-gray-800'}`}
-                              >
-                                {p1Name}
-                              </span>
-                              <span className="text-xs text-gray-400 flex-shrink-0">
-                                {match.status === 'FINISHED'
-                                  ? `${match.score1 ?? 0} – ${match.score2 ?? 0}`
-                                  : 'vs'}
-                              </span>
-                              <span
-                                className={`text-sm font-medium truncate ${match.winnerId === match.participant2?.id ? 'text-green-700' : 'text-gray-800'}`}
-                              >
-                                {p2Name}
-                              </span>
-                            </div>
-
-                            {/* Aksi — tampilkan saat kompetisi IN_PROGRESS atau untuk koreksi saat FINISHED */}
-                            {(competition.status === 'IN_PROGRESS' ||
-                              match.status === 'FINISHED') && (
-                              <MatchResultEditor
-                                match={{
-                                  id: match.id,
-                                  round: match.round,
-                                  status: match.status,
-                                  score1: match.score1,
-                                  score2: match.score2,
-                                  winnerId: match.winnerId,
-                                  scheduledAt: match.scheduledAt?.toISOString() ?? null,
-                                  participant1: match.participant1
-                                    ? {
-                                        id: match.participant1.id,
-                                        user: match.participant1.user
-                                          ? { name: match.participant1.user.name }
-                                          : null,
-                                        team: match.participant1.team
-                                          ? { name: match.participant1.team.name }
-                                          : null,
-                                      }
-                                    : null,
-                                  participant2: match.participant2
-                                    ? {
-                                        id: match.participant2.id,
-                                        user: match.participant2.user
-                                          ? { name: match.participant2.user.name }
-                                          : null,
-                                        team: match.participant2.team
-                                          ? { name: match.participant2.team.name }
-                                          : null,
-                                      }
-                                    : null,
-                                }}
-                                competitionId={competition.id}
-                                format={competition.format}
-                              />
-                            )}
-                          </div>
-
-                          {/* Jadwal match */}
-                          {match.scheduledAt && (
-                            <p className="text-xs text-blue-600 flex items-center gap-1">
-                              📅{' '}
-                              {match.scheduledAt.toLocaleString('id-ID', {
-                                day: 'numeric',
-                                month: 'long',
-                                year: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </p>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <MatchList competition={competition} />
         </div>
       </div>
     </NavbarWrapper>

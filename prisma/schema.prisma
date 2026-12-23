@@ -61,6 +61,8 @@ model User {
   createdAssessments Assessment[]        @relation("CreatedAssessments")
   assessmentAttempts AssessmentAttempt[] @relation("AssessmentAttempts")
 
+  demographics UserDemographics?
+
   quizAttempts      QuizAttempt[] @relation("QuizAttempts")
   duelsAsChallenger Duel[]        @relation("DuelChallenger")
   duelsAsOpponent   Duel[]        @relation("DuelOpponent")
@@ -323,7 +325,78 @@ model Team {
   members   User[]
   avatarUrl String?
 
-  registrations Registration[]
+  // Branding kustom (Fase 8.4) — hanya ditampilkan selama langganan Organizer
+  // aktif, lihat resolveBranding di lib/subscription.ts. Nilainya tetap disimpan
+  // saat langganan berakhir supaya muncul lagi ketika diperpanjang.
+  brandName  String?
+  brandColor String? // "#rrggbb"
+
+  registrations         Registration[]
+  organizedCompetitions Competition[]  @relation("OrganizedCompetitions")
+  subscription          Subscription?
+}
+
+// ─── Langganan Organizer (Fase 8.4) ───────────────────────────────────────────
+
+enum SubscriptionPlan {
+  FREE
+  ORGANIZER
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+}
+
+// Tim tanpa baris Subscription = tier gratis. Diisi manual oleh admin setelah
+// pembayaran di luar aplikasi — belum ada payment gateway. Status "aktif" yang
+// sebenarnya selalu dihitung dari plan + status + periodEnd (tanpa cron), lihat
+// isOrganizerActive di lib/subscription.ts.
+model Subscription {
+  id        String             @id @default(cuid())
+  plan      SubscriptionPlan   @default(FREE)
+  status    SubscriptionStatus @default(ACTIVE)
+  periodEnd DateTime?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  teamId String @unique
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+}
+
+// ─── Profil demografis opsional (Fase 8.4) ────────────────────────────────────
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+// Sengaja tabel terpisah dari User supaya tidak pernah ikut terambil oleh query
+// yang meng-include User. Barisnya hanya ada selama user memberi persetujuan —
+// mencabut persetujuan berarti menghapus baris. Hanya dibaca sebagai agregat
+// (lib/demographics.ts), tidak pernah per orang.
+model UserDemographics {
+  id        String   @id @default(cuid())
+  gender    Gender?
+  birthYear Int?
+  country   String? // kode dari COUNTRIES di lib/demographics.ts
+  province  String? // hanya diisi kalau country = "ID"
+  consentAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Agregat demografi yang dibekukan pada export pertama, supaya beberapa export
+// tidak bisa dibandingkan untuk menebak data satu orang (lihat lib/demographics.ts).
+// Tabel sendiri, bukan kolom Competition: objek Competition ikut terkirim ke browser.
+model DemographicsSnapshot {
+  competitionId String      @id
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  tables        Json
+  createdAt     DateTime    @default(now())
 }
 
 // ─── Sekolah & Kelas ──────────────────────────────────────────────────────────
@@ -671,12 +744,26 @@ model Competition {
   quizId String?
   quiz   Quiz?   @relation(fields: [quizId], references: [id], onDelete: SetNull)
 
+  // Tim penyelenggara (Fase 8.4). null = kompetisi platform buatan admin, tidak
+  // terkena kuota. Ketua tim ini boleh mengelola kompetisinya sendiri.
+  organizerTeamId String?
+  organizerTeam   Team?   @relation("OrganizedCompetitions", fields: [organizerTeamId], references: [id], onDelete: SetNull)
+
+  // Sponsor utama — hanya ditampilkan selama langganan tim penyelenggara aktif.
+  sponsorName    String?
+  sponsorLogoUrl String?
+  sponsorUrl     String?
+
+  demographicsSnapshot DemographicsSnapshot?
+
   registrations   Registration[]
   matches         Match[]
   standings       LeagueStanding[]
   chatMessages    ChatMessage[]
   invitations     Invitation[]
   questionAnswers QuestionAnswer[]
+
+  @@index([organizerTeamId, createdAt])
 }
 
 model Registration {

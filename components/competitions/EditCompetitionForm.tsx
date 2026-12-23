@@ -12,9 +12,14 @@ const inputClass =
   'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
 type QuizOption = { id: string; name: string; _count: { stages: number } }
-type Props = { competition: Competition }
+type Props = {
+  competition: Competition
+  backHref: string
+  /** Paket kuis publik untuk ketua tim. Kosong = admin, muat dari API admin. */
+  teamQuizzes?: QuizOption[]
+}
 
-export default function EditCompetitionForm({ competition }: Props) {
+export default function EditCompetitionForm({ competition, backHref, teamQuizzes }: Props) {
   const router = useRouter()
   const [name, setName] = useState(competition.name)
   const [description, setDescription] = useState(competition.description ?? '')
@@ -26,10 +31,10 @@ export default function EditCompetitionForm({ competition }: Props) {
   // Muat paket kuis hanya jika tipe QUIZ — key SWR sama dengan NewCompetitionForm,
   // jadi cache-nya bisa dibagi kalau admin baru saja membuka form lain di sesi yang sama.
   const { data: quizData } = useSWR<{ data?: QuizOption[] }>(
-    competition.type === 'QUIZ' ? '/api/admin/quizzes' : null,
+    competition.type === 'QUIZ' && !teamQuizzes ? '/api/admin/quizzes' : null,
     fetcher
   )
-  const quizOptions = quizData?.data ?? []
+  const quizOptions = teamQuizzes ?? quizData?.data ?? []
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -58,14 +63,14 @@ export default function EditCompetitionForm({ competition }: Props) {
       return
     }
 
-    router.push('/admin/competitions')
+    router.push(backHref)
     router.refresh()
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <Link href="/admin/competitions" className="text-sm text-gray-400 hover:text-gray-600">
+        <Link href={backHref} className="text-sm text-gray-400 hover:text-gray-600">
           ← Kembali
         </Link>
       </div>

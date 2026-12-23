@@ -2,6 +2,7 @@ import type { NextApiRequest } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { canManageCompetition } from '@/lib/competitionAccess'
 import type { Registration } from '@prisma/client'
 import { createNotifications } from '@/lib/notifications'
 import type { NextApiResponseServerIO } from '../../socket'
@@ -24,13 +25,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
   if (!session) {
     return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
   }
-  if (session.user.role !== 'ADMIN') {
-    return res
-      .status(403)
-      .json({ error: 'Akses ditolak. Hanya admin yang dapat memulai kompetisi' })
-  }
 
   const competitionId = String(req.query.id)
+  if (!(await canManageCompetition(session.user, competitionId))) {
+    return res.status(403).json({
+      error: 'Akses ditolak. Hanya admin atau ketua tim penyelenggara yang dapat memulai kompetisi',
+    })
+  }
 
   try {
     const competition = await prisma.competition.findUnique({

@@ -41,9 +41,9 @@ pages/
       [...nextauth].ts    # NextAuth handler
       register.ts         # Registrasi manual
     admin/                # Endpoint khusus admin (stats, ban, soal, dll)
-    competitions/[id]/    # start, finish, match, invite, standings, dll
+    competitions/[id]/    # start, finish, match, invite, standings, sponsor, export, dll
     invite/[token]/       # accept undangan
-    teams/                # create tim
+    teams/                # create tim, branding, rekap kompetisi tim
     users/[userId]/       # follow
     notifications/        # list + mark read
     upload/               # avatar upload
@@ -53,7 +53,8 @@ pages/
     quizzes.ts
 app/                      # App Router asli — semua route UI (page.tsx = Server Component async)
   layout.tsx, loading.tsx # Root layout & fallback streaming
-  admin/                  # UI admin: categories, competitions, questions, quizzes, users
+  admin/                  # UI admin: categories, competitions, questions, quizzes, subscriptions, users
+  team/                   # UI ketua tim: kuota, langganan, branding, kelola kompetisi tim
   competitions/[id]/      # UI detail kompetisi: chat, live match, invite, share
   profile/                # UI profil & upload avatar
   quiz/[quizId]/          # UI sesi kuis real-time (client component, socket.io)
@@ -66,6 +67,9 @@ lib/
   auth.ts                 # authOptions NextAuth (Credentials + Google + Facebook)
   redis.ts                # Upstash Redis client
   roomStore.ts            # State room Socket.io di Redis
+  subscription.ts         # Langganan Organizer: kuota, status efektif, branding
+  competitionAccess.ts    # canManageCompetition (admin atau ketua tim penyelenggara)
+  publicParticipant.ts    # select aman untuk data peserta yang sampai ke browser
   schemas.ts              # Zod schemas yang dipakai bersama
   rateLimit.ts            # Rate limiting via Redis
   cloudinary.ts           # Cloudinary config

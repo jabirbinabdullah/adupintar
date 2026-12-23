@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { canManageCompetition, isQuizAllowedForTeam } from '@/lib/competitionAccess'
 import { validateLegacy as validate } from '@/lib/validate'
 import { updateCompetitionSchema } from '@/lib/schemas'
 
@@ -12,10 +13,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const session = await getServerSession(req, res, authOptions)
   if (!session) return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
-  if (session.user.role !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak' })
 
   const { id } = req.query
   if (typeof id !== 'string') return res.status(400).json({ error: 'ID tidak valid' })
+  if (!(await canManageCompetition(session.user, id))) {
+    return res.status(403).json({ error: 'Akses ditolak' })
+  }
 
   const competition = await prisma.competition.findUnique({ where: { id } })
   if (!competition) return res.status(404).json({ error: 'Kompetisi tidak ditemukan' })
@@ -25,6 +28,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const body = validate(updateCompetitionSchema, req.body, res)
   if (!body) return
+
+  // Paket kuis yang sudah terpasang boleh dikirim ulang apa adanya; yang baru
+  // dipilih ketua tim harus paket publik.
+  if (
+    session.user.role !== 'ADMIN' &&
+    body.quizId &&
+    body.quizId !== competition.quizId &&
+    !(await isQuizAllowedForTeam(body.quizId))
+  ) {
+    return res.status(400).json({ error: 'Paket kuis tidak tersedia' })
+  }
 
   try {
     const updated = await prisma.competition.update({
