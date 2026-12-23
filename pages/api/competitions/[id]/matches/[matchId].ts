@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma'
 import type { NextApiResponseServerIO } from '../../../socket'
 import { createNotifications } from '@/lib/notifications'
 import { recordActivity } from '@/lib/activity'
+import { publicMatchInclude } from '@/lib/publicParticipant'
 
 // Kalkulasi ulang standing round robin setelah match selesai
 async function updateRoundRobinStanding(
@@ -255,11 +256,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     const updatedMatch = await prisma.match.update({
       where: { id: matchId },
       data: updateData,
-      include: {
-        participant1: { include: { user: true, team: true } },
-        participant2: { include: { user: true, team: true } },
-        winner: { include: { user: true, team: true } },
-      },
+      include: publicMatchInclude,
     })
 
     // Update standing round robin
