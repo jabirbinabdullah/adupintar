@@ -408,8 +408,25 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 
 **Ditunda dari Milestone 1 (keputusan sadar, bukan gap):**
 
-- [ ] Ekspor PDF rekap nilai — belum ada library PDF sama sekali di codebase ini; ditunda sampai ada keputusan pilihan library
+- [x] ~~Ekspor PDF rekap nilai~~ — selesai, lihat "Susulan Milestone 1 — Ekspor PDF" di bawah (23 Des 2026)
 - [ ] Grading soal tipe Isian Singkat (`SHORT_ANSWER`) — butuh alur grading manual guru yang belum dirancang; untuk sekarang picker soal ujian dibatasi ke Pilihan Ganda & Benar/Salah saja
+
+#### Susulan Milestone 1 — Ekspor PDF rekap nilai
+
+Item yang sengaja ditunda di atas, dikerjakan setelah 2 keputusan diambil:
+
+1. **Library** — `pdfkit` (MIT, tanpa temuan `npm audit`, tabel bawaan yang pindah halaman sendiri),
+   dipilih atas `@react-pdf/renderer` dan `pdfmake` yang lebih besar dan sama-sama memakai `pdfkit`
+   sebagai mesinnya.
+2. **Isi** — versi ringkas untuk dicetak (arsip / kepala sekolah), bukan salinan Excel: tanpa email,
+   jam mulai/submit, dan event anti-cheat. Karena memuat nilai semua siswa, dokumen ini tidak
+   ditujukan untuk dibagikan ke orang tua.
+
+- [x] `GET /api/admin/assessments/[id]/export-pdf` (admin-only) + generator `lib/assessmentPdf.ts`
+- [x] Tombol "Export PDF" di halaman rekap, di sebelah "Export Excel"
+- [x] Test `tests/api/assessmentExportPdf.test.ts`; verifikasi via browser di dev server dan production build
+
+**Status:** ✅ Selesai (23 Des 2026).
 
 #### Milestone 2 — Ujian Live
 

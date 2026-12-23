@@ -7,6 +7,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
+### Ditambahkan
+
+- **Ekspor PDF rekap nilai ujian** (susulan Sekolah Fase 2 Milestone 1): tombol "Export PDF" di halaman rekap ujian admin, endpoint `GET /api/admin/assessments/[id]/export-pdf` (admin-only, `kelasId` opsional), generator `lib/assessmentPdf.ts` memakai dependency baru `pdfkit`. Versi ringkas untuk dicetak (A4): info ujian, ringkasan peserta/rata-rata/tertinggi/terendah, tabel per kelas lalu nama (nama resmi kelas, status, nilai/skor maksimal dari poin soal, status penilaian), ruang tanda tangan, dan nomor halaman. Jam ditulis dalam WIB. Data mentah (email, waktu, anti-cheat) tetap di ekspor Excel. Test baru: `tests/api/assessmentExportPdf.test.ts`.
+
 ---
 
 ## [1.3.0] — 2026-12-12

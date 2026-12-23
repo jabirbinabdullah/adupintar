@@ -48,7 +48,7 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
 
   return (
     <NavbarWrapper wide>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <p className="text-sm text-gray-500 mb-1">
             <Link href="/admin" className="hover:text-brand-600">
@@ -62,12 +62,20 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
           </p>
           <h1 className="text-2xl font-bold text-gray-900">{assessment.title}</h1>
         </div>
-        <a
-          href={`/api/admin/assessments/${id}/export`}
-          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-lg"
-        >
-          ⬇ Export Excel
-        </a>
+        <div className="flex gap-2">
+          <a
+            href={`/api/admin/assessments/${id}/export`}
+            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-lg"
+          >
+            ⬇ Export Excel
+          </a>
+          <a
+            href={`/api/admin/assessments/${id}/export-pdf`}
+            className="px-4 py-2 border border-brand-600 text-brand-600 hover:bg-gray-50 text-sm font-semibold rounded-lg"
+          >
+            ⬇ Export PDF
+          </a>
+        </div>
       </div>
 
       {attempts.length === 0 ? (
