@@ -20,9 +20,11 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 import { getServerSession } from 'next-auth'
+import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { createNotifications } from '@/lib/notifications'
 import { attemptNeedsManualGrading } from '@/lib/assessment'
+import { MAX_GRADES_PER_REQUEST } from '@/lib/schemas'
 import gradeHandler from '@/pages/api/admin/assessments/[id]/questions/[questionId]/grade'
 
 const makeReqRes = (method: string, query: Record<string, string> = {}, body?: unknown) => {
@@ -231,6 +233,96 @@ const matching = (rows: FakeAnswer[], where: FakeWhere) =>
       (!where.attempt?.assessmentId || r.assessmentId === where.attempt.assessmentId) &&
       (!where.attempt?.status || where.attempt.status.in.includes(r.status))
   )
+
+describe('validasi permintaan & penanganan error penilaian', () => {
+  const grade = (attemptId: string) => ({ attemptId, pointsAwarded: 5 })
+
+  beforeEach(() => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_ADMIN } as never)
+    vi.mocked(prisma.assessment.findUnique).mockResolvedValue({ title: 'Ujian' } as never)
+  })
+
+  it('menolak attempt yang sama dinilai dua kali dalam satu permintaan (tanpa notifikasi ganda)', async () => {
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { id: 'a1', questionId: 'q1' },
+      { grades: [grade('att-1'), grade('att-1')] }
+    )
+    await gradeHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'Satu attempt hanya boleh dinilai sekali per permintaan',
+    })
+    expect(createNotifications).not.toHaveBeenCalled()
+    expect(prisma.assessmentAnswer.update).not.toHaveBeenCalled()
+  })
+
+  it('menolak permintaan yang melebihi batas jumlah jawaban', async () => {
+    const grades = Array.from({ length: MAX_GRADES_PER_REQUEST + 1 }, (_, i) => grade(`att-${i}`))
+    const { req, res } = makeReqRes('PATCH', { id: 'a1', questionId: 'q1' }, { grades })
+    await gradeHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(res.json).toHaveBeenCalledWith({
+      error: `Maksimal ${MAX_GRADES_PER_REQUEST} jawaban per permintaan`,
+    })
+    expect(prisma.question.findUniqueOrThrow).not.toHaveBeenCalled()
+  })
+
+  it('menerima tepat sebanyak batas maksimum', async () => {
+    vi.mocked(prisma.question.findUniqueOrThrow).mockResolvedValue({
+      type: 'SHORT_ANSWER',
+      points: 10,
+    } as never)
+    vi.mocked(prisma.assessmentQuestion.findUnique).mockResolvedValue({ points: null } as never)
+    vi.mocked(prisma.assessmentAnswer.findMany).mockResolvedValue([] as never)
+    const grades = Array.from({ length: MAX_GRADES_PER_REQUEST }, (_, i) => grade(`att-${i}`))
+    const { req, res } = makeReqRes('PATCH', { id: 'a1', questionId: 'q1' }, { grades })
+    await gradeHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(200)
+  })
+
+  it('soal tidak ditemukan → 404 dengan pesan tetap (bukan pesan mentah Prisma)', async () => {
+    vi.mocked(prisma.question.findUniqueOrThrow).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('No Question found (internal detail)', {
+        code: 'P2025',
+        clientVersion: 'test',
+      })
+    )
+    vi.mocked(prisma.assessmentQuestion.findUnique).mockResolvedValue({ points: null } as never)
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { id: 'a1', questionId: 'q-hilang' },
+      { grades: [grade('att-1')] }
+    )
+    await gradeHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(404)
+    expect(res.json).toHaveBeenCalledWith({ error: 'Soal tidak ditemukan' })
+  })
+
+  it('galat database tidak bocor ke klien → 500 generik dan dicatat di server', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(prisma.question.findUniqueOrThrow).mockRejectedValue(
+      new Error('connect ECONNREFUSED 10.0.0.1:5432 user=adupintar')
+    )
+    vi.mocked(prisma.assessmentQuestion.findUnique).mockResolvedValue({ points: null } as never)
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { id: 'a1', questionId: 'q1' },
+      { grades: [grade('att-1')] }
+    )
+    await gradeHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(500)
+    expect(res.json).toHaveBeenCalledWith({ error: 'Terjadi kesalahan server' })
+    expect(JSON.stringify(vi.mocked(res.json).mock.calls)).not.toContain('ECONNREFUSED')
+    expect(consoleError).toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+})
 
 describe('batas penilaian manual', () => {
   it('tidak menilai attempt yang masih berjalan atau milik ujian lain', async () => {

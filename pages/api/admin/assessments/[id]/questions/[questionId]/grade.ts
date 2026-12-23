@@ -2,7 +2,7 @@ import type { NextApiRequest } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { gradeShortAnswerBatch } from '@/lib/assessment'
+import { GradingInputError, gradeShortAnswerBatch } from '@/lib/assessment'
 import { createNotifications } from '@/lib/notifications'
 import { gradeShortAnswerSchema } from '@/lib/schemas'
 import type { NextApiResponseServerIO } from '../../../../../socket'
@@ -31,8 +31,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
   try {
     userIds = await gradeShortAnswerBatch(id, questionId, parsed.data.grades)
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Gagal menilai jawaban'
-    return res.status(400).json({ error: message })
+    // Hanya pesan validasi kita sendiri yang boleh sampai ke klien; error lain
+    // (mis. galat database) dicatat di server dan dijawab generik.
+    if (error instanceof GradingInputError) {
+      return res.status(error.status).json({ error: error.message })
+    }
+    console.error('Grade short answer error:', error)
+    return res.status(500).json({ error: 'Terjadi kesalahan server' })
   }
 
   const io = res.socket?.server?.io

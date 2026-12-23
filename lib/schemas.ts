@@ -201,6 +201,14 @@ export const submitAnswerSchema = z.object({
   timeSpent: z.number().positive().max(600).optional(),
 })
 
+// Simpan otomatis jawaban ujian. Berbeda dari submitAnswerSchema (kuis): string
+// kosong diizinkan dan berarti "hapus jawaban" (siswa mengosongkan isian singkat).
+export const saveAssessmentAnswerSchema = z.object({
+  answer: z.string().max(500, 'Jawaban maksimal 500 karakter'),
+})
+
+export const MAX_GRADES_PER_REQUEST = 200
+
 export const gradeShortAnswerSchema = z.object({
   grades: z
     .array(
@@ -209,7 +217,11 @@ export const gradeShortAnswerSchema = z.object({
         pointsAwarded: z.number().int().min(0, 'Poin tidak boleh negatif'),
       })
     )
-    .min(1, 'Pilih minimal 1 jawaban untuk dinilai'),
+    .min(1, 'Pilih minimal 1 jawaban untuk dinilai')
+    .max(MAX_GRADES_PER_REQUEST, `Maksimal ${MAX_GRADES_PER_REQUEST} jawaban per permintaan`)
+    .refine((grades) => new Set(grades.map((g) => g.attemptId)).size === grades.length, {
+      message: 'Satu attempt hanya boleh dinilai sekali per permintaan',
+    }),
 })
 
 export const reportCheatEventsSchema = z.object({
@@ -295,6 +307,7 @@ export type CreateAssessmentInput = z.infer<typeof createAssessmentSchema>
 export type UpdateAssessmentInput = z.infer<typeof updateAssessmentSchema>
 export type AssignAssessmentKelasInput = z.infer<typeof assignAssessmentKelasSchema>
 export type AssignAssessmentQuestionsInput = z.infer<typeof assignAssessmentQuestionsSchema>
+export type SaveAssessmentAnswerInput = z.infer<typeof saveAssessmentAnswerSchema>
 export type SubmitAnswerInput = z.infer<typeof submitAnswerSchema>
 export type GradeShortAnswerInput = z.infer<typeof gradeShortAnswerSchema>
 export type ReportCheatEventsInput = z.infer<typeof reportCheatEventsSchema>

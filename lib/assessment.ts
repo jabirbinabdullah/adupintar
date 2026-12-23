@@ -1,4 +1,5 @@
-import type { AssessmentAttempt, Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
+import type { AssessmentAttempt } from '@prisma/client'
 import prisma from './prisma'
 import { seededShuffle, shuffle, resolveCorrectAnswerText, DIFFICULTY_TIME } from './quizEngine'
 import { awardXp } from './xp'
@@ -153,6 +154,22 @@ export async function computeAssessmentMaxScore(assessmentId: string): Promise<n
   return questions.reduce((sum, aq) => sum + (aq.points ?? aq.question.points), 0)
 }
 
+// Kesalahan input penilaian yang aman ditampilkan ke guru (pesan sudah dalam
+// bahasa Indonesia). Error lain (mis. galat database) tidak boleh bocor ke klien.
+// Satu transaksi menilai sampai MAX_GRADES_PER_REQUEST jawaban secara berurutan;
+// batas bawaan Prisma (5 detik) terlalu sempit untuk kelas besar.
+const GRADING_TRANSACTION_OPTIONS = { timeout: 20_000 }
+
+export class GradingInputError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 = 400
+  ) {
+    super(message)
+    this.name = 'GradingInputError'
+  }
+}
+
 export interface ShortAnswerGrade {
   attemptId: string
   pointsAwarded: number
@@ -169,25 +186,32 @@ export async function gradeShortAnswerBatch(
   grades: ShortAnswerGrade[]
 ): Promise<string[]> {
   const [question, assessmentQuestion] = await Promise.all([
-    prisma.question.findUniqueOrThrow({
-      where: { id: questionId },
-      select: { type: true, points: true },
-    }),
+    prisma.question
+      .findUniqueOrThrow({
+        where: { id: questionId },
+        select: { type: true, points: true },
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+          throw new GradingInputError('Soal tidak ditemukan', 404)
+        }
+        throw error
+      }),
     prisma.assessmentQuestion.findUnique({
       where: { assessmentId_questionId: { assessmentId, questionId } },
       select: { points: true },
     }),
   ])
   if (question.type !== 'SHORT_ANSWER') {
-    throw new Error('Soal ini bukan tipe isian singkat')
+    throw new GradingInputError('Soal ini bukan tipe isian singkat')
   }
   if (!assessmentQuestion) {
-    throw new Error('Soal tidak termasuk dalam ujian ini')
+    throw new GradingInputError('Soal tidak termasuk dalam ujian ini', 404)
   }
   const maxPoints = assessmentQuestion.points ?? question.points
   const invalid = grades.find((g) => g.pointsAwarded < 0 || g.pointsAwarded > maxPoints)
   if (invalid) {
-    throw new Error(`Poin harus antara 0 dan ${maxPoints}`)
+    throw new GradingInputError(`Poin harus antara 0 dan ${maxPoints}`)
   }
 
   return prisma.$transaction(async (tx) => {
@@ -228,7 +252,7 @@ export async function gradeShortAnswerBatch(
       userIds.push(updated.userId)
     }
     return userIds
-  })
+  }, GRADING_TRANSACTION_OPTIONS)
 }
 
 // Muat attempt, dan kalau statusnya masih IN_PROGRESS tapi expiresAt sudah

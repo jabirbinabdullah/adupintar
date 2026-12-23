@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAntiCheatCapture } from '@/hooks/useAntiCheatCapture'
 
@@ -11,6 +11,9 @@ type QuestionForClient = {
   type: string
   options: string[] | null
 }
+// Jeda setelah ketikan terakhir sebelum jawaban isian disimpan otomatis ke server.
+const DRAFT_SAVE_DELAY_MS = 700
+
 type AnswerRow = { questionId: string; answer: string | null }
 type AttemptState = {
   id: string
@@ -41,6 +44,9 @@ export default function AttemptRunner({
   const [msLeft, setMsLeft] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [savingQuestionId, setSavingQuestionId] = useState<string | null>(null)
+  // Draf jawaban isian yang belum terkirim + timer debounce-nya, per soal.
+  const pendingDrafts = useRef(new Map<string, string>())
+  const draftTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
 
   // ── Muat attempt ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -71,9 +77,72 @@ export default function AttemptRunner({
     }
   }, [attemptId])
 
+  // ── Simpan jawaban ──────────────────────────────────────────────────────
+  const saveAnswer = useCallback(
+    async (questionId: string, value: string) => {
+      setSavingQuestionId(questionId)
+      const res = await fetch(`/api/assessments/attempts/${attemptId}/answers/${questionId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answer: value }),
+      })
+      setSavingQuestionId(null)
+      if (res.status === 410) {
+        // Waktu habis di server — refresh state attempt supaya UI ikut terkunci.
+        const data = await fetch(`/api/assessments/attempts/${attemptId}`).then((r) => r.json())
+        if (data.data) setAttempt(data.data.attempt)
+      }
+    },
+    [attemptId]
+  )
+
+  // Pilihan ganda / benar-salah: simpan langsung begitu dipilih.
+  const selectAnswer = (questionId: string, value: string) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: value }))
+    void saveAnswer(questionId, value)
+  }
+
+  // Isian singkat: simpan otomatis setelah jeda mengetik, supaya jawaban yang
+  // sedang diketik tidak hilang saat waktu habis atau tab ditutup.
+  const flushDraft = useCallback(
+    async (questionId: string) => {
+      const timer = draftTimers.current.get(questionId)
+      if (timer) clearTimeout(timer)
+      draftTimers.current.delete(questionId)
+      const draft = pendingDrafts.current.get(questionId)
+      if (draft === undefined) return
+      pendingDrafts.current.delete(questionId)
+      await saveAnswer(questionId, draft.trim()) // string kosong = hapus jawaban
+    },
+    [saveAnswer]
+  )
+
+  const flushAllDrafts = useCallback(
+    () =>
+      Promise.all([...pendingDrafts.current.keys()].map((questionId) => flushDraft(questionId))),
+    [flushDraft]
+  )
+
+  const editDraft = (questionId: string, value: string) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: value }))
+    pendingDrafts.current.set(questionId, value)
+    const timer = draftTimers.current.get(questionId)
+    if (timer) clearTimeout(timer)
+    draftTimers.current.set(
+      questionId,
+      setTimeout(() => void flushDraft(questionId), DRAFT_SAVE_DELAY_MS)
+    )
+  }
+
+  useEffect(() => {
+    const timers = draftTimers.current
+    return () => timers.forEach((t) => clearTimeout(t))
+  }, [])
+
   // ── Submit final ────────────────────────────────────────────────────────
   const doSubmit = useCallback(async () => {
     setSubmitting(true)
+    await flushAllDrafts() // kirim dulu jawaban isian yang belum tersimpan
     const res = await fetch(`/api/assessments/attempts/${attemptId}/submit`, { method: 'POST' })
     const data = await res.json()
     setSubmitting(false)
@@ -90,7 +159,7 @@ export default function AttemptRunner({
           : prev
       )
     }
-  }, [attemptId])
+  }, [attemptId, flushAllDrafts])
 
   // ── Timer ───────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -117,25 +186,8 @@ export default function AttemptRunner({
     blockCopyPaste,
   })
 
-  // ── Simpan jawaban ──────────────────────────────────────────────────────
-  const selectAnswer = async (questionId: string, value: string) => {
-    setAnswers((prev) => ({ ...prev, [questionId]: value }))
-    setSavingQuestionId(questionId)
-    const res = await fetch(`/api/assessments/attempts/${attemptId}/answers/${questionId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answer: value }),
-    })
-    setSavingQuestionId(null)
-    if (res.status === 410) {
-      // Waktu habis di server — refresh state attempt supaya UI ikut terkunci.
-      const data = await fetch(`/api/assessments/attempts/${attemptId}`).then((r) => r.json())
-      if (data.data) setAttempt(data.data.attempt)
-    }
-  }
-
   const handleSubmitClick = () => {
-    const answeredCount = Object.values(answers).filter(Boolean).length
+    const answeredCount = Object.values(answers).filter((a) => a && a.trim()).length
     const msg =
       answeredCount < questions.length
         ? `Masih ada ${questions.length - answeredCount} soal yang belum dijawab. Tetap submit?`
@@ -240,10 +292,10 @@ export default function AttemptRunner({
               <input
                 key={question.id}
                 type="text"
-                defaultValue={answers[question.id] ?? ''}
-                onBlur={(e) => {
-                  if (e.target.value.trim()) selectAnswer(question.id, e.target.value.trim())
-                }}
+                maxLength={500}
+                value={answers[question.id] ?? ''}
+                onChange={(e) => editDraft(question.id, e.target.value)}
+                onBlur={() => void flushDraft(question.id)}
                 placeholder="Ketik jawabanmu"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />

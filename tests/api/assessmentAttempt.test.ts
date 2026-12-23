@@ -238,6 +238,68 @@ describe('PATCH /api/assessments/attempts/[attemptId]/answers/[questionId] — a
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
+  it('jawaban kosong menghapus jawaban (disimpan sebagai null)', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.assessmentAttempt.findUnique).mockResolvedValue({
+      id: 'att-1',
+      assessmentId: 'a1',
+      userId: 'user-1',
+      status: 'IN_PROGRESS',
+      expiresAt: new Date('2026-08-02T09:30:00.000Z'),
+    } as never)
+    vi.mocked(prisma.assessmentAnswer.update).mockResolvedValue({ answer: null } as never)
+
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { attemptId: 'att-1', questionId: 'q1' },
+      { answer: '   ' }
+    )
+    await answerHandler(req, res)
+
+    expect(prisma.assessmentAnswer.update).toHaveBeenCalledWith({
+      where: { attemptId_questionId: { attemptId: 'att-1', questionId: 'q1' } },
+      data: expect.objectContaining({ answer: null }),
+    })
+    expect(res.status).toHaveBeenCalledWith(200)
+  })
+
+  it('jawaban berisi disimpan apa adanya (tanpa trim) agar cocok dengan teks opsi', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.assessmentAttempt.findUnique).mockResolvedValue({
+      id: 'att-1',
+      assessmentId: 'a1',
+      userId: 'user-1',
+      status: 'IN_PROGRESS',
+      expiresAt: new Date('2026-08-02T09:30:00.000Z'),
+    } as never)
+    vi.mocked(prisma.assessmentAnswer.update).mockResolvedValue({} as never)
+
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { attemptId: 'att-1', questionId: 'q1' },
+      { answer: ' Jakarta ' }
+    )
+    await answerHandler(req, res)
+
+    expect(prisma.assessmentAnswer.update).toHaveBeenCalledWith({
+      where: { attemptId_questionId: { attemptId: 'att-1', questionId: 'q1' } },
+      data: expect.objectContaining({ answer: ' Jakarta ' }),
+    })
+  })
+
+  it('menolak jawaban lebih dari 500 karakter', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    const { req, res } = makeReqRes(
+      'PATCH',
+      { attemptId: 'att-1', questionId: 'q1' },
+      { answer: 'x'.repeat(501) }
+    )
+    await answerHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(prisma.assessmentAnswer.update).not.toHaveBeenCalled()
+  })
+
   it('menolak akses jika attempt milik user lain', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
     vi.mocked(prisma.assessmentAttempt.findUnique).mockResolvedValue({
