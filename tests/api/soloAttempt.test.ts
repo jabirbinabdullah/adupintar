@@ -13,6 +13,11 @@ vi.mock('@/lib/quizCompletion', () => ({
 }))
 vi.mock('@/lib/duel', () => ({ onDuelAttemptFinished: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/ai', () => ({ generateHint: vi.fn() }))
+const { fakeRedisStore } = vi.hoisted(() => ({ fakeRedisStore: new Map<string, string>() }))
+vi.mock('@/lib/redis', async () => {
+  const { createFakeRedis } = await import('../helpers/fakeRedis')
+  return { default: createFakeRedis(fakeRedisStore) }
+})
 vi.mock('@/lib/prisma', () => ({
   default: {
     quiz: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
@@ -31,9 +36,12 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 import { getServerSession } from 'next-auth'
+import { registerLiveSession } from '@/lib/liveQuestions'
+import { updateOrCreateRoom, type RoomQuestion } from '@/lib/roomStore'
 import prisma from '@/lib/prisma'
 import { rateLimit } from '@/lib/rateLimit'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
+import { awardXp } from '@/lib/xp'
 import { onDuelAttemptFinished } from '@/lib/duel'
 import { generateHint } from '@/lib/ai'
 import startHandler from '@/pages/api/quizzes/[quizId]/attempts'
@@ -449,5 +457,61 @@ describe('POST /api/quizzes/attempts/[attemptId]/answer', () => {
       expect.objectContaining({ source: 'DUEL' })
     )
     expect(onDuelAttemptFinished).toHaveBeenCalledWith('duel-1', finishedAttempt)
+  })
+})
+
+// Sesi live yang sedang menampilkan soal pertama dari daftar `ids`
+async function goLive(roomId: string, ids: string[]) {
+  await updateOrCreateRoom(roomId, (r) => {
+    r.sessionId = `sesi-${roomId}`
+    r.currentQuestionIndex = 0
+    r.questionDeadline = Date.now() + 30_000
+    r.questions = ids.map((id) => ({ id }) as RoomQuestion)
+  })
+  await registerLiveSession(roomId, `sesi-${roomId}`)
+}
+
+describe('mode solo selagi soal dipakai sesi live', () => {
+  beforeEach(() => {
+    fakeRedisStore.clear()
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+  })
+
+  it('tidak membuat attempt baru', async () => {
+    await goLive('room-start', ['q2'])
+    vi.mocked(prisma.quizAttempt.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.quiz.findUnique).mockResolvedValue(QUIZ as never)
+    const { req, res } = makeReqRes('POST', { quizId: 'quiz-1' })
+
+    await startHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(423)
+    expect(prisma.quizAttempt.create).not.toHaveBeenCalled()
+  })
+
+  it('tidak membalas kunci dan tidak mencatat jawaban', async () => {
+    await goLive('room-answer', ['q1'])
+    vi.mocked(prisma.quizAttempt.findUnique).mockResolvedValue({
+      id: 'attempt-1',
+      userId: 'user-1',
+      quizId: 'quiz-1',
+      status: 'IN_PROGRESS',
+      currentQuestionIndex: 0,
+      duelId: null,
+    } as never)
+    vi.mocked(prisma.quiz.findUniqueOrThrow).mockResolvedValue(QUIZ as never)
+    vi.mocked(prisma.quizAttemptAnswer.findUnique).mockResolvedValue({
+      id: 'answer-1',
+      answer: null,
+    } as never)
+    vi.mocked(prisma.question.findUniqueOrThrow).mockResolvedValue(Q1 as never)
+    const { req, res } = makeReqRes('POST', { attemptId: 'attempt-1' }, { answer: 'Jakarta' })
+
+    await answerHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(423)
+    expect(JSON.stringify(vi.mocked(res.json).mock.calls)).not.toContain('correctAnswer')
+    expect(prisma.quizAttemptAnswer.update).not.toHaveBeenCalled()
+    expect(awardXp).not.toHaveBeenCalled()
   })
 })
