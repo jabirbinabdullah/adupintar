@@ -51,7 +51,30 @@ function runScript(script: string, keys: string[], args: string[], store: Store)
 }
 
 export function createFakeRedis(store: Store = new Map<string, string>()) {
+  const sets = new Map<string, Set<string>>()
+
   return {
+    async sadd(key: string, ...members: string[]) {
+      await tick()
+      const set = sets.get(key) ?? new Set<string>()
+      for (const member of members) set.add(member)
+      sets.set(key, set)
+      return members.length
+    },
+    async smembers(key: string) {
+      await tick()
+      return [...(sets.get(key) ?? [])]
+    },
+    async srem(key: string, ...members: string[]) {
+      await tick()
+      let removed = 0
+      for (const member of members) if (sets.get(key)?.delete(member)) removed++
+      return removed
+    },
+    async expire() {
+      await tick()
+      return 1
+    },
     async get(key: string) {
       await tick()
       const raw = store.get(key)

@@ -1,4 +1,5 @@
 import prisma from './prisma'
+import { isHeldByLiveSession, QuestionHeldError } from './liveQuestions'
 import { buildAttemptQuestions, quizWithStagesInclude, type AttemptQuestion } from './quizEngine'
 import { Prisma, type QuizAttempt } from '@prisma/client'
 
@@ -25,6 +26,9 @@ export async function createOrResumeAttempt(
 
   const totalQuestions = quiz.stages.reduce((sum, s) => sum + s.questions.length, 0)
   if (totalQuestions === 0) throw new QuizEmptyError()
+
+  const questionIds = quiz.stages.flatMap((s) => s.questions.map((q) => q.question.id))
+  if (await isHeldByLiveSession(questionIds)) throw new QuestionHeldError()
 
   try {
     const attempt = await prisma.$transaction(async (tx) => {

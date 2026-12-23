@@ -57,6 +57,7 @@ import { loadQuestionsFromDB } from '@/lib/quizEngine'
 import { awardXp } from '@/lib/xp'
 import { registerQuizSocketHandlers } from '@/lib/socketQuizHandlers'
 import redis from '@/lib/redis'
+import { isHeldByLiveSession } from '@/lib/liveQuestions'
 
 // ─── Fixtures & helpers ────────────────────────────────────────────────────────
 
@@ -756,6 +757,31 @@ describe('registerQuizSocketHandlers — hasil jawaban ditahan sampai soal berak
 
     await expect(indexAtReveal).resolves.toBe(1)
     slowEval.mockRestore()
+  })
+
+  it('mengunci soal untuk mode solo sampai soal itu berakhir', async () => {
+    const quizId = roomId('holdSoloLock')
+    setupQuiz(quizId)
+    vi.mocked(loadQuestionsFromDB).mockResolvedValue([
+      question({ id: 'lock-1' }),
+      question({ id: 'lock-2' }),
+    ])
+    const alice = await join(quizId, 'Alice', 'alice')
+    await startQuiz(quizId, alice)
+
+    await expect(isHeldByLiveSession(['lock-1'])).resolves.toBe(true)
+    await expect(isHeldByLiveSession(['lock-2'])).resolves.toBe(true)
+
+    const next = waitForEvent(alice, 'new-question')
+    alice.emit('next-question', quizId)
+    await next
+    await expect(isHeldByLiveSession(['lock-1'])).resolves.toBe(false)
+    await expect(isHeldByLiveSession(['lock-2'])).resolves.toBe(true)
+
+    const finished = waitForEvent(alice, 'quiz-finished')
+    alice.emit('next-question', quizId)
+    await finished
+    await expect(isHeldByLiveSession(['lock-2'])).resolves.toBe(false)
   })
 
   it('start-quiz di tengah kuis tidak mengulang dari soal pertama', async () => {

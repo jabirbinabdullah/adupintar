@@ -10,6 +10,11 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 
+vi.mock('@/lib/redis', async () => {
+  const { createFakeRedis } = await import('../helpers/fakeRedis')
+  return { default: createFakeRedis() }
+})
+
 import prisma from '@/lib/prisma'
 import { createOrResumeAttempt, QuizNotFoundError, QuizEmptyError } from '@/lib/quizAttempt'
 
