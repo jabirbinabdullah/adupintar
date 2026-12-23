@@ -254,3 +254,52 @@ describe('QuizPage — gambar soal', () => {
     expect(screen.queryByRole('img', { name: 'Gambar soal' })).not.toBeInTheDocument()
   })
 })
+
+describe('QuizPage — hasil jawaban setelah soal berakhir', () => {
+  const showQuestion = (index: number) =>
+    server('new-question', { content: `Soal ${index}`, options: ['Opsi A', 'Opsi B'], index })
+  const result = (questionIndex: number, correct: boolean, xpAwarded: number) =>
+    server('answer-result', { questionIndex, correct, xpAwarded })
+
+  async function answerFirst() {
+    const user = await join()
+    server('quiz-started', { timePerQuestion: 30 })
+    showQuestion(0)
+    await user.click(screen.getByRole('button', { name: 'Opsi A' }))
+  }
+
+  it('baru bilang terkirim setelah server menerima jawaban', async () => {
+    await answerFirst()
+    expect(screen.queryByText(/Jawaban terkirim/)).not.toBeInTheDocument()
+
+    server('answer-received', { questionIndex: 0 })
+
+    expect(screen.getByText(/Jawaban terkirim/)).toBeInTheDocument()
+    expect(screen.queryByText(/Jawaban (Benar|Salah)/)).not.toBeInTheDocument()
+  })
+
+  it('menampilkan hasil soal sebelumnya di soal berikutnya', async () => {
+    await answerFirst()
+    result(0, true, 10)
+    showQuestion(1)
+
+    expect(screen.getByText(/Soal sebelumnya/)).toHaveTextContent('Jawaban Benar! +10 XP')
+  })
+
+  it('tidak membawa hasil lama ke soal yang lebih jauh', async () => {
+    await answerFirst()
+    result(0, true, 10)
+    showQuestion(1)
+    showQuestion(2)
+
+    expect(screen.queryByText(/Soal sebelumnya/)).not.toBeInTheDocument()
+  })
+
+  it('menampilkan hasil soal terakhir di layar selesai', async () => {
+    await answerFirst()
+    result(0, false, 0)
+    server('quiz-finished', {})
+
+    expect(screen.getByText(/Soal terakhir/)).toHaveTextContent('Jawaban Salah.')
+  })
+})
