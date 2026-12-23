@@ -341,3 +341,107 @@ describe('registerQuizSocketHandlers — sesi ujian live: selesai', () => {
     expect(mockFinishLiveAssessmentAttempt).toHaveBeenCalledWith('alice', 'attempt-alice', 'Alice')
   })
 })
+
+describe('registerQuizSocketHandlers — sesi ujian live: akses room spectator', () => {
+  beforeEach(() => {
+    mockPrisma.user.findUnique.mockResolvedValue({ kelasId: 'kelasA' })
+    // Seperti DB asli: hanya ID ujian yang menghasilkan Assessment
+    mockPrisma.assessment.findUnique.mockImplementation(
+      async ({ where }: { where: { id: string } }) =>
+        where.id === ASSESSMENT_ID ? assessmentFixture : null
+    )
+    mockLoadAssessmentQuestions.mockResolvedValue([question({ id: 'q1', explanation: 'Karena A' })])
+  })
+
+  // Rekam event berisi jawaban/hasil yang cuma boleh sampai ke room spectator
+  function recordSpectatorEvents(socket: ClientSocket): string[] {
+    const received: string[] = []
+    socket.on('question-reveal', () => received.push('question-reveal'))
+    socket.on('quiz-finished', () => received.push('quiz-finished'))
+    return received
+  }
+
+  async function runSessionToEnd() {
+    const admin = await joinAsHost()
+    const student = await joinAsStudent('alice', 'Alice')
+    const newQuestion = waitForEvent(student, 'new-question')
+    admin.emit('start-quiz', ASSESSMENT_ID)
+    await newQuestion
+
+    const hostFinished = waitForEvent(admin, 'quiz-finished')
+    admin.emit('next-question', ASSESSMENT_ID)
+    await hostFinished
+    await sleep(200)
+  }
+
+  async function connectSiswa(): Promise<ClientSocket> {
+    const socket = await connectClient(port, 'user1', 'USER')
+    clients.push(socket)
+    return socket
+  }
+
+  it('non-admin join-spectator tanpa assessmentId ke ID ujian ditolak', async () => {
+    const siswa = await connectSiswa()
+    const received = recordSpectatorEvents(siswa)
+    const err = waitForEvent<string>(siswa, 'quiz-error')
+    siswa.emit('join-spectator', { quizId: ASSESSMENT_ID })
+    await expect(err).resolves.toMatch(/admin/i)
+
+    await runSessionToEnd()
+    expect(received).toEqual([])
+  })
+
+  it('non-admin ditolak dari room yang sudah bertanda ujian meski ID room bukan ID ujian', async () => {
+    const roomId = `room-${ASSESSMENT_ID}`
+    fakeRedisStore.set(
+      `room:${roomId}`,
+      JSON.stringify({
+        players: [],
+        currentQuestionIndex: -1,
+        scores: {},
+        quizEnded: false,
+        assessmentId: ASSESSMENT_ID,
+      })
+    )
+
+    const siswa = await connectSiswa()
+    const err = waitForEvent<string>(siswa, 'quiz-error')
+    siswa.emit('join-spectator', { quizId: roomId })
+    await expect(err).resolves.toMatch(/admin/i)
+  })
+
+  it.each([
+    ['join-spectator', (id: string) => ({ quizId: `spectator:${id}` })],
+    ['join-spectator', (id: string) => ({ quizId: [`spectator:${id}`] })],
+    ['join-room', (id: string) => ({ quizId: `spectator:${id}`, name: 'Siswa' })],
+    ['join-room', (id: string) => ({ quizId: [`spectator:${id}`], name: 'Siswa' })],
+  ])('non-admin tidak bisa menyusup ke room spectator lewat %s %#', async (event, payload) => {
+    const siswa = await connectSiswa()
+    const received = recordSpectatorEvents(siswa)
+    siswa.emit(event, payload(ASSESSMENT_ID))
+    await sleep(200)
+
+    await runSessionToEnd()
+    expect(received).toEqual([])
+  })
+
+  it('admin tanpa assessmentId di payload tetap boleh memantau ujian', async () => {
+    const pemantau = await connectClient(port, 'admin2', 'ADMIN')
+    clients.push(pemantau)
+    const received = recordSpectatorEvents(pemantau)
+    const ready = waitForEvent(pemantau, 'update-spectator-count')
+    pemantau.emit('join-spectator', { quizId: ASSESSMENT_ID })
+    await ready
+
+    await runSessionToEnd()
+    expect(received).toEqual(['question-reveal', 'quiz-finished'])
+  })
+
+  it('non-admin tetap boleh jadi spectator kuis biasa', async () => {
+    const quizId = `quiz-${ASSESSMENT_ID}`
+    const siswa = await connectSiswa()
+    const ready = waitForEvent(siswa, 'update-spectator-count')
+    siswa.emit('join-spectator', { quizId })
+    await expect(ready).resolves.toBe(1)
+  })
+})
