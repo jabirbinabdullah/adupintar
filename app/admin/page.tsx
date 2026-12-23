@@ -4,7 +4,15 @@ import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
-import { School, Layers, Trophy, FileEdit, FileText, Users } from '@/components/icons'
+import {
+  ClipboardList,
+  School,
+  Layers,
+  Trophy,
+  FileEdit,
+  FileText,
+  Users,
+} from '@/components/icons'
 import MatchChart from './MatchChart'
 
 // Kartu metrik kecil
@@ -73,7 +81,7 @@ export default async function AdminDashboardPage() {
           <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
           <p className="text-sm text-gray-500 mt-1">Ringkasan statistik platform Adu Pintar</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap justify-end">
           <Link
             href="/admin/schools"
             className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
@@ -91,6 +99,12 @@ export default async function AdminDashboardPage() {
             className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
           >
             Kompetisi
+          </Link>
+          <Link
+            href="/admin/subscriptions"
+            className="text-sm font-medium px-4 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
+          >
+            Langganan
           </Link>
           <Link
             href="/admin/quizzes"
@@ -163,6 +177,16 @@ export default async function AdminDashboardPage() {
             Kompetisi
           </h3>
           <p className="text-xs text-gray-400 mt-0.5">Buat & kelola kompetisi</p>
+        </Link>
+        <Link
+          href="/admin/subscriptions"
+          className="bg-white border border-gray-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition-all group"
+        >
+          <ClipboardList className="w-6 h-6 mb-2 text-gray-400 group-hover:text-brand-600" />
+          <h3 className="font-semibold text-gray-800 text-sm group-hover:text-brand-700">
+            Langganan
+          </h3>
+          <p className="text-xs text-gray-400 mt-0.5">Atur paket Organizer tim</p>
         </Link>
         <Link
           href="/admin/questions"

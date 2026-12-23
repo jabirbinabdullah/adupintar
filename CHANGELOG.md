@@ -10,6 +10,21 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 ### Ditambahkan
 
 - **Ekspor PDF rekap nilai ujian** (susulan Sekolah Fase 2 Milestone 1): tombol "Export PDF" di halaman rekap ujian admin, endpoint `GET /api/admin/assessments/[id]/export-pdf` (admin-only, `kelasId` opsional), generator `lib/assessmentPdf.ts` memakai dependency baru `pdfkit`. Versi ringkas untuk dicetak (A4): info ujian, ringkasan peserta/rata-rata/tertinggi/terendah, tabel per kelas lalu nama (nama resmi kelas, status, nilai/skor maksimal dari poin soal, status penilaian), ruang tanda tangan, dan nomor halaman. Jam ditulis dalam WIB. Data mentah (email, waktu, anti-cheat) tetap di ekspor Excel. Test baru: `tests/api/assessmentExportPdf.test.ts`.
+- **Langganan Organizer per tim** (Fase 8.4) — model `Subscription`, kuota 3 kompetisi per bulan (WIB) untuk tier gratis, dan tanpa batas untuk tier berbayar. Admin mengatur paket, status, dan masa berlaku secara manual di `/admin/subscriptions`; belum ada payment gateway.
+- **Halaman `/team`** — ketua tim membuat dan mengelola kompetisinya sendiri, melihat sisa kuota dan status langganan. Endpoint `start`, `finish`, `edit`, `delete`, `poster`, `invite`, dan `matches/[matchId]` kini menerima admin atau ketua tim penyelenggara (`lib/competitionAccess.ts`).
+- **Branding dan sponsor** (berbayar) — nama tampilan, warna aksen, logo tim, dan satu sponsor utama per kompetisi di halaman kompetisi, scoreboard, dan file export.
+- **Export lanjutan** (berbayar) — sheet Performa Peserta, Analisis Soal, dan Profil Peserta, plus rekap semua kompetisi tim. Export admin selalu memuat sheet ini.
+- **Profil demografis opsional** — diisi dengan persetujuan yang bisa dicabut di halaman profil, dan hanya tampil sebagai agregat anonim: jumlahnya diberi derau acak, kelompok di bawah 10 orang disembunyikan, dan hasil per kompetisi dibekukan pada export pertama.
+
+### Diubah
+
+- Statistik match di `/leaderboard` hanya menghitung kompetisi platform, karena hasil kompetisi tim diisi oleh ketua timnya sendiri.
+- Hasil match divalidasi dengan Zod, dan pemenang wajib salah satu peserta match itu.
+
+### Keamanan
+
+- **Injeksi HTML di email undangan** — nama kompetisi dan nama pengundang kini di-escape (`lib/email.ts`), karena nama kompetisi bisa diisi ketua tim, bukan hanya admin.
+- Data peserta di halaman kompetisi, scoreboard, klasemen, dan hasil match dibatasi ke id, nama, dan avatar lewat `select` eksplisit di `lib/publicParticipant.ts`.
 
 ---
 

@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation'
 import prisma from '@/lib/prisma'
+import { publicMatchInclude, publicParticipantInclude } from '@/lib/publicParticipant'
+import { organizerTeamSelect, resolveBranding } from '@/lib/subscription'
 import ScoreboardClient from './ScoreboardClient'
 
 // Halaman ini tidak pakai NavbarWrapper — full screen untuk proyektor/display
@@ -10,17 +12,14 @@ export default async function ScoreboardPage(props: { params: Promise<{ id: stri
   const competition = await prisma.competition.findUnique({
     where: { id: params.id },
     include: {
+      organizerTeam: { select: organizerTeamSelect },
       matches: {
         orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
-        include: {
-          participant1: { include: { user: true, team: true } },
-          participant2: { include: { user: true, team: true } },
-          winner: { include: { user: true, team: true } },
-        },
+        include: publicMatchInclude,
       },
       standings: {
         orderBy: { points: 'desc' },
-        include: { registration: { include: { user: true, team: true } } },
+        include: { registration: { include: publicParticipantInclude } },
       },
     },
   })
@@ -80,6 +79,7 @@ export default async function ScoreboardPage(props: { params: Promise<{ id: stri
     <ScoreboardClient
       competitionId={competition.id}
       competitionName={competition.name}
+      branding={resolveBranding(competition)}
       format={competition.format}
       initialMatches={competition.matches.map(serializeMatch)}
       initialStandings={competition.standings.map(serializeStanding)}
