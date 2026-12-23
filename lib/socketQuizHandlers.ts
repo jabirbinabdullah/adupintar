@@ -15,6 +15,7 @@ import prisma from '@/lib/prisma'
 import { loadQuestionsFromDB, forClient, validateTimeSpent } from '@/lib/quizEngine'
 import { awardXp } from '@/lib/xp'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
+import { registerLiveSession } from '@/lib/liveQuestions'
 import { loadAssessmentQuestionsForRoom, finishLiveAssessmentAttempt } from '@/lib/assessment'
 
 import type { PendingAnswer, Player, Room, RoomQuestion } from '@/lib/roomStore'
@@ -730,7 +731,7 @@ export function registerQuizSocketHandlers(io: ServerIO) {
 
       const firstQuestion = questions[0]
       const sessionId = randomUUID()
-      await updateRoom(quizId, (r) => {
+      const started = await updateRoom(quizId, (r) => {
         r.sessionId ??= sessionId
         r.questions = questions
         r.currentQuestionIndex = 0
@@ -742,6 +743,14 @@ export function registerQuizSocketHandlers(io: ServerIO) {
           })
         }
       })
+
+      // Kunci soal-soal ini untuk mode solo sebelum soal pertama terlihat. Gagal
+      // mengunci tidak boleh membuat kuis macet.
+      if (started?.sessionId) {
+        await registerLiveSession(quizId, started.sessionId).catch((err: unknown) =>
+          console.error('[live] gagal mengunci soal:', err)
+        )
+      }
 
       io.to(quizId).emit('quiz-started', {
         timePerQuestion: room.timePerQuestion ?? 30,

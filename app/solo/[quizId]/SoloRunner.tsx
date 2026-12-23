@@ -51,6 +51,8 @@ export default function SoloRunner({
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Penolakan sementara: soalnya tetap di layar supaya bisa dicoba lagi
+  const [notice, setNotice] = useState('')
   const [attemptId, setAttemptId] = useState<string | null>(initialAttemptId ?? null)
   const [attempt, setAttempt] = useState<AttemptState | null>(null)
   const [question, setQuestion] = useState<AttemptQuestion | null>(null)
@@ -121,6 +123,7 @@ export default function SoloRunner({
   const submitAnswer = async (answer: string) => {
     if (!attemptId || submitting || result) return
     setSubmitting(true)
+    setNotice('')
     const timeSpent = Math.max(1, Math.round((Date.now() - questionStartedAt) / 1000))
     const res = await fetch(`/api/quizzes/attempts/${attemptId}/answer`, {
       method: 'POST',
@@ -129,6 +132,11 @@ export default function SoloRunner({
     })
     const json = await res.json()
     setSubmitting(false)
+    if (res.status === 423) {
+      setNotice(json.error)
+      setSelected(null)
+      return
+    }
     if (!json.data) {
       setError(json.error ?? 'Gagal mengirim jawaban')
       return
@@ -271,6 +279,12 @@ export default function SoloRunner({
               </button>
             ))}
           </div>
+        )}
+
+        {notice && (
+          <p className="mt-4 text-center text-sm font-medium text-amber-800 bg-amber-50 py-2 px-3 rounded-lg">
+            {notice}
+          </p>
         )}
 
         {result && (
