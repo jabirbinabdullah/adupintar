@@ -3,12 +3,6 @@ import type { NextApiResponse } from 'next'
 import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import {
-  getCompetitionDemographics,
-  MIN_GROUP_SIZE,
-  NO_GROUP_LABEL,
-  type AggregateTable,
-} from '@/lib/demographics'
-import {
   participantName,
   publicMatchInclude,
   publicParticipantInclude,
@@ -123,7 +117,7 @@ type ExportOptions = {
   // Email peserta hanya untuk admin platform — ketua tim tidak perlu data kontak
   // orang yang mendaftar ke kompetisinya.
   includeEmails: boolean
-  // Sheet tier berbayar: Performa Peserta, Analisis Soal, Profil Peserta.
+  // Sheet tier berbayar: Performa Peserta, Analisis Soal.
   includeAdvanced: boolean
 }
 
@@ -261,7 +255,7 @@ export async function buildCompetitionWorkbook(competitionId: string, options: E
       if (r.user) people.set(r.user.id, { name: r.user.name, team: '-' })
       for (const m of r.team?.members ?? []) people.set(m.id, { name: m.name, team: r.team!.name })
     }
-    await addAdvancedSheets(wb, competition.id, competition.status, people)
+    await addAdvancedSheets(wb, competition.id, people)
   }
 
   return { workbook: wb, name: `kompetisi_${competition.name}` }
@@ -270,7 +264,6 @@ export async function buildCompetitionWorkbook(competitionId: string, options: E
 async function addAdvancedSheets(
   wb: XLSX.WorkBook,
   competitionId: string,
-  status: string,
   people: Map<string, { name: string; team: string }>
 ) {
   const peopleIds = [...people.keys()]
@@ -359,28 +352,7 @@ async function addAdvancedSheets(
         ],
     [5, 60, 20, 12, 10, 12, 24]
   )
-
-  // Ditahan selama pendaftaran masih buka: membandingkan dua export sebelum &
-  // sesudah satu orang mendaftar akan membuka data orang itu.
-  addSheet(
-    wb,
-    'Profil Peserta',
-    status === 'PENDING'
-      ? [['Tersedia setelah kompetisi dimulai.']]
-      : profileRows(await getCompetitionDemographics(competitionId, peopleIds)),
-    [45, 12]
-  )
 }
-
-const profileRows = (tables: AggregateTable[]): Rows => [
-  ['Ringkasan anonim dari data yang diisi sukarela oleh peserta, dihitung sekali.'],
-  [`Jumlah adalah perkiraan. Kelompok di bawah ${MIN_GROUP_SIZE} orang tidak ditampilkan.`],
-  ...tables.flatMap((t): Rows => [
-    [],
-    [t.title, 'Perkiraan Jumlah'],
-    ...(t.rows.length > 0 ? t.rows : [[NO_GROUP_LABEL]]),
-  ]),
-]
 
 // ─── Rekap semua kompetisi tim ────────────────────────────────────────────────
 

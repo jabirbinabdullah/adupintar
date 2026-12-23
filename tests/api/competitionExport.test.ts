@@ -9,11 +9,6 @@ vi.mock('@/lib/prisma', () => ({
     competition: { findUnique: vi.fn(), findMany: vi.fn() },
     questionAnswer: { findMany: vi.fn() },
     question: { findMany: vi.fn() },
-    userDemographics: { findMany: vi.fn() },
-    demographicsSnapshot: {
-      findUnique: vi.fn().mockResolvedValue(null),
-      upsert: vi.fn().mockResolvedValue({ tables: [] }),
-    },
   },
 }))
 
@@ -71,7 +66,6 @@ beforeEach(() => {
     { id: 'q1', content: 'Soal mudah', difficulty: 'EASY', category: { name: 'IPA' } },
     { id: 'q2', content: 'Soal sulit', difficulty: 'HARD', category: { name: 'IPA' } },
   ] as never)
-  vi.mocked(prisma.userDemographics.findMany).mockResolvedValue([])
 })
 
 describe('Export kompetisi untuk ketua tim', () => {
@@ -79,12 +73,11 @@ describe('Export kompetisi untuk ketua tim', () => {
     const sheets = await exportAsTeam(null)
     expect(sheets.names).toEqual(['Info Kompetisi', 'Peserta', 'Hasil Match'])
     expect(prisma.questionAnswer.findMany).not.toHaveBeenCalled()
-    expect(prisma.userDemographics.findMany).not.toHaveBeenCalled()
   })
 
-  it('langganan aktif menambah performa, analisis soal, dan profil peserta', async () => {
+  it('langganan aktif menambah performa dan analisis soal', async () => {
     const sheets = await exportAsTeam(PAID)
-    expect(sheets.names.slice(3)).toEqual(['Performa Peserta', 'Analisis Soal', 'Profil Peserta'])
+    expect(sheets.names.slice(3)).toEqual(['Performa Peserta', 'Analisis Soal'])
     // Benar sama-sama 1, Ani di atas karena akurasinya 100%
     expect(sheets.rows('Performa Peserta').slice(1)).toEqual([
       [1, 'Ani', '-', 1, 1, 0, 100, '-'],
@@ -104,17 +97,6 @@ describe('Export kompetisi untuk ketua tim', () => {
     await adminExportHandler(makeReq('GET', { query: { id: 'c1' } }), res)
     const admin = readSheets(res)
     expect(admin.all).toContain('u1@rahasia.test')
-    expect(admin.names).toContain('Profil Peserta')
-  })
-
-  it('profil peserta ditahan selama pendaftaran masih buka', async () => {
-    vi.mocked(prisma.competition.findUnique).mockResolvedValue({
-      ...COMPETITION,
-      status: 'PENDING',
-    } as never)
-    const sheets = await exportAsTeam(PAID)
-    expect(sheets.rows('Profil Peserta')).toEqual([['Tersedia setelah kompetisi dimulai.']])
-    expect(prisma.userDemographics.findMany).not.toHaveBeenCalled()
   })
 })
 

@@ -61,8 +61,6 @@ model User {
   createdAssessments Assessment[]        @relation("CreatedAssessments")
   assessmentAttempts AssessmentAttempt[] @relation("AssessmentAttempts")
 
-  demographics UserDemographics?
-
   quizAttempts      QuizAttempt[] @relation("QuizAttempts")
   duelsAsChallenger Duel[]        @relation("DuelChallenger")
   duelsAsOpponent   Duel[]        @relation("DuelOpponent")
@@ -363,40 +361,6 @@ model Subscription {
 
   teamId String @unique
   team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
-}
-
-// ─── Profil demografis opsional (Fase 8.4) ────────────────────────────────────
-
-enum Gender {
-  MALE
-  FEMALE
-}
-
-// Sengaja tabel terpisah dari User supaya tidak pernah ikut terambil oleh query
-// yang meng-include User. Barisnya hanya ada selama user memberi persetujuan —
-// mencabut persetujuan berarti menghapus baris. Hanya dibaca sebagai agregat
-// (lib/demographics.ts), tidak pernah per orang.
-model UserDemographics {
-  id        String   @id @default(cuid())
-  gender    Gender?
-  birthYear Int?
-  country   String? // kode dari COUNTRIES di lib/demographics.ts
-  province  String? // hanya diisi kalau country = "ID"
-  consentAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  userId String @unique
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-// Agregat demografi yang dibekukan pada export pertama, supaya beberapa export
-// tidak bisa dibandingkan untuk menebak data satu orang (lihat lib/demographics.ts).
-// Tabel sendiri, bukan kolom Competition: objek Competition ikut terkirim ke browser.
-model DemographicsSnapshot {
-  competitionId String      @id
-  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
-  tables        Json
-  createdAt     DateTime    @default(now())
 }
 
 // ─── Sekolah & Kelas ──────────────────────────────────────────────────────────
@@ -753,8 +717,6 @@ model Competition {
   sponsorName    String?
   sponsorLogoUrl String?
   sponsorUrl     String?
-
-  demographicsSnapshot DemographicsSnapshot?
 
   registrations   Registration[]
   matches         Match[]

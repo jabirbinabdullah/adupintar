@@ -9,11 +9,6 @@ vi.mock('@/lib/prisma', () => ({
     competition: { findUnique: vi.fn() },
     questionAnswer: { findMany: vi.fn().mockResolvedValue([]) },
     question: { findMany: vi.fn().mockResolvedValue([]) },
-    userDemographics: { findMany: vi.fn().mockResolvedValue([]) },
-    demographicsSnapshot: {
-      findUnique: vi.fn().mockResolvedValue(null),
-      upsert: vi.fn().mockResolvedValue({ tables: [] }),
-    },
   },
 }))
 
@@ -40,7 +35,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(prisma.questionAnswer.findMany).mockResolvedValue([])
   vi.mocked(prisma.question.findMany).mockResolvedValue([])
-  vi.mocked(prisma.userDemographics.findMany).mockResolvedValue([])
   vi.mocked(getServerSession).mockResolvedValue({ user: { id: 'a1', role: 'ADMIN' } } as never)
 })
 
@@ -86,7 +80,6 @@ describe('unduhan xlsx', () => {
       'Hasil Match',
       'Performa Peserta',
       'Analisis Soal',
-      'Profil Peserta',
     ])
     const peserta = XLSX.utils.sheet_to_json<string[]>(wb.Sheets['Peserta'], { header: 1 })
     expect(peserta[1]).toContain('Budi')
