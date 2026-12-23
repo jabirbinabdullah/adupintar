@@ -251,6 +251,16 @@ export async function loadAttemptEnforceExpiry(
 
 // ─── Sesi ujian Live (Sekolah Fase 2 M2 Slice B) ─────────────────────────────
 
+// Sesi live cuma punya tombol pilihan jawaban, sedangkan soal Isian Singkat
+// butuh input teks dan dinilai manual — ujian yang memuatnya hanya bisa
+// dikerjakan lewat mode biasa.
+export async function assessmentHasShortAnswer(assessmentId: string): Promise<boolean> {
+  const count = await prisma.assessmentQuestion.count({
+    where: { assessmentId, question: { type: 'SHORT_ANSWER' } },
+  })
+  return count > 0
+}
+
 // Muat soal Assessment dalam bentuk RoomQuestion, dipakai room Socket.io live
 // yang sama persis dengan kuis biasa (lib/socketQuizHandlers.ts) — bukan
 // seededShuffle (deterministik lintas reload) karena room live sudah menyimpan

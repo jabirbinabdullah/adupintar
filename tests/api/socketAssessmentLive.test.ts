@@ -5,6 +5,7 @@ import { Server as SocketIOServer } from 'socket.io'
 import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client'
 import type { RoomQuestion } from '@/lib/roomStore'
 import type * as QuizEngineModule from '@/lib/quizEngine'
+import type * as AssessmentModule from '@/lib/assessment'
 
 // ─── Mock ─────────────────────────────────────────────────────────────────────
 const { fakeRedisStore } = vi.hoisted(() => ({ fakeRedisStore: new Map<string, string>() }))
@@ -31,6 +32,7 @@ const { mockPrisma } = vi.hoisted(() => ({
     assessment: { findUnique: vi.fn() },
     assessmentAttempt: { findUnique: vi.fn(), create: vi.fn() },
     assessmentAnswer: { createMany: vi.fn(), update: vi.fn() },
+    assessmentQuestion: { count: vi.fn() },
     match: { findUnique: vi.fn(), update: vi.fn() },
     quiz: { findUnique: vi.fn() },
     $transaction: vi.fn(),
@@ -49,10 +51,15 @@ const { mockLoadAssessmentQuestions, mockFinishLiveAssessmentAttempt } = vi.hois
   mockLoadAssessmentQuestions: vi.fn(),
   mockFinishLiveAssessmentAttempt: vi.fn(),
 }))
-vi.mock('@/lib/assessment', () => ({
-  loadAssessmentQuestionsForRoom: mockLoadAssessmentQuestions,
-  finishLiveAssessmentAttempt: mockFinishLiveAssessmentAttempt,
-}))
+// Sebagian asli: assessmentHasShortAnswer harus jalan beneran di atas mockPrisma.
+vi.mock('@/lib/assessment', async (importOriginal) => {
+  const actual = await importOriginal<typeof AssessmentModule>()
+  return {
+    ...actual,
+    loadAssessmentQuestionsForRoom: mockLoadAssessmentQuestions,
+    finishLiveAssessmentAttempt: mockFinishLiveAssessmentAttempt,
+  }
+})
 
 import { registerQuizSocketHandlers } from '@/lib/socketQuizHandlers'
 
@@ -124,6 +131,9 @@ function waitForEvent<T = unknown>(
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+// Tipe soal yang "ada di database" untuk ujian yang sedang dites.
+let questionTypes: string[] = []
+
 let httpServer: HttpServer
 let port: number
 let clients: ClientSocket[] = []
@@ -141,6 +151,13 @@ beforeEach(async () => {
     return Promise.all(arg as Promise<unknown>[])
   })
   mockPrisma.assessment.findUnique.mockResolvedValue(assessmentFixture)
+  questionTypes = ['MULTIPLE_CHOICE']
+  mockPrisma.assessmentQuestion.count.mockImplementation(
+    async ({ where }: { where: { assessmentId: string; question: { type: string } } }) =>
+      where.assessmentId === ASSESSMENT_ID
+        ? questionTypes.filter((t) => t === where.question.type).length
+        : 0
+  )
   mockPrisma.assessmentAttempt.findUnique.mockResolvedValue(null)
   mockPrisma.assessmentAttempt.create.mockImplementation(
     async ({ data }: { data: { assessmentId: string; userId: string } }) => ({
@@ -339,5 +356,42 @@ describe('registerQuizSocketHandlers — sesi ujian live: selesai', () => {
     await expect(hostFinished).resolves.toEqual({ participantCount: 1 })
 
     expect(mockFinishLiveAssessmentAttempt).toHaveBeenCalledWith('alice', 'attempt-alice', 'Alice')
+  })
+})
+
+describe('registerQuizSocketHandlers — sesi ujian live: ujian berisi soal isian diblokir', () => {
+  it('siswa ditolak join dengan alasan yang jelas', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ kelasId: 'kelasA' })
+    questionTypes = ['MULTIPLE_CHOICE', 'SHORT_ANSWER']
+
+    const student = await connectClient(port, 'alice', 'USER')
+    clients.push(student)
+    const err = waitForEvent<string>(student, 'quiz-error')
+    student.emit('join-room', {
+      quizId: ASSESSMENT_ID,
+      name: 'Alice',
+      userId: 'alice',
+      assessmentId: ASSESSMENT_ID,
+    })
+
+    await expect(err).resolves.toMatch(/Isian Singkat/)
+    await expect(waitForEvent(student, 'update-player-list', 300)).rejects.toThrow()
+  })
+
+  it('start-quiz ditolak kalau soal isian muncul setelah siswa join, tanpa membuat attempt', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ kelasId: 'kelasA' })
+    mockLoadAssessmentQuestions.mockResolvedValue([question({ id: 'q1' })])
+
+    const admin = await joinAsHost()
+    const student = await joinAsStudent('alice', 'Alice')
+    questionTypes = ['MULTIPLE_CHOICE', 'SHORT_ANSWER']
+
+    const err = waitForEvent<string>(admin, 'quiz-error')
+    const studentGotQuestion = waitForEvent(student, 'new-question', 500)
+    admin.emit('start-quiz', ASSESSMENT_ID)
+
+    await expect(err).resolves.toMatch(/Isian Singkat/)
+    await expect(studentGotQuestion).rejects.toThrow()
+    expect(mockPrisma.assessmentAttempt.create).not.toHaveBeenCalled()
   })
 })

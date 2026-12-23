@@ -97,6 +97,9 @@ export default function AssessmentEditor({
 
   const isDraft = status === 'DRAFT'
   const isPublished = status === 'PUBLISHED'
+  // Sesi live belum mendukung soal isian (lihat assessmentHasShortAnswer) — server
+  // tetap menolak, ini cuma supaya tombol yang pasti gagal tidak ditawarkan.
+  const hasShortAnswer = questions.some((q) => q.type === 'SHORT_ANSWER')
 
   const filteredBank = useMemo(() => {
     const inAssessment = new Set(questions.map((q) => q.id))
@@ -233,12 +236,18 @@ export default function AssessmentEditor({
                 >
                   Penilaian Isian Singkat
                 </Link>
-                <Link
-                  href={`/admin/assessments/${assessment.id}/live`}
-                  className="text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 px-3 py-1.5 rounded-lg"
-                >
-                  Mulai Sesi Live
-                </Link>
+                {hasShortAnswer ? (
+                  <span className="text-xs text-gray-500">
+                    Sesi live tidak tersedia (ada soal isian)
+                  </span>
+                ) : (
+                  <Link
+                    href={`/admin/assessments/${assessment.id}/live`}
+                    className="text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 px-3 py-1.5 rounded-lg"
+                  >
+                    Mulai Sesi Live
+                  </Link>
+                )}
               </>
             )}
             {isDraft ? (

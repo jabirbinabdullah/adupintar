@@ -14,7 +14,11 @@ import prisma from '@/lib/prisma'
 import { loadQuestionsFromDB, forClient, validateTimeSpent } from '@/lib/quizEngine'
 import { awardXp } from '@/lib/xp'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
-import { loadAssessmentQuestionsForRoom, finishLiveAssessmentAttempt } from '@/lib/assessment'
+import {
+  assessmentHasShortAnswer,
+  loadAssessmentQuestionsForRoom,
+  finishLiveAssessmentAttempt,
+} from '@/lib/assessment'
 
 import type { Player, Room, RoomQuestion } from '@/lib/roomStore'
 
@@ -153,6 +157,13 @@ async function checkStudentEligibleForLiveAssessment(
   })
   if (existing) return { ok: false, error: 'Kamu sudah punya attempt untuk ujian ini.' }
 
+  if (await assessmentHasShortAnswer(assessmentId)) {
+    return {
+      ok: false,
+      error: 'Ujian berisi soal Isian Singkat tidak bisa lewat sesi live. Pakai mode biasa.',
+    }
+  }
+
   return { ok: true }
 }
 
@@ -184,6 +195,12 @@ async function loadQuestionsForAssessmentRoom(
 ): Promise<LoadedRoomQuestions> {
   const assessment = await prisma.assessment.findUnique({ where: { id: assessmentId } })
   if (!assessment) return { error: 'Ujian tidak ditemukan.' }
+
+  // Dicek lagi saat mulai (bukan cuma saat join): soal bisa berubah selagi siswa
+  // menunggu di lobby, dan setelah titik ini attempt sudah terlanjur dibuat.
+  if (await assessmentHasShortAnswer(assessmentId)) {
+    return { error: 'Sesi live tidak bisa dimulai: ujian ini berisi soal Isian Singkat.' }
+  }
 
   const questions = await loadAssessmentQuestionsForRoom(
     assessmentId,

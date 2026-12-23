@@ -419,9 +419,10 @@ Item yang sengaja ditunda di atas, dikerjakan setelah 4 keputusan produk diambil
 2. **Timing skor** — siswa langsung lihat skor sementara (sum soal yang auto-graded) begitu submit;
    begitu guru menilai, skor attempt diperbarui dan siswa dinotifikasi (`ASSESSMENT_SCORE_UPDATED`,
    enum `NotificationType` baru).
-3. **Scope** — cuma mode Async (M1) yang dibuka untuk `SHORT_ANSWER`; mode Live (M2 Slice B) sengaja
-   dibiarkan MC/Benar-Salah saja (picker soal live sudah structurally cuma cast ke dua tipe itu, jadi
-   nol perubahan di sana).
+3. **Scope** — cuma mode Async (M1) yang dibuka untuk `SHORT_ANSWER`. Ujian yang berisi soal isian
+   **diblokir dari mode Live** (M2 Slice B): sesi live cuma punya tombol pilihan, sehingga tanpa blokir
+   soal isian tampil sebagai Benar/Salah. Ditegakkan server saat siswa join dan saat guru memulai
+   (`assessmentHasShortAnswer`); input teks untuk live bisa menyusul.
 4. **UI grading** — per-soal, lintas semua siswa (guru buka satu soal, lihat & nilai jawaban semua
    siswa sekaligus) — bukan per-siswa lintas semua soal.
 

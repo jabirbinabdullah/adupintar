@@ -3,6 +3,7 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { assessmentHasShortAnswer } from '@/lib/assessment'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import LiveAttemptRunner from './LiveAttemptRunner'
 
@@ -38,6 +39,9 @@ export default async function AssessmentLiveJoinPage({
   // Sudah punya attempt (lewat mode async ATAU sesi live lain) — tidak bisa
   // ikut lagi, arahkan ke halaman detail yang sudah menampilkan status/skor.
   if (assessment.attempts.length > 0) redirect(`/assessments/${id}`)
+
+  // Ujian berisi soal isian hanya bisa dikerjakan lewat mode biasa.
+  if (await assessmentHasShortAnswer(id)) redirect(`/assessments/${id}`)
 
   const now = new Date()
   if (now < assessment.windowStart || now > assessment.windowEnd) {
