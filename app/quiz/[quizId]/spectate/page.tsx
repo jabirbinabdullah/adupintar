@@ -20,6 +20,23 @@ type ClientQuestion = {
   difficulty?: string
 }
 type RevealedAnswer = { questionIndex: number; correctAnswer: string; explanation: string | null }
+// Kunci beserta soalnya: server langsung mengirim soal berikutnya setelah
+// mengungkap kunci, jadi teks soalnya harus ikut disimpan.
+type Reveal = RevealedAnswer & { content: string; answerText: string }
+
+function ClosedAnswerCard({ title, reveal }: { title: string; reveal: Reveal }) {
+  return (
+    <section
+      aria-label={title}
+      className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-left text-sm"
+    >
+      <h3 className="font-semibold text-green-800">{title}</h3>
+      <p className="mt-1 text-gray-700">{reveal.content}</p>
+      <p className="mt-1 font-semibold text-green-800">{reveal.answerText}</p>
+      {reveal.explanation && <p className="mt-1 text-gray-600">{reveal.explanation}</p>}
+    </section>
+  )
+}
 
 export default function SpectatePage() {
   const params = useParams()
@@ -32,7 +49,8 @@ export default function SpectatePage() {
   const [gameState, setGameState] = useState<GameState>('lobby')
   const [currentQuestion, setCurrentQuestion] = useState<ClientQuestion | null>(null)
   const [spectatorCount, setSpectatorCount] = useState(0)
-  const [revealedAnswer, setRevealedAnswer] = useState<RevealedAnswer | null>(null)
+  const [reveal, setReveal] = useState<Reveal | null>(null)
+  const questionRef = useRef<ClientQuestion | null>(null)
   const [timePerQuestion, setTimePerQuestion] = useState(30)
   // Dibaca di handler 'new-question' (efek socket di bawah), yang hanya
   // di-pasang sekali per koneksi socket — closure-nya bisa jadi stale kalau
@@ -59,13 +77,23 @@ export default function SpectatePage() {
       timePerQuestionRef.current = tpq
       setTimePerQuestion(tpq)
       setGameState('in_progress')
+      questionRef.current = null
+      setReveal(null)
     })
     socket.on('new-question', (q: ClientQuestion) => {
+      questionRef.current = q
       setCurrentQuestion(q)
-      setRevealedAnswer(null)
       setTimeLeft(q.timeLimit ?? timePerQuestionRef.current)
     })
-    socket.on('question-reveal', (reveal: RevealedAnswer) => setRevealedAnswer(reveal))
+    socket.on('question-reveal', (revealed: RevealedAnswer) => {
+      const question = questionRef.current
+      if (question?.index !== revealed.questionIndex) return
+      setReveal({
+        ...revealed,
+        content: question.content,
+        answerText: question.options[Number(revealed.correctAnswer)] ?? '',
+      })
+    })
     socket.on('update-spectator-count', (count: number) => setSpectatorCount(count))
     socket.on('quiz-finished', (s: Scores) => {
       setScores(s)
@@ -99,6 +127,10 @@ export default function SpectatePage() {
         })
       : null
   const winnerName = winner ? players.find((p) => p.id === winner.id)?.name : null
+  // Kunci soal yang masih di layar ditandai di pilihannya; kunci soal yang sudah
+  // berganti ditampilkan di kartu tersendiri.
+  const revealedAnswer = reveal && reveal.questionIndex === currentQuestion?.index ? reveal : null
+  const previousReveal = revealedAnswer ? null : reveal
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -184,6 +216,9 @@ export default function SpectatePage() {
 
         {gameState === 'in_progress' && currentQuestion && (
           <div className="space-y-6">
+            {previousReveal && (
+              <ClosedAnswerCard title="Jawaban soal sebelumnya" reveal={previousReveal} />
+            )}
             <div className="bg-white border border-gray-200 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-lg font-semibold text-gray-900 flex-1">
@@ -244,6 +279,7 @@ export default function SpectatePage() {
                 </p>
               )}
             </div>
+            {reveal && <ClosedAnswerCard title="Jawaban soal terakhir" reveal={reveal} />}
             <Leaderboard scores={scores} players={players} />
             <button
               onClick={() => router.push('/')}
