@@ -17,6 +17,7 @@ type ClientQuestion = Omit<Question, 'correctAnswer'> & {
   difficulty?: string
   index: number
 }
+type JoinPayload = { quizId: string; name: string; userId?: string; matchId?: string }
 
 export default function QuizPage() {
   const params = useParams()
@@ -46,6 +47,12 @@ export default function QuizPage() {
   const [questionTimeLimit, setQuestionTimeLimit] = useState<number | null>(null)
   const [spectatorCount, setSpectatorCount] = useState(0)
   const [linkCopied, setLinkCopied] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  // Reconnect memberi socket.id baru yang belum ada di room — data join disimpan
+  // untuk dikirim ulang. Ref, karena dibaca dari handler socket di bawah.
+  const joinPayloadRef = useRef<JoinPayload | null>(null)
+  const needsRejoinRef = useRef(false)
+  const questionIndexRef = useRef<number | null>(null)
 
   const spectatorUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/quiz/${quizId}/spectate` : ''
@@ -60,14 +67,18 @@ export default function QuizPage() {
     if (!socket) return
     socket.on('update-player-list', (list: Player[]) => {
       setPlayers(list)
-      if (socket.id === list[0]?.id) setIsHost(true)
+      // Bisa turun lagi: setelah join ulang, pemain ini ada di urutan belakang.
+      setIsHost(socket.id === list[0]?.id)
     })
     socket.on('quiz-started', ({ timePerQuestion: tpq }: { timePerQuestion: number }) => {
       timePerQuestionRef.current = tpq
       setTimePerQuestion(tpq)
       setGameState('in_progress')
+      setNotice(null)
     })
     socket.on('new-question', (q: ClientQuestion) => {
+      questionIndexRef.current = q.index
+      setNotice(null)
       setCurrentQuestion(q)
       setHasAnswered(false)
       setAnswerResult(null)
@@ -84,7 +95,33 @@ export default function QuizPage() {
         setXpAwarded(xp ?? 0)
       }
     )
+    socket.on('answer-rejected', ({ questionIndex }: { questionIndex: number }) => {
+      if (questionIndex !== questionIndexRef.current) return
+      setHasAnswered(false)
+      setNotice('Jawaban belum terkirim. Silakan pilih lagi.')
+    })
+    socket.on('disconnect', () => {
+      // Hanya setelah pernah join. Koneksi pertama tidak ikut: join-room yang
+      // diemit sebelum tersambung sudah dibuffer oleh socket.io.
+      needsRejoinRef.current = joinPayloadRef.current !== null
+    })
+    socket.on('connect', () => {
+      if (!needsRejoinRef.current) return
+      needsRejoinRef.current = false
+      socket.emit(
+        'join-room',
+        joinPayloadRef.current,
+        ({ quizRunning }: { quizRunning: boolean }) => {
+          if (quizRunning || questionIndexRef.current === null) return
+          questionIndexRef.current = null
+          setCurrentQuestion(null)
+          setGameState('lobby')
+          setNotice('Koneksi sempat terputus dan sesi kuis sudah berakhir.')
+        }
+      )
+    })
     socket.on('quiz-finished', (s: Scores) => {
+      joinPayloadRef.current = null
       setScores(s)
       setGameState('finished')
     })
@@ -96,6 +133,9 @@ export default function QuizPage() {
         'new-question',
         'update-scores',
         'answer-result',
+        'answer-rejected',
+        'disconnect',
+        'connect',
         'quiz-finished',
         'update-spectator-count',
       ].forEach((e) => socket.off(e))
@@ -112,7 +152,8 @@ export default function QuizPage() {
   const handleJoin = () => {
     if (name.trim() && socket && quizId) {
       const userId = session?.user?.id
-      socket.emit('join-room', { quizId, name, userId, matchId })
+      joinPayloadRef.current = { quizId, name, userId, matchId }
+      socket.emit('join-room', joinPayloadRef.current)
       setHasJoined(true)
     }
   }
@@ -131,6 +172,7 @@ export default function QuizPage() {
         questionIndex: currentQuestion.index,
       })
       setHasAnswered(true)
+      setNotice(null)
     }
   }
 
@@ -157,6 +199,15 @@ export default function QuizPage() {
             </span>
           )}
         </div>
+
+        {notice && (
+          <div
+            role="alert"
+            className="mb-4 text-center text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg py-2 px-3"
+          >
+            {notice}
+          </div>
+        )}
 
         {gameState === 'lobby' && (
           <div className="space-y-6">

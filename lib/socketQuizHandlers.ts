@@ -360,18 +360,21 @@ export function registerQuizSocketHandlers(io: ServerIO) {
     // ── join-room ─────────────────────────────────────────────────────────────
     socket.on(
       'join-room',
-      async ({
-        quizId,
-        name,
-        matchId,
-        assessmentId: claimedAssessmentId,
-      }: {
-        quizId: string
-        name: string
-        userId?: string // sengaja tidak dipakai — lihat verifiedUserId di bawah
-        matchId?: string
-        assessmentId?: string
-      }) => {
+      async (
+        {
+          quizId,
+          name,
+          matchId,
+          assessmentId: claimedAssessmentId,
+        }: {
+          quizId: string
+          name: string
+          userId?: string // sengaja tidak dipakai — lihat verifiedUserId di bawah
+          matchId?: string
+          assessmentId?: string
+        },
+        ack?: (response: { quizRunning: boolean }) => void
+      ) => {
         if (!isValidRoomId(quizId)) {
           socket.emit('quiz-error', 'ID room tidak valid.')
           return
@@ -452,6 +455,12 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         if (!room) return
 
         io.to(quizId).emit('update-player-list', room.players)
+
+        // Dipakai client yang join ulang setelah reconnect: sesi bisa saja sudah
+        // selesai, atau hilang karena room kosong dihapus selama koneksi putus.
+        if (typeof ack === 'function') {
+          ack({ quizRunning: Boolean(room.questions?.length) && !room.quizEnded })
+        }
       }
     )
 
@@ -615,6 +624,18 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         const room = await getRoom(quizId)
         if (!room || !room.questions || room.currentQuestionIndex === -1 || room.quizEnded) return
 
+        // Sesi ujian: hanya peserta yang punya attempt yang dilayani.
+        const player = room.players.find((p) => p.id === socket.id)
+        if (room.assessmentId && !player?.assessmentAttemptId) return
+
+        // Kuis biasa/turnamen: hanya pemain di room yang dilayani, karena balasannya
+        // memuat kunci jawaban. Penolakan dikabarkan supaya client yang reconnect
+        // (socket.id baru, belum join ulang) tidak menunggu answer-result selamanya.
+        if (!player) {
+          socket.emit('answer-rejected', { questionIndex })
+          return
+        }
+
         // Tolak jawaban yang nyasar ke soal yang sudah lewat (mis. terkirim
         // tepat saat server sudah advance ke soal berikutnya).
         if (questionIndex !== room.currentQuestionIndex) return
@@ -623,12 +644,6 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         // sebelumnya timer murni kosmetik di client, sekarang server yang
         // jadi sumber kebenaran.
         if (room.questionDeadline && Date.now() > room.questionDeadline) return
-
-        // Sesi ujian: hanya peserta yang punya attempt yang dilayani. Tanpa ini,
-        // socket lain (tidak join, atau join tanpa attempt) masuk ke jalur kuis
-        // biasa di bawah dan menerima kunci jawaban.
-        const player = room.players.find((p) => p.id === socket.id)
-        if (room.assessmentId && !player?.assessmentAttemptId) return
 
         // Cegah jawaban ganda — atomic Redis NX agar race condition tidak lolos
         const answerKey = `ans:${quizId}:q${room.currentQuestionIndex}:${socket.id}`

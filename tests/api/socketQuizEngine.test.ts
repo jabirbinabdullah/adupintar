@@ -350,3 +350,87 @@ describe('registerQuizSocketHandlers — join bersamaan', () => {
     )
   }, 10000)
 })
+
+describe('registerQuizSocketHandlers — submit-answer dari non-peserta', () => {
+  const setupQuiz = (quizId: string) => {
+    mockPrisma.quiz.findUnique.mockResolvedValue({
+      id: quizId,
+      shuffleQuestions: false,
+      shuffleOptions: false,
+    })
+    vi.mocked(loadQuestionsFromDB).mockResolvedValue([
+      question({ id: 'q1', explanation: 'Pembahasan rahasia' }),
+    ])
+  }
+
+  async function startQuiz(quizId: string) {
+    const host = await join(quizId, 'Alice', 'alice')
+    const firstQuestion = waitForEvent(host, 'new-question')
+    host.emit('start-quiz', quizId)
+    await firstQuestion
+    return host
+  }
+
+  it('socket yang tidak pernah join-room ditolak, tanpa menerima kunci jawaban', async () => {
+    const quizId = roomId('quizOutsider')
+    setupQuiz(quizId)
+    await startQuiz(quizId)
+
+    const outsider = await connectClient(port, 'mallory')
+    clients.push(outsider)
+    let answerResult: unknown
+    outsider.on('answer-result', (payload: unknown) => {
+      answerResult = payload
+    })
+
+    const rejected = waitForEvent(outsider, 'answer-rejected')
+    outsider.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
+
+    await expect(rejected).resolves.toEqual({ questionIndex: 0 })
+    expect(answerResult).toBeUndefined()
+    const room = JSON.parse(fakeRedisStore.get(`room:${quizId}`)!)
+    expect(room.scores[outsider.id!]).toBeUndefined()
+    expect(room.answeredInCurrent ?? []).toEqual([])
+    expect([...fakeRedisStore.keys()].filter((k) => k.startsWith(`ans:${quizId}:`))).toEqual([])
+  })
+
+  it('pemain yang reconnect ditolak dulu, lalu bisa menjawab setelah join-room ulang', async () => {
+    const quizId = roomId('quizRejoin')
+    setupQuiz(quizId)
+    const host = await startQuiz(quizId)
+    const bob = await join(quizId, 'Bob', 'bob')
+
+    const hostSeesLeave = waitForEvent(host, 'update-player-list')
+    bob.disconnect()
+    await hostSeesLeave
+    const bobAgain = await connectClient(port, 'bob')
+    clients.push(bobAgain)
+
+    const rejected = waitForEvent(bobAgain, 'answer-rejected')
+    bobAgain.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
+    await rejected
+
+    const ack = await bobAgain.timeout(3000).emitWithAck('join-room', { quizId, name: 'Bob' })
+    expect(ack).toEqual({ quizRunning: true })
+
+    const answered = waitForEvent(bobAgain, 'answer-result')
+    bobAgain.emit('submit-answer', { quizId, answerIndex: 0, questionIndex: 0 })
+    await expect(answered).resolves.toMatchObject({ correct: true, yourScore: 10 })
+  })
+
+  it('ack join-room melaporkan quizRunning false kalau sesi sebelumnya sudah hilang', async () => {
+    const quizId = roomId('quizGone')
+    setupQuiz(quizId)
+    const host = await startQuiz(quizId)
+
+    // Pemain tunggal putus: room dihapus bersama sesi kuisnya.
+    host.disconnect()
+    await vi.waitFor(() => expect(fakeRedisStore.has(`room:${quizId}`)).toBe(false))
+
+    const again = await connectClient(port, 'alice')
+    clients.push(again)
+    await expect(
+      again.timeout(3000).emitWithAck('join-room', { quizId, name: 'Alice' })
+    ).resolves.toEqual({ quizRunning: false })
+  })
+})

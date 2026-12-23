@@ -1,0 +1,158 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import QuizPage from '@/app/quiz/[quizId]/page'
+
+type Handler = (payload?: unknown) => void
+
+// Socket tiruan: `server()` mensimulasikan event yang datang dari server/transport,
+// `emit` merekam apa yang dikirim halaman.
+const { fakeSocket, handlers } = vi.hoisted(() => {
+  const handlers = new Map<string, Handler>()
+  const fakeSocket = {
+    id: 'socket-1',
+    on: (event: string, handler: Handler) => {
+      handlers.set(event, handler)
+    },
+    off: (event: string) => {
+      handlers.delete(event)
+    },
+    emit: vi.fn(),
+  }
+  return { fakeSocket, handlers }
+})
+
+vi.mock('@/hooks/useSocket', () => ({ default: () => fakeSocket }))
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ quizId: 'quiz-1' }),
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }))
+
+const server = (event: string, payload?: unknown) => act(() => handlers.get(event)?.(payload))
+
+const joinCalls = () => fakeSocket.emit.mock.calls.filter(([event]) => event === 'join-room')
+
+function reconnect(newId: string) {
+  server('disconnect')
+  fakeSocket.id = newId
+  server('connect')
+}
+
+function ackLastJoin(response: { quizRunning: boolean }) {
+  const ack = joinCalls().at(-1)?.[2] as (r: { quizRunning: boolean }) => void
+  act(() => ack(response))
+}
+
+async function join() {
+  const user = userEvent.setup()
+  render(<QuizPage />)
+  await user.type(screen.getByPlaceholderText('Nama Anda'), 'Alice')
+  await user.click(screen.getByRole('button', { name: 'Gabung' }))
+  server('update-player-list', [{ id: fakeSocket.id, name: 'Alice' }])
+  return user
+}
+
+function startQuiz() {
+  server('quiz-started', { timePerQuestion: 30 })
+  server('new-question', { text: 'Soal contoh', options: ['Opsi A', 'Opsi B'], index: 0 })
+}
+
+beforeEach(() => {
+  fakeSocket.id = 'socket-1'
+  fakeSocket.emit.mockClear()
+  handlers.clear()
+})
+
+describe('QuizPage — reconnect', () => {
+  it('mengirim join-room ulang dengan data yang sama setelah koneksi tersambung lagi', async () => {
+    await join()
+    reconnect('socket-2')
+
+    expect(joinCalls()).toHaveLength(2)
+    expect(joinCalls()[1][1]).toEqual(joinCalls()[0][1])
+  })
+
+  it('tidak join dua kali pada koneksi pertama (emit join-room masih dibuffer)', async () => {
+    await join()
+    server('connect')
+
+    expect(joinCalls()).toHaveLength(1)
+  })
+
+  it('tidak join otomatis kalau pengguna belum menekan Gabung', () => {
+    render(<QuizPage />)
+    reconnect('socket-2')
+
+    expect(joinCalls()).toHaveLength(0)
+  })
+
+  it('tidak join ulang setelah kuis selesai', async () => {
+    await join()
+    startQuiz()
+    server('quiz-finished', {})
+    reconnect('socket-2')
+
+    expect(joinCalls()).toHaveLength(1)
+  })
+
+  it('kembali ke lobby dengan pemberitahuan kalau sesi sudah hilang di server', async () => {
+    await join()
+    startQuiz()
+    reconnect('socket-2')
+    ackLastJoin({ quizRunning: false })
+
+    expect(screen.queryByText('Soal contoh')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('sesi kuis sudah berakhir')
+  })
+
+  it('tetap di soal kalau sesi masih berjalan', async () => {
+    await join()
+    startQuiz()
+    reconnect('socket-2')
+    ackLastJoin({ quizRunning: true })
+
+    expect(screen.getByText('Soal contoh')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('melepas status host kalau setelah join ulang bukan lagi pemain pertama', async () => {
+    await join()
+    expect(screen.getByRole('button', { name: 'Mulai Kuis!' })).toBeInTheDocument()
+
+    reconnect('socket-2')
+    server('update-player-list', [
+      { id: 'socket-bob', name: 'Bob' },
+      { id: 'socket-2', name: 'Alice' },
+    ])
+
+    expect(screen.queryByRole('button', { name: 'Mulai Kuis!' })).not.toBeInTheDocument()
+  })
+})
+
+describe('QuizPage — jawaban ditolak', () => {
+  it('membuka lagi tombol jawaban dan memberi tahu pemain, tidak menunggu answer-result', async () => {
+    const user = await join()
+    startQuiz()
+    await user.click(screen.getByRole('button', { name: 'Opsi A' }))
+    expect(screen.getByRole('button', { name: 'Opsi A' })).toBeDisabled()
+
+    server('answer-rejected', { questionIndex: 0 })
+
+    expect(screen.getByRole('button', { name: 'Opsi A' })).toBeEnabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Jawaban belum terkirim')
+  })
+
+  it('mengabaikan penolakan untuk soal yang sudah lewat', async () => {
+    const user = await join()
+    startQuiz()
+    server('new-question', { text: 'Soal kedua', options: ['Opsi C', 'Opsi D'], index: 1 })
+    await user.click(screen.getByRole('button', { name: 'Opsi C' }))
+
+    server('answer-rejected', { questionIndex: 0 })
+
+    expect(screen.getByRole('button', { name: 'Opsi C' })).toBeDisabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
