@@ -4,12 +4,10 @@ import {
   CompetitionType,
   AssessmentType,
   AntiCheatEventType,
-  Gender,
   MatchStatus,
   SubscriptionPlan,
   SubscriptionStatus,
 } from '@prisma/client'
-import { COUNTRIES, MIN_BIRTH_YEAR, PROVINCES } from '@/lib/demographicOptions'
 
 // --- Auth ---
 
@@ -213,24 +211,6 @@ export const updateSponsorSchema = z.object({
   logoData: imageDataSchema.optional(),
   removeLogo: z.boolean().optional(),
 })
-
-export const updateDemographicsSchema = z
-  .object({
-    consent: z.literal(true, { error: 'Persetujuan wajib dicentang' }),
-    gender: z.nativeEnum(Gender, { error: 'Gender tidak valid' }).nullable(),
-    birthYear: z
-      .number()
-      .int()
-      .min(MIN_BIRTH_YEAR, 'Tahun lahir tidak valid')
-      .refine((y) => y <= new Date().getFullYear() - 5, 'Tahun lahir tidak valid')
-      .nullable(),
-    country: z
-      .string()
-      .refine((c) => Object.hasOwn(COUNTRIES, c), 'Negara tidak valid')
-      .nullable(),
-    province: z.enum(PROVINCES, { error: 'Provinsi tidak valid' }).nullable(),
-  })
-  .transform((v) => ({ ...v, province: v.country === 'ID' ? v.province : null }))
 
 // --- Asesmen / Ujian ---
 

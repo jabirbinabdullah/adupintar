@@ -12,8 +12,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 - **Langganan Organizer per tim** (Fase 8.4) — model `Subscription`, kuota 3 kompetisi per bulan (WIB) untuk tier gratis, dan tanpa batas untuk tier berbayar. Admin mengatur paket, status, dan masa berlaku secara manual di `/admin/subscriptions`; belum ada payment gateway.
 - **Halaman `/team`** — ketua tim membuat dan mengelola kompetisinya sendiri, melihat sisa kuota dan status langganan. Endpoint `start`, `finish`, `edit`, `delete`, `poster`, `invite`, dan `matches/[matchId]` kini menerima admin atau ketua tim penyelenggara (`lib/competitionAccess.ts`).
 - **Branding dan sponsor** (berbayar) — nama tampilan, warna aksen, logo tim, dan satu sponsor utama per kompetisi di halaman kompetisi, scoreboard, dan file export.
-- **Export lanjutan** (berbayar) — sheet Performa Peserta, Analisis Soal, dan Profil Peserta, plus rekap semua kompetisi tim. Export admin selalu memuat sheet ini.
-- **Profil demografis opsional** — diisi dengan persetujuan yang bisa dicabut di halaman profil, dan hanya tampil sebagai agregat anonim: jumlahnya diberi derau acak, kelompok di bawah 10 orang disembunyikan, dan hasil per kompetisi dibekukan pada export pertama.
+- **Export lanjutan** (berbayar) — sheet Performa Peserta dan Analisis Soal, plus rekap semua kompetisi tim. Export admin selalu memuat sheet ini.
 
 ### Diubah
 
