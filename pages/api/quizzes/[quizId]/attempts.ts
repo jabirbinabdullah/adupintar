@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { rateLimit } from '@/lib/rateLimit'
 import { createOrResumeAttempt, QuizNotFoundError, QuizEmptyError } from '@/lib/quizAttempt'
+import { QuestionHeldError } from '@/lib/liveQuestions'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
@@ -21,6 +22,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { attempt, resumed } = await createOrResumeAttempt(session.user.id, quizId)
     return res.status(resumed ? 200 : 201).json({ data: { attemptId: attempt.id, resumed } })
   } catch (err) {
+    if (err instanceof QuestionHeldError) return res.status(423).json({ error: err.message })
     if (err instanceof QuizNotFoundError) {
       return res.status(404).json({ error: 'Kuis tidak ditemukan' })
     }

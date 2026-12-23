@@ -304,7 +304,7 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 
 - [x] Tier gratis vs **Langganan Organizer** (batas kompetisi per bulan untuk tier gratis; tanpa batas + export XLSX lanjutan + branding kustom untuk tier berbayar)
 - [ ] Entry fee per-kompetisi tetap tersedia sebagai opsi tambahan (bukan wajib) via Midtrans, khusus kompetisi berhadiah — melanjutkan rencana 7.3 awal sebagai pelengkap, bukan satu-satunya jalur monetisasi. **Ditunda (23 Des 2026):** butuh akun merchant dan status legal bisnis; sengaja tidak disentuh di sprint 8.4.
-- [x] Model baru: `Subscription` (teamId, plan, status, periodEnd) — migrasi `add_team_subscription`, lalu `add_demographics_snapshot`
+- [x] Model baru: `Subscription` (teamId, plan, status, periodEnd) — migrasi `add_team_subscription`
 
 **Status:** ✅ Langganan Organizer selesai (23 Des 2026). Entry fee Midtrans masih ditunda.
 
@@ -322,8 +322,8 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 - Status efektif selalu dihitung dari `plan` + `status` + `periodEnd` saat dibaca (`isOrganizerActive`), jadi langganan berhenti tepat waktu tanpa cron.
 - Kuota dicek di dalam transaksi yang mengunci baris `Team` (`SELECT ... FOR UPDATE`), supaya request bersamaan tidak bisa menembus batas.
 - Branding: logo dan nama tim, nama tampilan khusus, warna aksen, dan satu sponsor utama per kompetisi (nama, logo, tautan) di halaman kompetisi, scoreboard, dan file export.
-- Export lanjutan: performa per peserta, analisis soal, profil peserta, dan rekap semua kompetisi tim. Export untuk ketua tim tidak memuat email peserta.
-- Profil demografis (gender, tahun lahir, negara, provinsi) opsional dengan persetujuan yang bisa dicabut (data dihapus), disimpan di tabel terpisah `UserDemographics`, dan hanya tampil sebagai agregat. Ambang jumlah saja bisa ditembus dengan akun buatan penyelenggara, jadi jumlahnya diberi derau acak, kelompok di bawah 10 orang disembunyikan, dan hasil per kompetisi dibekukan pada export pertama (`DemographicsSnapshot`). Teks persetujuan dan izin orang tua untuk pengguna di bawah umur perlu ditinjau terhadap UU PDP.
+- Export lanjutan: performa per peserta, analisis soal, dan rekap semua kompetisi tim. Export untuk ketua tim tidak memuat email peserta.
+- **Profil demografis peserta dicoret dari sprint ini (23 Des 2026)** — implementasi awal (tabel `UserDemographics` + agregat `DemographicsSnapshot`, opt-in dengan persetujuan yang bisa dicabut) sudah secara teknis solid (derau acak, ambang kelompok minimal 10 orang, dibekukan per export), tapi mengumpulkan data gender/tahun lahir/negara/provinsi perlu tinjauan izin orang tua untuk pengguna di bawah umur terhadap UU PDP sebelum diputuskan, dan itu di luar scope sprint ini. Diajukan ulang terpisah kalau memang mau dilanjutkan.
 - Ketua tim hanya bisa memakai paket kuis yang ditandai publik oleh admin, supaya soal yang belum dirilis tidak terbuka.
 - Statistik match di `/leaderboard` hanya menghitung kompetisi platform, karena ketua tim mengisi hasil kompetisinya sendiri.
 
@@ -429,7 +429,50 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 **Ditunda dari Milestone 1 (keputusan sadar, bukan gap):**
 
 - [x] ~~Ekspor PDF rekap nilai~~ — selesai, lihat "Susulan Milestone 1 — Ekspor PDF" di bawah (23 Des 2026)
-- [ ] Grading soal tipe Isian Singkat (`SHORT_ANSWER`) — butuh alur grading manual guru yang belum dirancang; untuk sekarang picker soal ujian dibatasi ke Pilihan Ganda & Benar/Salah saja
+- [x] ~~Grading soal tipe Isian Singkat (`SHORT_ANSWER`)~~ — selesai, lihat "Susulan Milestone 1" di bawah (23 Des 2026)
+
+#### Susulan Milestone 1 — Grading Isian Singkat (`SHORT_ANSWER`)
+
+Item yang sengaja ditunda di atas, dikerjakan setelah 4 keputusan produk diambil:
+
+1. **Partial credit** — guru input poin 0..maksimal per jawaban (bukan cuma benar/salah biner).
+2. **Timing skor** — siswa langsung lihat skor sementara (sum soal yang auto-graded) begitu submit;
+   begitu guru menilai, skor attempt diperbarui dan siswa dinotifikasi (`ASSESSMENT_SCORE_UPDATED`,
+   enum `NotificationType` baru).
+3. **Scope** — cuma mode Async (M1) yang dibuka untuk `SHORT_ANSWER`. Ujian yang berisi soal isian
+   **diblokir dari mode Live** (M2 Slice B): sesi live cuma punya tombol pilihan, sehingga tanpa blokir
+   soal isian tampil sebagai Benar/Salah. Ditegakkan server saat siswa join dan saat guru memulai
+   (`assessmentHasShortAnswer`); input teks untuk live bisa menyusul.
+4. **UI grading** — per-soal, lintas semua siswa (guru buka satu soal, lihat & nilai jawaban semua
+   siswa sekaligus) — bukan per-siswa lintas semua soal.
+
+Implementasi:
+
+- [x] `AssessmentAnswer.isCorrect`/`pointsAwarded` (sudah nullable sejak M1) dipakai apa adanya
+      sebagai penanda "menunggu dinilai" — `gradeAndFinalizeAttempt` sekarang melewati (skip) jawaban
+      `SHORT_ANSWER` yang tidak kosong alih-alih exact-text match; skor yang dikembalikan jadi skor
+      sementara (cuma dari soal yang ter-auto-grade)
+- [x] Hapus blokir server-side soal `SHORT_ANSWER` di picker ujian (`questions.ts`) + lebarkan filter
+      bank soal (`edit/page.tsx`) + label "Isian" di `AssessmentEditor.tsx`
+- [x] Input teks jawaban siswa di `AttemptRunner.tsx` (sebelumnya cuma render radio, tidak ada jalur
+      render sama sekali untuk `SHORT_ANSWER` — gap konkret, bukan cuma pembatasan tipe) + indikator
+      "skor sementara, menunggu dinilai" di layar selesai
+- [x] UI guru baru `/admin/assessments/[id]/grading` (daftar soal Isian Singkat + jumlah menunggu) →
+      `/admin/assessments/[id]/grading/[questionId]` (tabel semua jawaban siswa untuk satu soal,
+      input poin per baris, simpan batch) — endpoint baru
+      `PATCH /api/admin/assessments/[id]/questions/[questionId]/grade`
+      (`lib/assessment.ts#gradeShortAnswerBatch`) yang transaksional per-batch: validasi poin
+      0..maksimal, update `pointsAwarded`/`isCorrect` tiap jawaban, hitung ulang `AssessmentAttempt.score`,
+      lalu caller kirim notifikasi ke siswa yang terdampak
+- [x] `maxScore` sekarang dihitung dari jumlah poin sebenarnya tiap soal (`computeAssessmentMaxScore`)
+      alih-alih `assessment._count.questions` — simplifikasi lama yang cuma benar kalau semua soal
+      1 poin, makin kelihatan salah begitu ada partial credit; dipakai di `AttemptRunner.tsx`, rekap
+      admin, dan ekspor Excel (kolom baru "Penilaian": Lengkap/Menunggu)
+- [x] Test baru: `tests/api/assessmentGrading.test.ts` (endpoint + `gradeShortAnswerBatch`), update
+      `tests/api/assessmentAttempt.test.ts` (kasus submit dengan `SHORT_ANSWER` pending) dan
+      `tests/api/assessments.test.ts` (picker sekarang menerima `SHORT_ANSWER`, bukan menolak)
+
+**Status:** ✅ Selesai (23 Des 2026).
 
 #### Susulan Milestone 1 — Ekspor PDF rekap nilai
 
@@ -570,39 +613,40 @@ sudah selesai, sisanya entry fee Midtrans yang ditunda.
 
 ## Status
 
-| Fase | Item                                                | Status                                                  |
-| ---- | --------------------------------------------------- | ------------------------------------------------------- |
-| 1    | Validasi Input (Zod)                                | ✅ Selesai (31 Mei 2026)                                |
-| 1    | Migrasi ke PostgreSQL                               | ✅ Selesai (31 Mei 2026)                                |
-| 1    | Tailwind CSS                                        | ✅ Selesai (31 Mei 2026)                                |
-| 1    | Testing (Vitest)                                    | ✅ Selesai (31 Mei 2026)                                |
-| 1    | Amankan /api/dev/make-admin                         | ✅ Selesai (31 Mei 2026)                                |
-| 2    | Migrasi App Router                                  | ✅ Selesai (1 Jun 2026)                                 |
-| 2    | Redis untuk Socket state                            | ✅ Selesai (1 Jun 2026)                                 |
-| 2    | NextAuth.js                                         | ✅ Selesai (1 Jun 2026)                                 |
-| 3    | Match real-time                                     | ✅ Selesai (2 Jun 2026)                                 |
-| 3    | Sistem notifikasi                                   | ✅ Selesai (2 Jun 2026)                                 |
-| 3    | History & statistik                                 | ✅ Selesai (2 Jun 2026)                                 |
-| 3    | Upload avatar                                       | ✅ Selesai (2 Jun 2026)                                 |
-| 4    | Persistensi skor kuis                               | ✅ Selesai (2 Jun 2026)                                 |
-| 4    | Turnamen kuis                                       | ✅ Selesai (2 Jun 2026)                                 |
-| 4    | Production-ready (deploy, rate limit, Sentry, test) | ✅ Selesai (2 Jun 2026)                                 |
-| 5    | Sistem pertemanan / follow                          | ✅ Selesai (2 Jun 2026)                                 |
-| 5    | Chat kompetisi                                      | ✅ Selesai (2 Jun 2026)                                 |
-| 5    | Share hasil                                         | ✅ Selesai (2 Jun 2026)                                 |
-| 6    | Statistik platform (admin dashboard)                | ✅ Selesai (2 Jun 2026)                                 |
-| 6    | Manajemen user                                      | ✅ Selesai (2 Jun 2026)                                 |
-| 7    | Notifikasi push                                     | ✅ Selesai (12 Jun 2026)                                |
-| 7    | Mobile PWA                                          | ✅ Selesai (12 Jun 2026)                                |
-| 7    | Monetisasi (entry fee via Midtrans)                 | 🔄 Direvisi → Fase 8.4 (1 Agu 2026)                     |
-| 8    | Gamifikasi & retensi — slice 1 (XP, streak)         | ✅ Selesai (1 Agu 2026)                                 |
-| 8    | Gamifikasi & retensi — slice 2 (liga, achievement)  | ✅ Selesai (14 Agu 2026)                                |
-| 8    | AI & personalisasi lanjutan                         | ✅ Selesai (14 Agu 2026)                                |
-| 8    | Komunitas & konten buatan pengguna (discovery)      | ✅ Selesai (11 Okt 2026) — lihat catatan scope di 8.3   |
-| 8    | Monetisasi freemium hybrid                          | ✅ Langganan selesai (23 Des 2026); entry fee ditunda   |
-| 8    | Mode gameplay asinkron (solo & duel)                | ✅ Selesai (13 Agu 2026)                                |
-| 8    | Distribusi mobile — penyempurnaan PWA               | 🔄 Sebagian (11 Okt 2026) — 2/3 item selesai, lihat 8.6 |
-| —    | **Sekolah** Fase 1 — Lomba Antar Kelas              | ✅ Selesai (1 Agu 2026)                                 |
-| —    | **Sekolah** Fase 2 M1 — Ujian Async Individual      | ✅ Selesai & merge (2 Agu 2026)                         |
-| —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live  | ✅ Selesai (8 Sep 2026)                                 |
-| —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment  | ✅ Selesai (10 Sep 2026)                                |
+| Fase | Item                                                    | Status                                                  |
+| ---- | ------------------------------------------------------- | ------------------------------------------------------- |
+| 1    | Validasi Input (Zod)                                    | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Migrasi ke PostgreSQL                                   | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Tailwind CSS                                            | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Testing (Vitest)                                        | ✅ Selesai (31 Mei 2026)                                |
+| 1    | Amankan /api/dev/make-admin                             | ✅ Selesai (31 Mei 2026)                                |
+| 2    | Migrasi App Router                                      | ✅ Selesai (1 Jun 2026)                                 |
+| 2    | Redis untuk Socket state                                | ✅ Selesai (1 Jun 2026)                                 |
+| 2    | NextAuth.js                                             | ✅ Selesai (1 Jun 2026)                                 |
+| 3    | Match real-time                                         | ✅ Selesai (2 Jun 2026)                                 |
+| 3    | Sistem notifikasi                                       | ✅ Selesai (2 Jun 2026)                                 |
+| 3    | History & statistik                                     | ✅ Selesai (2 Jun 2026)                                 |
+| 3    | Upload avatar                                           | ✅ Selesai (2 Jun 2026)                                 |
+| 4    | Persistensi skor kuis                                   | ✅ Selesai (2 Jun 2026)                                 |
+| 4    | Turnamen kuis                                           | ✅ Selesai (2 Jun 2026)                                 |
+| 4    | Production-ready (deploy, rate limit, Sentry, test)     | ✅ Selesai (2 Jun 2026)                                 |
+| 5    | Sistem pertemanan / follow                              | ✅ Selesai (2 Jun 2026)                                 |
+| 5    | Chat kompetisi                                          | ✅ Selesai (2 Jun 2026)                                 |
+| 5    | Share hasil                                             | ✅ Selesai (2 Jun 2026)                                 |
+| 6    | Statistik platform (admin dashboard)                    | ✅ Selesai (2 Jun 2026)                                 |
+| 6    | Manajemen user                                          | ✅ Selesai (2 Jun 2026)                                 |
+| 7    | Notifikasi push                                         | ✅ Selesai (12 Jun 2026)                                |
+| 7    | Mobile PWA                                              | ✅ Selesai (12 Jun 2026)                                |
+| 7    | Monetisasi (entry fee via Midtrans)                     | 🔄 Direvisi → Fase 8.4 (1 Agu 2026)                     |
+| 8    | Gamifikasi & retensi — slice 1 (XP, streak)             | ✅ Selesai (1 Agu 2026)                                 |
+| 8    | Gamifikasi & retensi — slice 2 (liga, achievement)      | ✅ Selesai (14 Agu 2026)                                |
+| 8    | AI & personalisasi lanjutan                             | ✅ Selesai (14 Agu 2026)                                |
+| 8    | Komunitas & konten buatan pengguna (discovery)          | ✅ Selesai (11 Okt 2026) — lihat catatan scope di 8.3   |
+| 8    | Monetisasi freemium hybrid                              | ✅ Langganan selesai (23 Des 2026); entry fee ditunda   |
+| 8    | Mode gameplay asinkron (solo & duel)                    | ✅ Selesai (13 Agu 2026)                                |
+| 8    | Distribusi mobile — penyempurnaan PWA                   | 🔄 Sebagian (11 Okt 2026) — 2/3 item selesai, lihat 8.6 |
+| —    | **Sekolah** Fase 1 — Lomba Antar Kelas                  | ✅ Selesai (1 Agu 2026)                                 |
+| —    | **Sekolah** Fase 2 M1 — Ujian Async Individual          | ✅ Selesai & merge (2 Agu 2026)                         |
+| —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live      | ✅ Selesai (8 Sep 2026)                                 |
+| —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment      | ✅ Selesai (10 Sep 2026)                                |
+| —    | **Sekolah** Fase 2 M1 (susulan) — Grading Isian Singkat | ✅ Selesai (23 Des 2026)                                |

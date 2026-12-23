@@ -4,12 +4,10 @@ import {
   CompetitionType,
   AssessmentType,
   AntiCheatEventType,
-  Gender,
   MatchStatus,
   SubscriptionPlan,
   SubscriptionStatus,
 } from '@prisma/client'
-import { COUNTRIES, MIN_BIRTH_YEAR, PROVINCES } from '@/lib/demographicOptions'
 
 // --- Auth ---
 
@@ -214,24 +212,6 @@ export const updateSponsorSchema = z.object({
   removeLogo: z.boolean().optional(),
 })
 
-export const updateDemographicsSchema = z
-  .object({
-    consent: z.literal(true, { error: 'Persetujuan wajib dicentang' }),
-    gender: z.nativeEnum(Gender, { error: 'Gender tidak valid' }).nullable(),
-    birthYear: z
-      .number()
-      .int()
-      .min(MIN_BIRTH_YEAR, 'Tahun lahir tidak valid')
-      .refine((y) => y <= new Date().getFullYear() - 5, 'Tahun lahir tidak valid')
-      .nullable(),
-    country: z
-      .string()
-      .refine((c) => Object.hasOwn(COUNTRIES, c), 'Negara tidak valid')
-      .nullable(),
-    province: z.enum(PROVINCES, { error: 'Provinsi tidak valid' }).nullable(),
-  })
-  .transform((v) => ({ ...v, province: v.country === 'ID' ? v.province : null }))
-
 // --- Asesmen / Ujian ---
 
 const assessmentWindowRefine = <T extends { windowStart: Date; windowEnd: Date }>(
@@ -299,6 +279,29 @@ export const assignAssessmentQuestionsSchema = z.object({
 export const submitAnswerSchema = z.object({
   answer: z.string().min(1, 'Jawaban tidak boleh kosong').max(500, 'Jawaban maksimal 500 karakter'),
   timeSpent: z.number().positive().max(600).optional(),
+})
+
+// Simpan otomatis jawaban ujian. Berbeda dari submitAnswerSchema (kuis): string
+// kosong diizinkan dan berarti "hapus jawaban" (siswa mengosongkan isian singkat).
+export const saveAssessmentAnswerSchema = z.object({
+  answer: z.string().max(500, 'Jawaban maksimal 500 karakter'),
+})
+
+export const MAX_GRADES_PER_REQUEST = 200
+
+export const gradeShortAnswerSchema = z.object({
+  grades: z
+    .array(
+      z.object({
+        attemptId: z.string().min(1),
+        pointsAwarded: z.number().int().min(0, 'Poin tidak boleh negatif'),
+      })
+    )
+    .min(1, 'Pilih minimal 1 jawaban untuk dinilai')
+    .max(MAX_GRADES_PER_REQUEST, `Maksimal ${MAX_GRADES_PER_REQUEST} jawaban per permintaan`)
+    .refine((grades) => new Set(grades.map((g) => g.attemptId)).size === grades.length, {
+      message: 'Satu attempt hanya boleh dinilai sekali per permintaan',
+    }),
 })
 
 export const reportCheatEventsSchema = z.object({
@@ -384,5 +387,7 @@ export type CreateAssessmentInput = z.infer<typeof createAssessmentSchema>
 export type UpdateAssessmentInput = z.infer<typeof updateAssessmentSchema>
 export type AssignAssessmentKelasInput = z.infer<typeof assignAssessmentKelasSchema>
 export type AssignAssessmentQuestionsInput = z.infer<typeof assignAssessmentQuestionsSchema>
+export type SaveAssessmentAnswerInput = z.infer<typeof saveAssessmentAnswerSchema>
 export type SubmitAnswerInput = z.infer<typeof submitAnswerSchema>
+export type GradeShortAnswerInput = z.infer<typeof gradeShortAnswerSchema>
 export type ReportCheatEventsInput = z.infer<typeof reportCheatEventsSchema>

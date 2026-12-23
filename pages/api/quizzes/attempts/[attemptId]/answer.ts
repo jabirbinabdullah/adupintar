@@ -6,6 +6,7 @@ import { rateLimit } from '@/lib/rateLimit'
 import { submitAnswerSchema } from '@/lib/schemas'
 import { resolveCorrectAnswerText, validateTimeSpent } from '@/lib/quizEngine'
 import { getAttemptQuestions } from '@/lib/quizAttempt'
+import { isHeldByLiveSession, QUESTION_HELD_MESSAGE } from '@/lib/liveQuestions'
 import { finishQuizAttemptForUser } from '@/lib/quizCompletion'
 import { awardXp } from '@/lib/xp'
 import { onDuelAttemptFinished } from '@/lib/duel'
@@ -44,6 +45,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(404).json({ error: 'Soal tidak ditemukan dalam attempt ini' })
   if (existingAnswer.answer !== null) {
     return res.status(409).json({ error: 'Soal ini sudah dijawab' })
+  }
+
+  // Balasan endpoint ini memuat kunci jawaban. Ditolak sebelum ada yang dicatat,
+  // jadi soal yang sama bisa dijawab lagi setelah sesi live selesai.
+  if (await isHeldByLiveSession([current.id])) {
+    return res.status(423).json({ error: QUESTION_HELD_MESSAGE })
   }
 
   const question = await prisma.question.findUniqueOrThrow({ where: { id: current.id } })

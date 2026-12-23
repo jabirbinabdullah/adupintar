@@ -7,7 +7,6 @@ import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
 import CreateTeamForm from './CreateTeamForm'
 import AvatarUpload from './AvatarUpload'
-import DemographicsForm from './DemographicsForm'
 import XpBar from '@/components/gamification/XpBar'
 import StreakIndicator from '@/components/gamification/StreakIndicator'
 import StreakWagerForm from '@/components/gamification/StreakWagerForm'
@@ -64,9 +63,6 @@ export default async function ProfilePage() {
         quizResults: {
           orderBy: { playedAt: 'desc' },
           take: 10,
-        },
-        demographics: {
-          select: { gender: true, birthYear: true, country: true, province: true },
         },
         xp: true,
         streak: true,
@@ -380,14 +376,6 @@ export default async function ProfilePage() {
             {user.ledTeam ? 'Kelola Kompetisi Tim' : 'Lihat Kompetisi Tim'}
           </Link>
         )}
-      </div>
-
-      {/* Profil demografis opsional */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 mb-6">
-        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
-          Data Statistik (Opsional)
-        </h2>
-        <DemographicsForm initial={user.demographics} />
       </div>
 
       {/* Statistik Tim */}

@@ -40,13 +40,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (missing.length > 0) {
     return res.status(400).json({ error: 'Ada soal yang tidak ditemukan atau sudah diarsipkan' })
   }
-  const shortAnswer = found.filter((q) => q.type === 'SHORT_ANSWER')
-  if (shortAnswer.length > 0) {
-    return res.status(400).json({
-      error: 'Soal tipe isian singkat belum didukung untuk ujian (butuh penilaian manual)',
-    })
-  }
-
   const assessmentQuestions = await prisma.$transaction(async (tx) => {
     await tx.assessmentQuestion.deleteMany({ where: { assessmentId: id } })
     await tx.assessmentQuestion.createMany({

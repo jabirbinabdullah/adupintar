@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { submitAnswerSchema } from '@/lib/schemas'
+import { saveAssessmentAnswerSchema } from '@/lib/schemas'
 import { loadAttemptEnforceExpiry } from '@/lib/assessment'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -16,7 +16,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method !== 'PATCH') return res.status(405).json({ error: 'Method not allowed' })
 
-  const parsed = submitAnswerSchema.safeParse(req.body)
+  const parsed = saveAssessmentAnswerSchema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message })
 
   const attempt = await loadAttemptEnforceExpiry(attemptId)
@@ -29,7 +29,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const answer = await prisma.assessmentAnswer.update({
       where: { attemptId_questionId: { attemptId, questionId } },
-      data: { answer: parsed.data.answer, answeredAt: new Date() },
+      // Jawaban kosong/spasi saja = siswa menghapus jawabannya → null (belum dijawab).
+      // Jawaban berisi tidak diubah (opsi pilihan ganda dicocokkan persis sebagai teks).
+      data: {
+        answer: parsed.data.answer.trim() === '' ? null : parsed.data.answer,
+        answeredAt: new Date(),
+      },
     })
     return res.status(200).json({ data: answer })
   } catch {

@@ -30,6 +30,7 @@ import prisma from '@/lib/prisma'
 import { rateLimit } from '@/lib/rateLimit'
 import { createNotifications } from '@/lib/notifications'
 import { createOrResumeAttempt } from '@/lib/quizAttempt'
+import { QuestionHeldError } from '@/lib/liveQuestions'
 import duelsHandler from '@/pages/api/duels/index'
 import acceptHandler from '@/pages/api/duels/[duelId]/accept'
 import declineHandler from '@/pages/api/duels/[duelId]/decline'
@@ -258,5 +259,25 @@ describe('POST /api/duels/[duelId]/play', () => {
     const { req, res } = makeReqRes('POST', { duelId: 'duel-1' })
     await playHandler(req, res)
     expect(res.status).toHaveBeenCalledWith(409)
+  })
+})
+
+describe('POST /api/duels/[duelId]/play selagi soal dipakai sesi live', () => {
+  it('membalas 423 dengan pesan, bukan error server', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: SESSION_USER } as never)
+    vi.mocked(prisma.duel.findUnique).mockResolvedValue({
+      id: 'duel-1',
+      quizId: 'quiz-1',
+      challengerId: 'challenger-1',
+      opponentId: 'opponent-1',
+      status: 'ACTIVE',
+    } as never)
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([])
+    vi.mocked(createOrResumeAttempt).mockRejectedValue(new QuestionHeldError())
+    const { req, res } = makeReqRes('POST', { duelId: 'duel-1' })
+
+    await playHandler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(423)
   })
 })
