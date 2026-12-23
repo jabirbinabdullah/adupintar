@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import useSocket from '@/hooks/useSocket'
 import Leaderboard from '@/components/Leaderboard'
+import QuestionImage from '@/components/QuestionImage'
 import { Trophy } from '@/components/icons'
 
 type Player = { id: string; name: string }
@@ -12,6 +13,7 @@ type GameState = 'lobby' | 'in_progress' | 'finished'
 type ClientQuestion = {
   content: string
   options: string[]
+  imageUrl?: string | null
   index?: number
   total?: number
   timeLimit?: number
@@ -195,6 +197,7 @@ export default function SpectatePage() {
                   </span>
                 )}
               </div>
+              <QuestionImage url={currentQuestion.imageUrl} />
               <div className="grid grid-cols-2 gap-3">
                 {currentQuestion.options.map((opt, i) => {
                   const isCorrect = revealedAnswer && revealedAnswer.correctAnswer === String(i)
