@@ -69,7 +69,7 @@ describe('GET /api/admin/assessments/[id]/export', () => {
           startedAt: new Date('2026-08-02T08:05:00.000Z'),
           submittedAt: new Date('2026-08-02T08:45:00.000Z'),
           user: { name: 'Budi', email: 'budi@x.com', kelas: { name: '12-IPS-1', nickname: null } },
-          _count: { cheatEvents: 0 },
+          _count: { cheatEvents: 0, answers: 0 },
         },
       ],
     } as never)

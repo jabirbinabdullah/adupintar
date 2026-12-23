@@ -172,6 +172,7 @@ enum NotificationType {
   DUEL_FINISHED
   LEAGUE_RESULT
   WEEKLY_AI_SUMMARY
+  ASSESSMENT_SCORE_UPDATED
 }
 
 model Notification {

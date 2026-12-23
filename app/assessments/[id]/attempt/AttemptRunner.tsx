@@ -17,6 +17,8 @@ type AttemptState = {
   status: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED'
   expiresAt: string
   score: number | null
+  maxScore: number
+  needsManualGrading: boolean
 }
 
 export default function AttemptRunner({
@@ -77,7 +79,15 @@ export default function AttemptRunner({
     setSubmitting(false)
     if (res.ok) {
       setAttempt((prev) =>
-        prev ? { ...prev, status: data.data.status, score: data.data.score } : prev
+        prev
+          ? {
+              ...prev,
+              status: data.data.status,
+              score: data.data.score,
+              maxScore: data.data.maxScore,
+              needsManualGrading: data.data.needsManualGrading,
+            }
+          : prev
       )
     }
   }, [attemptId])
@@ -157,9 +167,17 @@ export default function AttemptRunner({
         <p className="text-lg font-semibold text-gray-900 mb-1">
           {attempt.status === 'AUTO_SUBMITTED' ? 'Waktu Habis' : 'Ujian Selesai'}
         </p>
-        <p className="text-3xl font-bold text-brand-600 mb-4">
-          {attempt.score ?? '-'} / {questions.length}
+        <p
+          className={`text-3xl font-bold text-brand-600 ${attempt.needsManualGrading ? 'mb-1' : 'mb-4'}`}
+        >
+          {attempt.score ?? '-'} / {attempt.maxScore}
         </p>
+        {attempt.needsManualGrading && (
+          <p className="text-sm text-amber-600 mb-4">
+            Skor sementara — ada jawaban isian singkat yang masih menunggu dinilai guru. Skor akan
+            diperbarui dan kamu akan dinotifikasi.
+          </p>
+        )}
         <button
           onClick={() => router.push(`/assessments/${assessmentId}`)}
           className="text-sm text-brand-600 hover:underline"
@@ -217,30 +235,49 @@ export default function AttemptRunner({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={question.imageUrl} alt="" className="max-w-full rounded-lg mb-4" />
           )}
-          <div className="space-y-2">
-            {(question.options ?? []).map((opt) => (
-              <label
-                key={opt}
-                className={`flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer select-none ${
-                  answers[question.id] === opt
-                    ? 'border-brand-500 bg-brand-50'
-                    : 'border-gray-200 hover:bg-gray-50'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name={question.id}
-                  checked={answers[question.id] === opt}
-                  onChange={() => selectAnswer(question.id, opt)}
-                  className="w-4 h-4 text-brand-600"
-                />
-                <span className="text-sm text-gray-800">{opt}</span>
-                {savingQuestionId === question.id && (
-                  <span className="text-xs text-gray-400 ml-auto">Menyimpan…</span>
-                )}
-              </label>
-            ))}
-          </div>
+          {question.type === 'SHORT_ANSWER' ? (
+            <div className="space-y-1.5">
+              <input
+                key={question.id}
+                type="text"
+                defaultValue={answers[question.id] ?? ''}
+                onBlur={(e) => {
+                  if (e.target.value.trim()) selectAnswer(question.id, e.target.value.trim())
+                }}
+                placeholder="Ketik jawabanmu"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+              <p className="text-xs text-gray-400">
+                Jawaban ini akan dinilai manual oleh guru setelah ujian selesai.
+                {savingQuestionId === question.id && ' Menyimpan…'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {(question.options ?? []).map((opt) => (
+                <label
+                  key={opt}
+                  className={`flex items-center gap-3 border rounded-lg px-4 py-3 cursor-pointer select-none ${
+                    answers[question.id] === opt
+                      ? 'border-brand-500 bg-brand-50'
+                      : 'border-gray-200 hover:bg-gray-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={question.id}
+                    checked={answers[question.id] === opt}
+                    onChange={() => selectAnswer(question.id, opt)}
+                    className="w-4 h-4 text-brand-600"
+                  />
+                  <span className="text-sm text-gray-800">{opt}</span>
+                  {savingQuestionId === question.id && (
+                    <span className="text-xs text-gray-400 ml-auto">Menyimpan…</span>
+                  )}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

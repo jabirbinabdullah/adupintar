@@ -5,7 +5,7 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
-import { loadAttemptEnforceExpiry } from '@/lib/assessment'
+import { computeAssessmentMaxScore, loadAttemptEnforceExpiry } from '@/lib/assessment'
 
 const STATUS_LABEL: Record<string, string> = {
   IN_PROGRESS: 'Sedang Mengerjakan',
@@ -25,6 +25,10 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
   })
   if (!assessment) notFound()
 
+  const pendingGradingCount = await prisma.assessmentAnswer.count({
+    where: { attempt: { assessmentId: id }, answer: { not: null }, isCorrect: null },
+  })
+
   // Lazy sweep — finalisasi attempt yang expiresAt-nya sudah lewat tapi belum
   // tersentuh request lain (lihat lib/assessment.ts).
   const stale = await prisma.assessmentAttempt.findMany({
@@ -40,11 +44,16 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
       user: {
         select: { name: true, email: true, kelas: { select: { name: true, nickname: true } } },
       },
-      _count: { select: { cheatEvents: true } },
+      _count: {
+        select: {
+          cheatEvents: true,
+          answers: { where: { answer: { not: null }, isCorrect: null } },
+        },
+      },
     },
   })
 
-  const maxScore = assessment._count.questions
+  const maxScore = await computeAssessmentMaxScore(id)
 
   return (
     <NavbarWrapper wide>
@@ -69,6 +78,18 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
           ⬇ Export Excel
         </a>
       </div>
+
+      {pendingGradingCount > 0 && (
+        <Link
+          href={`/admin/assessments/${id}/grading`}
+          className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 hover:bg-amber-100"
+        >
+          <p className="text-sm text-amber-800">
+            {pendingGradingCount} jawaban Isian Singkat menunggu dinilai manual.
+          </p>
+          <span className="text-xs font-semibold text-amber-800">Nilai sekarang →</span>
+        </Link>
+      )}
 
       {attempts.length === 0 ? (
         <div className="bg-white border border-gray-200 rounded-xl p-10 text-center text-gray-400">
@@ -104,6 +125,14 @@ export default async function AssessmentRekapPage({ params }: { params: Promise<
                   <td className="px-4 py-2.5 text-gray-800 font-medium">
                     {a.score ?? '-'}
                     {a.score !== null && <span className="text-gray-400"> / {maxScore}</span>}
+                    {a._count.answers > 0 && (
+                      <StatusBadge
+                        status="GRADING_PENDING"
+                        label={`${a._count.answers} menunggu dinilai`}
+                        variant="tag"
+                        className="block w-fit mt-0.5 font-normal"
+                      />
+                    )}
                   </td>
                   <td className="px-4 py-2.5">
                     {a._count.cheatEvents > 0 ? (

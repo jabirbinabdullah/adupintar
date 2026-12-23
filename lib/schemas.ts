@@ -201,6 +201,17 @@ export const submitAnswerSchema = z.object({
   timeSpent: z.number().positive().max(600).optional(),
 })
 
+export const gradeShortAnswerSchema = z.object({
+  grades: z
+    .array(
+      z.object({
+        attemptId: z.string().min(1),
+        pointsAwarded: z.number().int().min(0, 'Poin tidak boleh negatif'),
+      })
+    )
+    .min(1, 'Pilih minimal 1 jawaban untuk dinilai'),
+})
+
 export const reportCheatEventsSchema = z.object({
   events: z
     .array(
@@ -285,4 +296,5 @@ export type UpdateAssessmentInput = z.infer<typeof updateAssessmentSchema>
 export type AssignAssessmentKelasInput = z.infer<typeof assignAssessmentKelasSchema>
 export type AssignAssessmentQuestionsInput = z.infer<typeof assignAssessmentQuestionsSchema>
 export type SubmitAnswerInput = z.infer<typeof submitAnswerSchema>
+export type GradeShortAnswerInput = z.infer<typeof gradeShortAnswerSchema>
 export type ReportCheatEventsInput = z.infer<typeof reportCheatEventsSchema>

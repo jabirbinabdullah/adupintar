@@ -409,7 +409,49 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 **Ditunda dari Milestone 1 (keputusan sadar, bukan gap):**
 
 - [ ] Ekspor PDF rekap nilai — belum ada library PDF sama sekali di codebase ini; ditunda sampai ada keputusan pilihan library
-- [ ] Grading soal tipe Isian Singkat (`SHORT_ANSWER`) — butuh alur grading manual guru yang belum dirancang; untuk sekarang picker soal ujian dibatasi ke Pilihan Ganda & Benar/Salah saja
+- [x] ~~Grading soal tipe Isian Singkat (`SHORT_ANSWER`)~~ — selesai, lihat "Susulan Milestone 1" di bawah (23 Des 2026)
+
+#### Susulan Milestone 1 — Grading Isian Singkat (`SHORT_ANSWER`)
+
+Item yang sengaja ditunda di atas, dikerjakan setelah 4 keputusan produk diambil:
+
+1. **Partial credit** — guru input poin 0..maksimal per jawaban (bukan cuma benar/salah biner).
+2. **Timing skor** — siswa langsung lihat skor sementara (sum soal yang auto-graded) begitu submit;
+   begitu guru menilai, skor attempt diperbarui dan siswa dinotifikasi (`ASSESSMENT_SCORE_UPDATED`,
+   enum `NotificationType` baru).
+3. **Scope** — cuma mode Async (M1) yang dibuka untuk `SHORT_ANSWER`; mode Live (M2 Slice B) sengaja
+   dibiarkan MC/Benar-Salah saja (picker soal live sudah structurally cuma cast ke dua tipe itu, jadi
+   nol perubahan di sana).
+4. **UI grading** — per-soal, lintas semua siswa (guru buka satu soal, lihat & nilai jawaban semua
+   siswa sekaligus) — bukan per-siswa lintas semua soal.
+
+Implementasi:
+
+- [x] `AssessmentAnswer.isCorrect`/`pointsAwarded` (sudah nullable sejak M1) dipakai apa adanya
+      sebagai penanda "menunggu dinilai" — `gradeAndFinalizeAttempt` sekarang melewati (skip) jawaban
+      `SHORT_ANSWER` yang tidak kosong alih-alih exact-text match; skor yang dikembalikan jadi skor
+      sementara (cuma dari soal yang ter-auto-grade)
+- [x] Hapus blokir server-side soal `SHORT_ANSWER` di picker ujian (`questions.ts`) + lebarkan filter
+      bank soal (`edit/page.tsx`) + label "Isian" di `AssessmentEditor.tsx`
+- [x] Input teks jawaban siswa di `AttemptRunner.tsx` (sebelumnya cuma render radio, tidak ada jalur
+      render sama sekali untuk `SHORT_ANSWER` — gap konkret, bukan cuma pembatasan tipe) + indikator
+      "skor sementara, menunggu dinilai" di layar selesai
+- [x] UI guru baru `/admin/assessments/[id]/grading` (daftar soal Isian Singkat + jumlah menunggu) →
+      `/admin/assessments/[id]/grading/[questionId]` (tabel semua jawaban siswa untuk satu soal,
+      input poin per baris, simpan batch) — endpoint baru
+      `PATCH /api/admin/assessments/[id]/questions/[questionId]/grade`
+      (`lib/assessment.ts#gradeShortAnswerBatch`) yang transaksional per-batch: validasi poin
+      0..maksimal, update `pointsAwarded`/`isCorrect` tiap jawaban, hitung ulang `AssessmentAttempt.score`,
+      lalu caller kirim notifikasi ke siswa yang terdampak
+- [x] `maxScore` sekarang dihitung dari jumlah poin sebenarnya tiap soal (`computeAssessmentMaxScore`)
+      alih-alih `assessment._count.questions` — simplifikasi lama yang cuma benar kalau semua soal
+      1 poin, makin kelihatan salah begitu ada partial credit; dipakai di `AttemptRunner.tsx`, rekap
+      admin, dan ekspor Excel (kolom baru "Penilaian": Lengkap/Menunggu)
+- [x] Test baru: `tests/api/assessmentGrading.test.ts` (endpoint + `gradeShortAnswerBatch`), update
+      `tests/api/assessmentAttempt.test.ts` (kasus submit dengan `SHORT_ANSWER` pending) dan
+      `tests/api/assessments.test.ts` (picker sekarang menerima `SHORT_ANSWER`, bukan menolak)
+
+**Status:** ✅ Selesai (23 Des 2026).
 
 #### Milestone 2 — Ujian Live
 

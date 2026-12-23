@@ -36,7 +36,7 @@ export default async function EditAssessmentPage({ params }: { params: Promise<{
   const bankQuestions = await prisma.question.findMany({
     where: {
       archived: false,
-      type: { in: ['MULTIPLE_CHOICE', 'TRUE_FALSE'] },
+      type: { in: ['MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER'] },
       id: { notIn: inAssessmentIds.length > 0 ? inAssessmentIds : undefined },
     },
     include: { category: true },

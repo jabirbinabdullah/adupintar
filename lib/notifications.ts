@@ -15,6 +15,7 @@ const NOTIFICATION_TITLES: Record<NotificationType, string> = {
   DUEL_FINISHED: 'Duel Selesai',
   LEAGUE_RESULT: 'Hasil Liga Mingguan',
   WEEKLY_AI_SUMMARY: 'Ringkasan Performa Mingguan',
+  ASSESSMENT_SCORE_UPDATED: 'Skor Ujian Diperbarui',
 }
 
 export async function createNotifications(

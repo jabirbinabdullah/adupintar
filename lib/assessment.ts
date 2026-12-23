@@ -57,6 +57,12 @@ export function buildAttemptQuestionsForClient(
 // Nilai & finalisasi satu attempt — dipakai baik oleh submit eksplisit siswa
 // maupun oleh auto-submit ketika waktu habis. Jawaban dibandingkan sebagai teks
 // opsi (bukan index), jadi tidak perlu remap index saat opsi diacak untuk tampilan.
+//
+// Soal SHORT_ANSWER sengaja TIDAK di-auto-grade di sini (butuh penilaian manual
+// guru, lihat gradeShortAnswerBatch) — isCorrect/pointsAwarded dibiarkan null
+// sebagai penanda "menunggu dinilai" selama jawabannya tidak kosong. Skor yang
+// dikembalikan jadi skor sementara (cuma dari soal yang auto-graded); begitu
+// guru menilai, attempt.score diperbarui lagi oleh gradeShortAnswerBatch.
 export async function gradeAndFinalizeAttempt(
   tx: Tx,
   attemptId: string,
@@ -79,6 +85,8 @@ export async function gradeAndFinalizeAttempt(
       })
       continue
     }
+    if (a.question.type === 'SHORT_ANSWER') continue // menunggu penilaian manual
+
     const correctText = resolveCorrectAnswerText(a.question)
     const isCorrect = a.answer === correctText
     const maxPoints = pointsOverride.get(a.questionId) ?? a.question.points
@@ -96,6 +104,102 @@ export async function gradeAndFinalizeAttempt(
   })
 
   return score
+}
+
+// Attempt masih punya jawaban Isian Singkat yang sudah disubmit siswa tapi
+// belum dinilai guru? isCorrect cuma null untuk kasus itu — jawaban kosong
+// langsung diset isCorrect:false di gradeAndFinalizeAttempt di atas, jadi tidak
+// perlu join ke Question.type di sini.
+export async function attemptNeedsManualGrading(attemptId: string): Promise<boolean> {
+  const count = await prisma.assessmentAnswer.count({
+    where: { attemptId, answer: { not: null }, isCorrect: null },
+  })
+  return count > 0
+}
+
+// Skor maksimum sebenarnya (jumlah poin semua soal, pakai override per-soal
+// kalau ada) — dipakai alih-alih assessment._count.questions yang cuma benar
+// kalau semua soal 1 poin.
+export async function computeAssessmentMaxScore(assessmentId: string): Promise<number> {
+  const questions = await prisma.assessmentQuestion.findMany({
+    where: { assessmentId },
+    include: { question: { select: { points: true } } },
+  })
+  return questions.reduce((sum, aq) => sum + (aq.points ?? aq.question.points), 0)
+}
+
+export interface ShortAnswerGrade {
+  attemptId: string
+  pointsAwarded: number
+}
+
+// Nilai manual satu soal Isian Singkat untuk banyak attempt sekaligus (dipanggil
+// guru dari UI grading per-soal, lintas semua siswa). Jawaban yang tidak
+// ditemukan atau belum dijawab (answer null, sudah 0 otomatis) dilewati.
+// Mengembalikan userId siswa yang attempt-nya ikut dinilai, untuk dikirimi
+// notifikasi "skor diperbarui" oleh caller.
+export async function gradeShortAnswerBatch(
+  assessmentId: string,
+  questionId: string,
+  grades: ShortAnswerGrade[]
+): Promise<string[]> {
+  const [question, assessmentQuestion] = await Promise.all([
+    prisma.question.findUniqueOrThrow({
+      where: { id: questionId },
+      select: { type: true, points: true },
+    }),
+    prisma.assessmentQuestion.findUnique({
+      where: { assessmentId_questionId: { assessmentId, questionId } },
+      select: { points: true },
+    }),
+  ])
+  if (question.type !== 'SHORT_ANSWER') {
+    throw new Error('Soal ini bukan tipe isian singkat')
+  }
+  if (!assessmentQuestion) {
+    throw new Error('Soal tidak termasuk dalam ujian ini')
+  }
+  const maxPoints = assessmentQuestion.points ?? question.points
+  const invalid = grades.find((g) => g.pointsAwarded < 0 || g.pointsAwarded > maxPoints)
+  if (invalid) {
+    throw new Error(`Poin harus antara 0 dan ${maxPoints}`)
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const attemptIds = grades.map((g) => g.attemptId)
+    const answers = await tx.assessmentAnswer.findMany({
+      where: { attemptId: { in: attemptIds }, questionId },
+    })
+    const answerByAttempt = new Map(answers.map((a) => [a.attemptId, a]))
+
+    const touchedAttemptIds: string[] = []
+    for (const g of grades) {
+      const answer = answerByAttempt.get(g.attemptId)
+      if (!answer || answer.answer === null) continue // tidak dijawab, sudah 0
+
+      await tx.assessmentAnswer.update({
+        where: { id: answer.id },
+        data: { isCorrect: g.pointsAwarded === maxPoints, pointsAwarded: g.pointsAwarded },
+      })
+      touchedAttemptIds.push(g.attemptId)
+    }
+
+    const userIds: string[] = []
+    for (const attemptId of touchedAttemptIds) {
+      const allAnswers = await tx.assessmentAnswer.findMany({
+        where: { attemptId },
+        select: { pointsAwarded: true },
+      })
+      const score = allAnswers.reduce((sum, a) => sum + (a.pointsAwarded ?? 0), 0)
+      const updated = await tx.assessmentAttempt.update({
+        where: { id: attemptId },
+        data: { score },
+        select: { userId: true },
+      })
+      userIds.push(updated.userId)
+    }
+    return userIds
+  })
 }
 
 // Muat attempt, dan kalau statusnya masih IN_PROGRESS tapi expiresAt sudah

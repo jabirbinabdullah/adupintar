@@ -62,6 +62,12 @@ export const STATUS_TONE: Record<string, BadgeTone> = {
   REBUTAN: 'orange',
   LEMPARAN: 'purple',
   CHALLENGE: 'orange',
+
+  // Status penilaian manual (SHORT_ANSWER) — bukan enum Prisma, label turunan di UI
+  GRADING_PENDING: 'warning',
+  GRADING_PARTIAL: 'warning',
+  GRADING_CORRECT: 'success',
+  GRADING_WRONG: 'danger',
 }
 
 export function toneForStatus(status: string): BadgeTone {

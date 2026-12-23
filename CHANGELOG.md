@@ -7,6 +7,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
+### Ditambahkan
+
+- **Sekolah Fase 2 Milestone 1 (susulan) — Grading Isian Singkat (`SHORT_ANSWER`)**: item yang sengaja ditunda saat Milestone 1 (lihat `ROADMAP.md`) sekarang selesai. Picker soal ujian tidak lagi menolak tipe `SHORT_ANSWER`; `AttemptRunner.tsx` sekarang punya input teks untuk tipe ini (sebelumnya tidak ada jalur render sama sekali, bukan cuma dibatasi). Jawaban `SHORT_ANSWER` sengaja tidak di-auto-grade (`gradeAndFinalizeAttempt` membiarkan `isCorrect`/`pointsAwarded` `null` — reuse field yang memang sudah nullable sejak M1) sehingga siswa langsung lihat skor sementara dari soal yang auto-graded, lalu diupdate + dinotifikasi (`ASSESSMENT_SCORE_UPDATED`, enum `NotificationType` baru) begitu guru menilai manual lewat UI baru `/admin/assessments/[id]/grading` (daftar soal isian + jumlah menunggu) → `/admin/assessments/[id]/grading/[questionId]` (nilai per-soal, lintas semua siswa sekaligus, partial credit 0..poin maksimal) lewat endpoint baru `PATCH /api/admin/assessments/[id]/questions/[questionId]/grade` (`lib/assessment.ts#gradeShortAnswerBatch`, transaksional). Mode Live (M2 Slice B) sengaja tidak disentuh — tetap MC/Benar-Salah saja. `maxScore` kini dihitung dari jumlah poin sebenarnya (`computeAssessmentMaxScore`), menggantikan simplifikasi lama `assessment._count.questions` yang cuma benar kalau semua soal 1 poin (dipakai juga di rekap admin & ekspor Excel, kolom baru "Penilaian"). Test baru: `tests/api/assessmentGrading.test.ts`.
+
 ---
 
 ## [1.3.0] — 2026-12-12
