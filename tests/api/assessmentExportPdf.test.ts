@@ -27,13 +27,12 @@ function pdfPages(pdf: Buffer): string[][] {
   const raw = pdf.toString('latin1')
   const decoder = new TextDecoder('windows-1252')
   const pages: string[][] = []
-  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    let content: string
-    try {
-      content = inflateSync(Buffer.from(match[1], 'latin1')).toString('latin1')
-    } catch {
-      continue
-    }
+  // Potong stream persis sepanjang /Length: data terkompresi bisa berakhir
+  // dengan byte 0x0D/0x0A, jadi tidak boleh dicari lewat pembatas "endstream".
+  for (const match of raw.matchAll(/<<([^<>]*\/FlateDecode[^<>]*)>>\nstream\n/g)) {
+    const start = match.index + match[0].length
+    const length = Number(/\/Length (\d+)/.exec(match[1])?.[1])
+    const content = inflateSync(pdf.subarray(start, start + length)).toString('latin1')
     if (!content.includes(' TJ')) continue
     pages.push(
       [...content.matchAll(/\[([^\]]*)\] TJ/g)].map((tj) =>
