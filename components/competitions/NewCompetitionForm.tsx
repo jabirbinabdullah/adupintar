@@ -20,7 +20,15 @@ type KelasOption = {
   _count: { students: number }
 }
 
-export default function NewCompetitionForm() {
+type Props = {
+  /** Diisi saat ketua tim membuat kompetisi timnya: daftar paket kuis publik.
+   *  Kosong = form admin, yang memuat semua paket & kelas dari API admin. */
+  teamQuizzes?: QuizOption[]
+}
+
+export default function NewCompetitionForm({ teamQuizzes }: Props) {
+  const asTeam = teamQuizzes !== undefined
+  const backHref = asTeam ? '/team' : '/admin/competitions'
   const router = useRouter()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -35,15 +43,15 @@ export default function NewCompetitionForm() {
   // Muat daftar paket kuis hanya saat tipe QUIZ dipilih — SWR cache key kondisional,
   // jadi kalau form ini dibuka lagi dalam sesi yang sama, daftarnya sudah di-cache.
   const { data: quizData } = useSWR<{ data?: QuizOption[] }>(
-    type === 'QUIZ' ? '/api/admin/quizzes' : null,
+    type === 'QUIZ' && !asTeam ? '/api/admin/quizzes' : null,
     fetcher
   )
-  const quizOptions = quizData?.data ?? []
+  const quizOptions = teamQuizzes ?? quizData?.data ?? []
 
   // Muat daftar kelas hanya saat tipe TEAM dipilih — dipakai untuk membuat
   // tim otomatis dari roster kelas (mis. class meeting antar kelas).
   const { data: kelasData } = useSWR<{ data?: KelasOption[] }>(
-    type === 'TEAM' ? '/api/admin/kelas' : null,
+    type === 'TEAM' && !asTeam ? '/api/admin/kelas' : null,
     fetcher
   )
   const kelasOptions = kelasData?.data ?? []
@@ -88,6 +96,7 @@ export default function NewCompetitionForm() {
       description: description || undefined,
       type,
       format,
+      asTeam,
     }
     if (type === 'QUIZ') {
       body.quizId = quizId
@@ -150,14 +159,14 @@ export default function NewCompetitionForm() {
     }
 
     setLoading(false)
-    router.push('/admin/competitions')
+    router.push(asTeam ? `/team/competitions/${competition.id}` : backHref)
     router.refresh()
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <Link href="/admin/competitions" className="text-sm text-gray-400 hover:text-gray-600">
+        <Link href={backHref} className="text-sm text-gray-400 hover:text-gray-600">
           ← Kembali
         </Link>
       </div>
@@ -280,7 +289,7 @@ export default function NewCompetitionForm() {
       </div>
 
       {/* ─── Field khusus TEAM ───────────────────────────────────────── */}
-      {type === 'TEAM' && (
+      {type === 'TEAM' && !asTeam && (
         <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
           <label className={labelClass}>
             Buat tim dari kelas{' '}

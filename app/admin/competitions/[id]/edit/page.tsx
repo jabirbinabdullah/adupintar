@@ -3,7 +3,7 @@ import { redirect, notFound } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
-import EditCompetitionForm from './EditCompetitionForm'
+import EditCompetitionForm from '@/components/competitions/EditCompetitionForm'
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -25,7 +25,7 @@ export default async function EditCompetitionPage(props: Props) {
           <p className="text-sm text-gray-500 mt-0.5">{competition.name}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-xl p-6">
-          <EditCompetitionForm competition={competition} />
+          <EditCompetitionForm competition={competition} backHref="/admin/competitions" />
         </div>
       </div>
     </NavbarWrapper>

@@ -17,12 +17,15 @@ Setiap endpoint wajib menjaga transisi status ini — jangan izinkan aksi di lua
 
 ## Tipe Akses
 
-| Endpoint                            | Siapa yang boleh                  |
-| ----------------------------------- | --------------------------------- |
-| `start`, `finish`, `delete`, `edit` | ADMIN saja                        |
-| `invite`                            | ADMIN **atau** peserta terdaftar  |
-| `register`                          | User login manapun (cek duplikat) |
-| `standings`, `chat`                 | Publik / user login               |
+| Endpoint                                                                                | Siapa yang boleh                                                                              |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `start`, `finish`, `delete`, `edit`, `poster`, `matches/[matchId]`, `export`, `sponsor` | ADMIN **atau** ketua tim penyelenggara (`canManageCompetition` di `lib/competitionAccess.ts`) |
+| `broadcast`, `init-quiz`, moderasi chat                                                 | ADMIN saja                                                                                    |
+| `invite`                                                                                | ADMIN, ketua tim penyelenggara, **atau** peserta terdaftar                                    |
+| `register`                                                                              | User login manapun (cek duplikat)                                                             |
+| `standings`, `chat`                                                                     | Publik / user login                                                                           |
+
+Untuk data peserta yang sampai ke browser, pakai `publicParticipantInclude` / `publicMatchInclude` dari `lib/publicParticipant.ts`.
 
 ---
 

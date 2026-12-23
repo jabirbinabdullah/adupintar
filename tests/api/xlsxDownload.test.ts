@@ -7,6 +7,13 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({
   default: {
     competition: { findUnique: vi.fn() },
+    questionAnswer: { findMany: vi.fn().mockResolvedValue([]) },
+    question: { findMany: vi.fn().mockResolvedValue([]) },
+    userDemographics: { findMany: vi.fn().mockResolvedValue([]) },
+    demographicsSnapshot: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({ tables: [] }),
+    },
   },
 }))
 
@@ -31,6 +38,9 @@ const readSent = (res: NextApiResponse) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(prisma.questionAnswer.findMany).mockResolvedValue([])
+  vi.mocked(prisma.question.findMany).mockResolvedValue([])
+  vi.mocked(prisma.userDemographics.findMany).mockResolvedValue([])
   vi.mocked(getServerSession).mockResolvedValue({ user: { id: 'a1', role: 'ADMIN' } } as never)
 })
 
@@ -55,7 +65,11 @@ describe('unduhan xlsx', () => {
       createdAt: new Date('2026-08-02T08:00:00.000Z'),
       updatedAt: new Date('2026-08-02T10:00:00.000Z'),
       registrations: [
-        { user: { name: 'Budi', email: 'budi@x.com' }, team: null, createdAt: new Date() },
+        {
+          user: { id: 'u1', name: 'Budi', email: 'budi@x.com' },
+          team: null,
+          createdAt: new Date(),
+        },
       ],
       matches: [],
       standings: [],
@@ -66,7 +80,14 @@ describe('unduhan xlsx', () => {
 
     expect(res.status).toHaveBeenCalledWith(200)
     const wb = readSent(res)
-    expect(wb.SheetNames).toEqual(['Info Kompetisi', 'Peserta', 'Hasil Match'])
+    expect(wb.SheetNames).toEqual([
+      'Info Kompetisi',
+      'Peserta',
+      'Hasil Match',
+      'Performa Peserta',
+      'Analisis Soal',
+      'Profil Peserta',
+    ])
     const peserta = XLSX.utils.sheet_to_json<string[]>(wb.Sheets['Peserta'], { header: 1 })
     expect(peserta[1]).toContain('Budi')
   })

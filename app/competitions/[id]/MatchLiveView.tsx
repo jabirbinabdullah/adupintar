@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useSession } from 'next-auth/react'
 import { io } from 'socket.io-client'
 import Avatar from '@/components/Avatar'
 import StatusBadge from '@/components/StatusBadge'
@@ -21,14 +20,14 @@ const statusLabel: Record<string, string> = {
 
 function MatchCard({
   match,
-  isAdmin,
+  canManage,
   format,
   competitionType,
   competitionId,
   onUpdated,
 }: {
   match: PublicMatch
-  isAdmin: boolean
+  canManage: boolean
   format: string
   competitionType: string
   competitionId: string
@@ -42,7 +41,7 @@ function MatchCard({
   const [error, setError] = useState('')
 
   const isQuiz = competitionType === 'QUIZ'
-  const canEdit = isAdmin && match.status !== 'FINISHED'
+  const canEdit = canManage && match.status !== 'FINISHED'
   const p1Name = getName(match.participant1)
   const p2Name = getName(match.participant2)
 
@@ -260,20 +259,19 @@ function LeagueTable({ standings }: { standings: PublicStanding[] }) {
 
 export default function MatchLiveView({
   competitionId,
+  canManage,
   format,
   competitionType,
   initialMatches,
   initialStandings,
 }: {
   competitionId: string
+  canManage: boolean
   format: string
   competitionType: string
   initialMatches: PublicMatch[]
   initialStandings: PublicStanding[]
 }) {
-  const { data: session } = useSession()
-  const isAdmin = session?.user?.role === 'ADMIN'
-
   const [matches, setMatches] = useState<PublicMatch[]>(initialMatches)
   const [standings, setStandings] = useState<PublicStanding[]>(initialStandings)
 
@@ -343,7 +341,7 @@ export default function MatchLiveView({
                   <MatchCard
                     key={m.id}
                     match={m}
-                    isAdmin={isAdmin}
+                    canManage={canManage}
                     format={format}
                     competitionType={competitionType}
                     competitionId={competitionId}
