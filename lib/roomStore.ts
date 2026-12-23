@@ -43,6 +43,11 @@ export type RoomQuestion = {
   timeLimit: number // detik: EASY=10, MEDIUM=15, HARD=25
 }
 
+// Jawaban untuk soal yang masih terbuka di kuis biasa/turnamen. Baru dinilai,
+// disimpan, dan dikabarkan saat soal ditutup — supaya tidak ada yang tahu benar
+// atau salahnya selagi soal masih bisa dijawab.
+export type PendingAnswer = { userId?: string; isCorrect: boolean; timeSpent: number | null }
+
 export type Room = {
   players: Player[]
   currentQuestionIndex: number
@@ -54,7 +59,8 @@ export type Room = {
   assessmentId?: string // di-set kalau room ini sesi ujian live (key = Assessment.id), bukan kuis biasa
   timePerQuestion?: number
   questions?: RoomQuestion[] // dimuat saat start-quiz dari DB
-  answeredInCurrent?: string[] // socketId yang sudah menjawab soal saat ini
+  sessionId?: string // id sesi kuis — membatasi klaim jawaban supaya tidak terbawa ke sesi berikutnya
+  pendingAnswers?: Record<string, PendingAnswer> // kunci: userId, atau socket.id untuk pemain anonim
   spectators?: Spectator[]
   hostSocketId?: string // socket.id pemain pertama yang join — divalidasi server-side
   questionDeadline?: number // epoch ms — batas waktu jawab soal saat ini, ditegakkan server

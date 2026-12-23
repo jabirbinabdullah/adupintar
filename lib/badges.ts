@@ -42,6 +42,11 @@ export const STATUS_TONE: Record<string, BadgeTone> = {
   ACCEPTED: 'success',
   EXPIRED: 'neutral',
 
+  // Subscription (Organizer)
+  FREE: 'neutral',
+  ORGANIZER: 'brand',
+  CANCELED: 'danger',
+
   // Difficulty
   EASY: 'success',
   MEDIUM: 'warning',

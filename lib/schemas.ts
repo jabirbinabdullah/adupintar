@@ -4,7 +4,12 @@ import {
   CompetitionType,
   AssessmentType,
   AntiCheatEventType,
+  Gender,
+  MatchStatus,
+  SubscriptionPlan,
+  SubscriptionStatus,
 } from '@prisma/client'
+import { COUNTRIES, MIN_BIRTH_YEAR, PROVINCES } from '@/lib/demographicOptions'
 
 // --- Auth ---
 
@@ -117,6 +122,9 @@ export const createCompetitionSchema = z.object({
   }),
   quizId: z.string().optional(),
   timePerQuestion: z.number().int().min(10).max(120).optional(),
+  // Admin yang juga ketua tim: true = buat atas nama timnya (kena kuota),
+  // tanpa ini = kompetisi platform. Diabaikan untuk non-admin (selalu tim).
+  asTeam: z.boolean().optional(),
 })
 
 export const updateCompetitionSchema = z.object({
@@ -131,6 +139,98 @@ export const updateCompetitionSchema = z.object({
 })
 
 export type UpdateCompetitionInput = z.infer<typeof updateCompetitionSchema>
+
+const matchScore = z.number().int().min(0, 'Skor tidak boleh negatif').max(1_000_000)
+
+export const updateMatchSchema = z.object({
+  status: z
+    .enum([MatchStatus.IN_PROGRESS, MatchStatus.FINISHED], { error: 'Status match tidak valid' })
+    .optional(),
+  score1: matchScore.optional(),
+  score2: matchScore.optional(),
+  winnerId: z.string().nullish(),
+  scheduledAt: z
+    .string()
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'Jadwal tidak valid')
+    .nullish(),
+  force: z.boolean().optional(),
+})
+
+// --- Langganan Organizer (Fase 8.4) ---
+
+// Gambar base64 dari form. SVG sengaja tidak diterima (bisa memuat skrip).
+export const imageDataSchema = z
+  .string({ error: 'Data gambar tidak valid' })
+  .regex(
+    /^data:image\/(jpeg|png|webp|gif);base64,/,
+    'Gambar harus berformat JPG, PNG, WebP, atau GIF'
+  )
+
+// Tanggal terakhir langganan berlaku, inklusif sampai akhir hari WIB.
+const periodEndSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal berakhir tidak valid')
+  .transform((v) => new Date(`${v}T23:59:59.999+07:00`))
+  .refine((d) => !Number.isNaN(d.getTime()), 'Tanggal berakhir tidak valid')
+
+export const updateSubscriptionSchema = z
+  .object({
+    plan: z.nativeEnum(SubscriptionPlan, { error: 'Paket tidak valid' }),
+    status: z.nativeEnum(SubscriptionStatus, { error: 'Status tidak valid' }),
+    periodEnd: periodEndSchema.nullable(),
+  })
+  .refine((v) => v.plan === 'FREE' || v.periodEnd !== null, {
+    message: 'Paket Organizer wajib memiliki tanggal berakhir',
+    path: ['periodEnd'],
+  })
+
+const emptyToNull = (v: string) => (v === '' ? null : v)
+
+export const updateBrandingSchema = z.object({
+  brandName: z
+    .string()
+    .trim()
+    .max(60, 'Nama tampilan maksimal 60 karakter')
+    .transform(emptyToNull)
+    .nullable(),
+  brandColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Warna harus berformat #rrggbb')
+    .nullable(),
+})
+
+export const updateSponsorSchema = z.object({
+  name: z
+    .string({ error: 'Nama sponsor wajib diisi' })
+    .trim()
+    .min(2, 'Nama sponsor minimal 2 karakter')
+    .max(60, 'Nama sponsor maksimal 60 karakter'),
+  // Hanya http/https — mencegah tautan javascript: di halaman publik.
+  url: z
+    .union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Tautan harus diawali https://' })])
+    .transform(emptyToNull)
+    .nullish(),
+  logoData: imageDataSchema.optional(),
+  removeLogo: z.boolean().optional(),
+})
+
+export const updateDemographicsSchema = z
+  .object({
+    consent: z.literal(true, { error: 'Persetujuan wajib dicentang' }),
+    gender: z.nativeEnum(Gender, { error: 'Gender tidak valid' }).nullable(),
+    birthYear: z
+      .number()
+      .int()
+      .min(MIN_BIRTH_YEAR, 'Tahun lahir tidak valid')
+      .refine((y) => y <= new Date().getFullYear() - 5, 'Tahun lahir tidak valid')
+      .nullable(),
+    country: z
+      .string()
+      .refine((c) => Object.hasOwn(COUNTRIES, c), 'Negara tidak valid')
+      .nullable(),
+    province: z.enum(PROVINCES, { error: 'Provinsi tidak valid' }).nullable(),
+  })
+  .transform((v) => ({ ...v, province: v.country === 'ID' ? v.province : null }))
 
 // --- Asesmen / Ujian ---
 

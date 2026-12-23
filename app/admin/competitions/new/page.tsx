@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import NavbarWrapper from '@/components/NavbarWrapper'
-import NewCompetitionForm from './NewCompetitionForm'
+import NewCompetitionForm from '@/components/competitions/NewCompetitionForm'
 
 export default async function NewCompetitionPage() {
   const session = await getServerSession(authOptions)

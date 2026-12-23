@@ -1,5 +1,6 @@
+import { randomUUID } from 'crypto'
 import type { NextApiRequest } from 'next'
-import type { Server as ServerIO } from 'socket.io'
+import type { Server as ServerIO, Socket } from 'socket.io'
 import { getToken } from 'next-auth/jwt'
 import {
   getRoom,
@@ -19,8 +20,9 @@ import {
   loadAssessmentQuestionsForRoom,
   finishLiveAssessmentAttempt,
 } from '@/lib/assessment'
+import { registerLiveSession } from '@/lib/liveQuestions'
 
-import type { Player, Room, RoomQuestion } from '@/lib/roomStore'
+import type { PendingAnswer, Player, Room, RoomQuestion } from '@/lib/roomStore'
 
 // socket.request adalah raw http.IncomingMessage dari koneksi Socket.io
 // (di-handle langsung oleh engine.io di atas net.Server, di luar request
@@ -82,6 +84,7 @@ function scheduleAutoAdvance(
       const stillConnected = room.players.some((p) => io.sockets.sockets.has(p.id))
       if (!stillConnected) {
         await deleteRoom(quizId)
+        await persistAbandonedAnswers(io, room)
         return
       }
 
@@ -167,6 +170,27 @@ async function checkStudentEligibleForLiveAssessment(
   return { ok: true }
 }
 
+// ID room dikirim client dan dipakai langsung sebagai nama room Socket.io, jadi
+// harus string tanpa ':' — kalau tidak, client bisa menyusup ke namespace
+// internal (`spectator:`, `user:`, `comp:`) lewat join-room/join-spectator.
+function isValidRoomId(roomId: unknown): roomId is string {
+  return typeof roomId === 'string' && !roomId.includes(':')
+}
+
+// Sesi ujian ditentukan dari data server (state room atau tabel Assessment),
+// bukan dari ada/tidaknya assessmentId di payload client.
+async function resolveAssessmentSession(
+  roomId: string
+): Promise<{ room: Room | null; assessmentId: string | null }> {
+  const room = await getRoom(roomId)
+  if (room?.assessmentId) return { room, assessmentId: room.assessmentId }
+  const assessment = await prisma.assessment.findUnique({
+    where: { id: roomId },
+    select: { id: true },
+  })
+  return { room, assessmentId: assessment ? roomId : null }
+}
+
 type LoadedRoomQuestions =
   { questions: RoomQuestion[]; attemptByPlayerId: Map<string, string> } | { error: string }
 
@@ -231,42 +255,145 @@ async function loadQuestionsForAssessmentRoom(
   return { questions, attemptByPlayerId }
 }
 
+// Identitas pemain untuk jawaban: akunnya, atau koneksinya kalau anonim.
+const accountOf = (player: Player) => player.userId ?? player.id
+
+// Catat jawaban soal yang sudah ditutup ke DB (statistik soal + XP pemain login).
+// Pemain yang sudah keluar tetap dicatat; hanya skor di room yang tidak ada lagi.
+async function persistAnswers(
+  io: ServerIO,
+  room: Room,
+  question: RoomQuestion,
+  answers: Record<string, PendingAnswer>
+) {
+  const writes = Object.values(answers).map(async ({ userId, isCorrect, timeSpent }) => {
+    if (!userId) return
+
+    const stats = prisma
+      .$transaction([
+        prisma.questionAnswer.create({
+          data: {
+            questionId: question.id,
+            userId,
+            competitionId: room.competitionId ?? null,
+            isCorrect,
+            timeSpent,
+          },
+        }),
+        prisma.question.update({
+          where: { id: question.id },
+          data: {
+            timesAnswered: { increment: 1 },
+            timesCorrect: { increment: isCorrect ? 1 : 0 },
+          },
+        }),
+      ])
+      .catch((err: unknown) => console.error('[stats] gagal catat jawaban:', err))
+
+    const xp = isCorrect
+      ? awardXp(userId, 'QUIZ_ANSWER_CORRECT', question.points)
+          .then((totalXp) => {
+            const player = room.players.find((p) => p.userId === userId)
+            if (player) io.to(player.id).emit('xp-total-update', { totalXp })
+          })
+          .catch((err: unknown) => console.error('[xp] gagal catat XP:', err))
+      : undefined
+
+    await Promise.all([stats, xp])
+  })
+  await Promise.all(writes)
+}
+
+// Room yang dihapus karena ditinggal semua pemain: soalnya tidak akan pernah
+// ditutup lewat advanceQuestion, jadi jawaban yang tertunda dicatat di sini.
+async function persistAbandonedAnswers(io: ServerIO, room: Room) {
+  const question = room.questions?.[room.currentQuestionIndex]
+  if (question && room.pendingAnswers) {
+    await persistAnswers(io, room, question, room.pendingAnswers)
+  }
+}
+
+// Kabarkan hasil ke tiap penjawab. Hanya dipanggil SETELAH soal tertutup di store.
+function sendAnswerResults(
+  io: ServerIO,
+  quizId: string,
+  room: Room,
+  questionIndex: number,
+  question: RoomQuestion,
+  answers: Record<string, PendingAnswer>
+) {
+  if (Object.keys(answers).length === 0) return
+  for (const player of room.players) {
+    const answer = answers[accountOf(player)]
+    if (!answer) continue
+    io.to(player.id).emit('answer-result', {
+      questionIndex,
+      correct: answer.isCorrect,
+      correctAnswer: question.correctAnswer,
+      explanation: question.explanation,
+      yourScore: room.scores[player.id] ?? 0,
+      xpAwarded: answer.isCorrect ? question.points : 0,
+    })
+  }
+  io.to(quizId).emit('update-scores', room.scores)
+}
+
 // Pindah ke soal berikutnya (atau selesaikan kuis kalau sudah soal terakhir).
 // Host-agnostic — dipanggil baik dari handler event 'next-question' (setelah
 // lolos cek host) maupun dari auto-advance timer (tidak ada host yang memicu).
 async function advanceQuestion(io: ServerIO, quizId: string) {
-  const room = await getRoom(quizId)
-  if (!room || !room.questions || room.quizEnded) return
+  const snapshot = await getRoom(quizId)
+  if (!snapshot || !snapshot.questions || snapshot.quizEnded) return
 
-  // Ungkap jawaban soal saat ini ke spectator sebelum advance
-  const currentQ = room.questions[room.currentQuestionIndex]
-  if (currentQ) {
-    io.to(`spectator:${quizId}`).emit('question-reveal', {
-      questionIndex: room.currentQuestionIndex,
-      correctAnswer: currentQ.correctAnswer,
-      explanation: currentQ.explanation,
-    })
-  }
+  const closedIndex = snapshot.currentQuestionIndex
+  const currentQ = snapshot.questions[closedIndex]
+  const nextIndex = closedIndex + 1
+  const nextQ = snapshot.questions[nextIndex]
 
-  const nextIndex = room.currentQuestionIndex + 1
-  if (nextIndex < room.questions.length) {
-    const nextQ = room.questions[nextIndex]
-    await updateRoom(quizId, (r) => {
+  // Tutup soal secara atomik SEBELUM kunci atau hasil apa pun dikirim. Kalau ada
+  // pemanggil lain yang sudah menutupnya (host + timer bersamaan), berhenti.
+  let closedHere = false
+  let answers: Record<string, PendingAnswer> = {}
+  const room = await updateRoom(quizId, (r) => {
+    closedHere = !r.quizEnded && r.currentQuestionIndex === closedIndex
+    if (!closedHere) return
+    answers = r.pendingAnswers ?? {}
+    r.pendingAnswers = {}
+    for (const player of r.players) {
+      if (answers[accountOf(player)]?.isCorrect) {
+        r.scores[player.id] = (r.scores[player.id] ?? 0) + currentQ.points
+      }
+    }
+    if (nextQ) {
       r.currentQuestionIndex = nextIndex
-      r.answeredInCurrent = []
       r.questionDeadline = Date.now() + nextQ.timeLimit * 1000
-    })
+    } else {
+      r.quizEnded = true
+    }
+  })
+  if (!room || !closedHere) return
+
+  sendAnswerResults(io, quizId, room, closedIndex, currentQ, answers)
+  const persisted = persistAnswers(io, room, currentQ, answers)
+
+  // Ungkap jawaban soal yang baru ditutup ke spectator
+  io.to(`spectator:${quizId}`).emit('question-reveal', {
+    questionIndex: closedIndex,
+    correctAnswer: currentQ.correctAnswer,
+    explanation: currentQ.explanation,
+  })
+
+  if (nextQ) {
     io.to(quizId).emit('new-question', {
       ...forClient(nextQ),
       index: nextIndex,
-      total: room.questions.length,
+      total: snapshot.questions.length,
     })
     scheduleAutoAdvance(io, quizId, nextIndex, nextQ.timeLimit)
   } else {
     clearAutoAdvance(quizId)
-    await updateRoom(quizId, (r) => {
-      r.quizEnded = true
-    })
+    // XP per jawaban masuk dulu, supaya total XP di hasil akhir sudah lengkap.
+    await persisted
 
     if (room.assessmentId) {
       // Ujian live: nilai & finalisasi tiap attempt (reuse gradeAndFinalizeAttempt
@@ -334,6 +461,26 @@ function broadcastFirstQuestion(
   scheduleAutoAdvance(io, quizId, 0, question.timeLimit)
 }
 
+// Kirim soal yang sedang berjalan ke koneksi pengganti — tanpa ini ganti tab di
+// tengah kuis berakhir di lobby, padahal koneksi lama sudah dikeluarkan.
+function sendRunningQuestion(socket: Socket, room: Room, account: string) {
+  if (!room.questions?.length || room.currentQuestionIndex < 0 || room.quizEnded) return
+  const question = room.questions[room.currentQuestionIndex]
+  socket.emit('quiz-started', {
+    timePerQuestion: room.timePerQuestion ?? 30,
+    totalQuestions: room.questions.length,
+  })
+  socket.emit('new-question', {
+    ...forClient(question),
+    index: room.currentQuestionIndex,
+    total: room.questions.length,
+    timeLeft: room.questionDeadline
+      ? Math.max(0, Math.ceil((room.questionDeadline - Date.now()) / 1000))
+      : question.timeLimit,
+    alreadyAnswered: Boolean(room.pendingAnswers?.[account]),
+  })
+}
+
 export function registerQuizSocketHandlers(io: ServerIO) {
   // Verifikasi session NextAuth pada handshake — simpan userId terverifikasi di socket.data
   io.use(async (socket, next) => {
@@ -356,30 +503,45 @@ export function registerQuizSocketHandlers(io: ServerIO) {
     // ── join-room ─────────────────────────────────────────────────────────────
     socket.on(
       'join-room',
-      async ({
-        quizId,
-        name,
-        matchId,
-        assessmentId,
-      }: {
-        quizId: string
-        name: string
-        userId?: string // sengaja tidak dipakai — lihat verifiedUserId di bawah
-        matchId?: string
-        assessmentId?: string
-      }) => {
+      async (
+        {
+          quizId,
+          name,
+          matchId,
+          assessmentId: claimedAssessmentId,
+        }: {
+          quizId: string
+          name: string
+          userId?: string // sengaja tidak dipakai — lihat verifiedUserId di bawah
+          matchId?: string
+          assessmentId?: string
+        },
+        ack?: (response: { quizRunning: boolean }) => void
+      ) => {
+        if (!isValidRoomId(quizId)) {
+          socket.emit('quiz-error', 'ID room tidak valid.')
+          return
+        }
+
         // Gunakan userId dari session terverifikasi — abaikan nilai dari client
         const verifiedUserId = (socket.data.userId as string | null | undefined) ?? undefined
 
         // Room sesi ujian live — cek eligibility (published, jendela waktu,
         // target kelas, belum pernah attempt) SEBELUM join room sama sekali.
         // Reuse pola persis POST /api/assessments/[id]/attempts.
+        const { room: existingRoom, assessmentId } = await resolveAssessmentSession(quizId)
+
+        // Payload tidak boleh menjadikan room lain sebagai sesi ujian
+        if (claimedAssessmentId && claimedAssessmentId !== assessmentId) {
+          socket.emit('quiz-error', 'Ujian tidak ditemukan.')
+          return
+        }
+
         if (assessmentId) {
           if (!verifiedUserId) {
             socket.emit('quiz-error', 'Silakan login terlebih dahulu.')
             return
           }
-          const existingRoom = await getRoom(quizId)
           if (existingRoom?.questions && existingRoom.questions.length > 0) {
             socket.emit('quiz-error', 'Sesi sudah dimulai, tidak bisa bergabung lagi.')
             return
@@ -426,16 +588,54 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         // join bersamaan tidak saling menimpa. Pemain pertama yang join jadi host —
         // divalidasi server-side di start-quiz/next-question. Room ujian live TIDAK
         // pernah dapat host lewat jalur ini — host cuma admin lewat join-spectator.
+        let replacedId: string | undefined
         const room = await updateOrCreateRoom(quizId, (r) => {
+          replacedId = undefined // updater bisa diulang saat konflik
           if (assessmentId) r.assessmentId = assessmentId
           if (matchFields && !r.matchId) Object.assign(r, matchFields)
-          if (!r.assessmentId && r.players.length === 0) r.hostSocketId = socket.id
-          r.players.push({ id: socket.id, name, userId: verifiedUserId })
-          r.scores[socket.id] = 0
+
+          // Kuis biasa/turnamen: satu akun satu pemain. Koneksi terbaru mengambil
+          // alih tempat (urutan, skor, status host) milik koneksi lama. Pemain
+          // anonim tidak punya akun, jadi tidak dibatasi.
+          const index =
+            !r.assessmentId && verifiedUserId
+              ? r.players.findIndex((p) => p.userId === verifiedUserId)
+              : -1
+          const player = { id: socket.id, name, userId: verifiedUserId }
+          if (index === -1) {
+            if (!r.assessmentId && r.players.length === 0) r.hostSocketId = socket.id
+            r.players.push(player)
+            r.scores[socket.id] = 0
+            return
+          }
+
+          const previousId = r.players[index].id
+          r.players[index] = player
+          const score = r.scores[previousId] ?? 0
+          delete r.scores[previousId]
+          r.scores[socket.id] = score
+          if (r.hostSocketId === previousId) r.hostSocketId = socket.id
+          if (previousId !== socket.id) replacedId = previousId
         })
         if (!room) return
 
+        // Koneksi lama dikeluarkan dari room sebelum broadcast berikutnya.
+        if (replacedId) {
+          io.to(replacedId).emit('player-replaced')
+          io.in(replacedId).socketsLeave(quizId)
+        }
+
         io.to(quizId).emit('update-player-list', room.players)
+        if (replacedId && verifiedUserId) {
+          io.to(quizId).emit('update-scores', room.scores)
+          sendRunningQuestion(socket, room, verifiedUserId)
+        }
+
+        // Dipakai client yang join ulang setelah reconnect: sesi bisa saja sudah
+        // selesai, atau hilang karena room kosong dihapus selama koneksi putus.
+        if (typeof ack === 'function') {
+          ack({ quizRunning: Boolean(room.questions?.length) && !room.quizEnded })
+        }
       }
     )
 
@@ -451,13 +651,23 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         name?: string
         assessmentId?: string
       }) => {
-        // Sesi ujian live: cuma ADMIN yang boleh jadi host (join sebagai
-        // spectator-dengan-hak-host) — tidak ada role guru terpisah di app ini.
+        if (!isValidRoomId(quizId)) {
+          socket.emit('quiz-error', 'ID room tidak valid.')
+          return
+        }
+
+        // Sesi ujian live: cuma ADMIN yang boleh masuk room spectator (room ini
+        // menerima kunci jawaban) — tidak ada role guru terpisah di app ini.
+        if (
+          socket.data.role !== 'ADMIN' &&
+          (assessmentId || (await resolveAssessmentSession(quizId)).assessmentId)
+        ) {
+          socket.emit('quiz-error', 'Hanya admin yang bisa memantau sesi ujian live.')
+          return
+        }
+
+        // assessmentId di payload = admin mau jadi host sesi ujian
         if (assessmentId) {
-          if (socket.data.role !== 'ADMIN') {
-            socket.emit('quiz-error', 'Hanya admin yang bisa memulai sesi ujian live.')
-            return
-          }
           const assessment = await prisma.assessment.findUnique({ where: { id: assessmentId } })
           const now = new Date()
           if (!assessment || assessment.status !== 'PUBLISHED') {
@@ -519,55 +729,54 @@ export function registerQuizSocketHandlers(io: ServerIO) {
       const room = await getRoom(quizId)
       if (!room || room.quizEnded) return
       if (room.hostSocketId !== socket.id) return
+      // Kuis yang sudah berjalan tidak diulang: mengulang dari soal pertama berarti
+      // soal yang kuncinya sudah diungkap bisa dijawab lagi.
+      if (room.questions?.length) return
 
-      // Muat soal dari DB jika belum ada di room. Room ujian live (room.assessmentId
+      // Muat soal dari DB ke room. Room ujian live (room.assessmentId
       // di-set) pakai jalur soal Assessment + bikin AssessmentAttempt per siswa;
       // room kuis biasa (standalone/turnamen) pakai Quiz seperti sebelumnya.
-      if (!room.questions || room.questions.length === 0) {
-        const loaded = room.assessmentId
-          ? await loadQuestionsForAssessmentRoom(room.assessmentId, room.players)
-          : await loadQuestionsForQuizRoom(room.quizId ?? quizId)
+      const loaded = room.assessmentId
+        ? await loadQuestionsForAssessmentRoom(room.assessmentId, room.players)
+        : await loadQuestionsForQuizRoom(room.quizId ?? quizId)
 
-        if ('error' in loaded) {
-          socket.emit('quiz-error', loaded.error)
-          return
+      if ('error' in loaded) {
+        socket.emit('quiz-error', loaded.error)
+        return
+      }
+      const { questions, attemptByPlayerId } = loaded
+
+      const firstQuestion = questions[0]
+      const sessionId = randomUUID()
+      const started = await updateRoom(quizId, (r) => {
+        r.sessionId ??= sessionId
+        r.questions = questions
+        r.currentQuestionIndex = 0
+        r.questionDeadline = Date.now() + firstQuestion.timeLimit * 1000
+        if (attemptByPlayerId.size > 0) {
+          r.players = r.players.map((p) => {
+            const attemptId = attemptByPlayerId.get(p.id)
+            return attemptId ? { ...p, assessmentAttemptId: attemptId } : p
+          })
         }
-        const { questions, attemptByPlayerId } = loaded
+      })
 
-        const firstQuestion = questions[0]
-        await updateRoom(quizId, (r) => {
-          r.questions = questions
-          r.currentQuestionIndex = 0
-          r.questionDeadline = Date.now() + firstQuestion.timeLimit * 1000
-          if (attemptByPlayerId.size > 0) {
-            r.players = r.players.map((p) => {
-              const attemptId = attemptByPlayerId.get(p.id)
-              return attemptId ? { ...p, assessmentAttemptId: attemptId } : p
-            })
-          }
-        })
+      // Kunci soal-soal ini untuk mode solo sebelum soal pertama terlihat. Gagal
+      // mengunci tidak boleh membuat kuis macet.
+      if (started?.sessionId) {
+        await registerLiveSession(quizId, started.sessionId).catch((err: unknown) =>
+          console.error('[live] gagal mengunci soal:', err)
+        )
+      }
 
-        io.to(quizId).emit('quiz-started', {
-          timePerQuestion: room.timePerQuestion ?? 30,
-          totalQuestions: questions.length,
-        })
-        broadcastFirstQuestion(io, quizId, firstQuestion, questions.length)
+      io.to(quizId).emit('quiz-started', {
+        timePerQuestion: room.timePerQuestion ?? 30,
+        totalQuestions: questions.length,
+      })
+      broadcastFirstQuestion(io, quizId, firstQuestion, questions.length)
 
-        for (const [playerId, attemptId] of attemptByPlayerId) {
-          io.to(playerId).emit('assessment-attempt-assigned', { attemptId })
-        }
-      } else {
-        // Room sudah punya soal (rejoin)
-        const firstQuestion = room.questions[0]
-        await updateRoom(quizId, (r) => {
-          r.currentQuestionIndex = 0
-          r.questionDeadline = Date.now() + firstQuestion.timeLimit * 1000
-        })
-        io.to(quizId).emit('quiz-started', {
-          timePerQuestion: room.timePerQuestion ?? 30,
-          totalQuestions: room.questions.length,
-        })
-        broadcastFirstQuestion(io, quizId, firstQuestion, room.questions.length)
+      for (const [playerId, attemptId] of attemptByPlayerId) {
+        io.to(playerId).emit('assessment-attempt-assigned', { attemptId })
       }
     })
 
@@ -589,6 +798,18 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         const room = await getRoom(quizId)
         if (!room || !room.questions || room.currentQuestionIndex === -1 || room.quizEnded) return
 
+        // Sesi ujian: hanya peserta yang punya attempt yang dilayani.
+        const player = room.players.find((p) => p.id === socket.id)
+        if (room.assessmentId && !player?.assessmentAttemptId) return
+
+        // Kuis biasa/turnamen: hanya pemain di room yang dilayani, karena balasannya
+        // memuat kunci jawaban. Penolakan dikabarkan supaya client yang reconnect
+        // (socket.id baru, belum join ulang) tidak menunggu answer-result selamanya.
+        if (!player) {
+          socket.emit('answer-rejected', { questionIndex })
+          return
+        }
+
         // Tolak jawaban yang nyasar ke soal yang sudah lewat (mis. terkirim
         // tepat saat server sudah advance ke soal berikutnya).
         if (questionIndex !== room.currentQuestionIndex) return
@@ -598,96 +819,67 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         // jadi sumber kebenaran.
         if (room.questionDeadline && Date.now() > room.questionDeadline) return
 
-        // Cegah jawaban ganda — atomic Redis NX agar race condition tidak lolos
-        const answerKey = `ans:${quizId}:q${room.currentQuestionIndex}:${socket.id}`
+        // Cegah jawaban ganda — atomic Redis NX agar race condition tidak lolos.
+        // Kuncinya per akun (bukan per koneksi) supaya ganti koneksi tidak memberi
+        // kesempatan menjawab ulang setelah melihat kunci jawaban.
+        const account = player.userId ?? socket.id
+        const answerKey = `ans:${quizId}:${room.sessionId}:q${room.currentQuestionIndex}:${account}`
         const claimed = await redis.set(answerKey, '1', { nx: true, ex: 300 })
         if (!claimed) return
 
         const question = room.questions[room.currentQuestionIndex]
         const isCorrect = question.correctAnswer === String(answerIndex)
-        const player = room.players.find((p) => p.id === socket.id)
 
-        await updateRoom(quizId, (r) => {
-          if (!r.answeredInCurrent) r.answeredInCurrent = []
-          r.answeredInCurrent.push(socket.id)
+        if (!player.assessmentAttemptId) {
+          // Kuis biasa/turnamen: cuma disimpan dulu. Benar/salah, kunci, skor, dan XP
+          // menyusul saat soal ditutup (lihat advanceQuestion).
+          let accepted = false
+          await updateRoom(quizId, (r) => {
+            // Soal bisa sudah ditutup sejak room dibaca di atas.
+            accepted = !r.quizEnded && r.currentQuestionIndex === questionIndex
+            if (!accepted) return
+            r.pendingAnswers = {
+              ...r.pendingAnswers,
+              [account]: {
+                userId: player.userId,
+                isCorrect,
+                timeSpent: validateTimeSpent(timeSpent),
+              },
+            }
+          })
+          if (accepted) socket.emit('answer-received', { questionIndex })
+          return
+        }
+
+        // Ujian live: skor & benar/salah disembunyikan dari siswa selama sesi
+        // berjalan — cuma konfirmasi "tersimpan". Host tetap lihat skor lewat room
+        // spectator (khusus admin).
+        const updated = await updateRoom(quizId, (r) => {
           if (isCorrect) {
             r.scores[socket.id] = (r.scores[socket.id] ?? 0) + question.points
           }
         })
-
-        const updated = await getRoom(quizId)
-
-        if (player?.assessmentAttemptId) {
-          // Ujian live: skor & benar/salah disembunyikan dari siswa selama sesi
-          // berjalan — cuma konfirmasi "tersimpan", sama seperti mode async yang
-          // juga tidak pernah kasih feedback benar/salah real-time. Host tetap
-          // lihat skor lewat room spectator.
-          socket.emit('answer-result', { received: true, questionIndex })
-          if (updated) {
-            io.to(`spectator:${quizId}`).emit('update-scores', updated.scores)
-          }
-        } else {
-          socket.emit('answer-result', {
-            correct: isCorrect,
-            correctAnswer: question.correctAnswer,
-            explanation: question.explanation,
-            yourScore: updated?.scores[socket.id] ?? 0,
-            xpAwarded: isCorrect ? question.points : 0,
-          })
-          if (updated) {
-            io.to(quizId).emit('update-scores', updated.scores)
-          }
+        socket.emit('answer-result', { received: true, questionIndex })
+        if (updated) {
+          io.to(`spectator:${quizId}`).emit('update-scores', updated.scores)
         }
 
-        if (player?.assessmentAttemptId) {
-          // Ujian live: simpan jawaban sebagai teks opsi ke AssessmentAnswer —
-          // dinilai ulang otentik di akhir sesi lewat gradeAndFinalizeAttempt
-          // (lib/assessment.ts), sama seperti PATCH .../answers/[questionId] M1.
-          // Tidak ada XP per-jawaban di sini — XP diberikan sekali di akhir sesi.
-          const answerText = question.options[answerIndex] ?? null
-          prisma.assessmentAnswer
-            .update({
-              where: {
-                attemptId_questionId: {
-                  attemptId: player.assessmentAttemptId,
-                  questionId: question.id,
-                },
+        // Simpan jawaban sebagai teks opsi ke AssessmentAnswer — dinilai ulang
+        // otentik di akhir sesi lewat gradeAndFinalizeAttempt (lib/assessment.ts),
+        // sama seperti PATCH .../answers/[questionId] M1. Tidak ada XP per-jawaban
+        // di sini — XP diberikan sekali di akhir sesi.
+        const answerText = question.options[answerIndex] ?? null
+        prisma.assessmentAnswer
+          .update({
+            where: {
+              attemptId_questionId: {
+                attemptId: player.assessmentAttemptId,
+                questionId: question.id,
               },
-              data: { answer: answerText, answeredAt: new Date() },
-            })
-            .catch((err: unknown) => console.error('[assessment-live] gagal simpan jawaban:', err))
-        } else if (player?.userId) {
-          // Catat jawaban ke DB secara async — tidak menunda respons ke client
-          const userId = player.userId
-          const safeTimeSpent = validateTimeSpent(timeSpent)
-
-          prisma
-            .$transaction([
-              prisma.questionAnswer.create({
-                data: {
-                  questionId: question.id,
-                  userId,
-                  competitionId: room.competitionId ?? null,
-                  isCorrect,
-                  timeSpent: safeTimeSpent,
-                },
-              }),
-              prisma.question.update({
-                where: { id: question.id },
-                data: {
-                  timesAnswered: { increment: 1 },
-                  timesCorrect: { increment: isCorrect ? 1 : 0 },
-                },
-              }),
-            ])
-            .catch((err: unknown) => console.error('[stats] gagal catat jawaban:', err))
-
-          if (isCorrect) {
-            awardXp(userId, 'QUIZ_ANSWER_CORRECT', question.points)
-              .then((totalXp) => socket.emit('xp-total-update', { totalXp }))
-              .catch((err: unknown) => console.error('[xp] gagal catat XP:', err))
-          }
-        }
+            },
+            data: { answer: answerText, answeredAt: new Date() },
+          })
+          .catch((err: unknown) => console.error('[assessment-live] gagal simpan jawaban:', err))
       }
     )
 
@@ -753,7 +945,10 @@ export function registerQuizSocketHandlers(io: ServerIO) {
         // Hapus hanya kalau room masih kosong saat penghapusan dilakukan — pemain
         // yang join bersamaan tidak ikut terhapus. Timer auto-advance dibersihkan
         // hanya kalau room benar-benar dihapus.
-        if (await deleteRoomIfEmpty(roomId)) clearAutoAdvance(roomId)
+        if (await deleteRoomIfEmpty(roomId)) {
+          clearAutoAdvance(roomId)
+          await persistAbandonedAnswers(io, room)
+        }
         return
       }
 

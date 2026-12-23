@@ -12,6 +12,16 @@ function createTransporter() {
   })
 }
 
+// Nama kompetisi & pengundang diisi user — tanpa escape, isinya bisa menyisipkan
+// tautan palsu ke email resmi Adu Pintar.
+const escapeHtml = (v: string) =>
+  v
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
 export async function sendInvitationEmail({
   to,
   inviterName,
@@ -52,11 +62,11 @@ export async function sendInvitationEmail({
     <div style="padding: 32px 24px;">
       <p style="color: #374151; font-size: 16px; margin: 0 0 16px;">Halo,</p>
       <p style="color: #374151; font-size: 16px; margin: 0 0 24px;">
-        <strong>${inviterName}</strong> mengundang Anda untuk ikut kompetisi:
+        <strong>${escapeHtml(inviterName)}</strong> mengundang Anda untuk ikut kompetisi:
       </p>
       <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin-bottom: 28px;">
-        <p style="margin: 0 0 8px; font-size: 20px; font-weight: bold; color: #111827;">${competitionName}</p>
-        <p style="margin: 0; color: #6b7280; font-size: 14px;">Tipe: ${typeLabel[competitionType] ?? competitionType}</p>
+        <p style="margin: 0 0 8px; font-size: 20px; font-weight: bold; color: #111827;">${escapeHtml(competitionName)}</p>
+        <p style="margin: 0; color: #6b7280; font-size: 14px;">Tipe: ${escapeHtml(typeLabel[competitionType] ?? competitionType)}</p>
       </div>
       <a href="${acceptUrl}"
          style="display: inline-block; background: #6366f1; color: #fff; text-decoration: none;

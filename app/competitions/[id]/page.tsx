@@ -1,6 +1,14 @@
 import { notFound } from 'next/navigation'
-import type { Registration, User, Team, Match, LeagueStanding } from '@prisma/client'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { organizerTeamSelect, resolveBranding } from '@/lib/subscription'
+import {
+  participantName,
+  publicMatchInclude,
+  publicParticipantInclude,
+} from '@/lib/publicParticipant'
+import OrganizerBanner from '@/components/competitions/OrganizerBanner'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
 import CompetitionActions from './CompetitionActions'
@@ -9,41 +17,35 @@ import CompetitionChat from './CompetitionChat'
 import ShareResult from './ShareResult'
 import InviteButton from './InviteButton'
 
-type EnrichedRegistration = Registration & { user: User | null; team: Team | null }
-type EnrichedMatch = Match & {
-  participant1: EnrichedRegistration | null
-  participant2: EnrichedRegistration | null
-  winner: EnrichedRegistration | null
-}
-type EnrichedStanding = LeagueStanding & { registration: EnrichedRegistration }
-
-const getName = (p: EnrichedRegistration | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
-
 export default async function CompetitionDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params
   const competition = await prisma.competition.findUnique({
     where: { id: params.id },
     include: {
-      registrations: { include: { user: true, team: true } },
+      organizerTeam: { select: { ...organizerTeamSelect, leaderId: true } },
+      registrations: { include: publicParticipantInclude },
       matches: {
         orderBy: { round: 'asc' },
-        include: {
-          participant1: { include: { user: true, team: true } },
-          participant2: { include: { user: true, team: true } },
-          winner: { include: { user: true, team: true } },
-        },
+        include: publicMatchInclude,
       },
       standings: {
         orderBy: { points: 'desc' },
-        include: { registration: { include: { user: true, team: true } } },
+        include: { registration: { include: publicParticipantInclude } },
       },
     },
   })
 
   if (!competition) notFound()
 
+  const session = await getServerSession(authOptions)
+  const canManage =
+    session?.user.role === 'ADMIN' ||
+    (!!session && competition.organizerTeam?.leaderId === session.user.id)
+  const branding = resolveBranding(competition)
+
   return (
     <NavbarWrapper>
+      {branding && <OrganizerBanner branding={branding} />}
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{competition.name}</h1>
@@ -65,7 +67,7 @@ export default async function CompetitionDetailPage(props: { params: Promise<{ i
             {competition.registrations.map((r) => (
               <li key={r.id} className="text-sm text-gray-700 flex items-center gap-2">
                 <span className="w-1.5 h-1.5 bg-brand-500 rounded-full" />
-                {getName(r)}
+                {participantName(r)}
               </li>
             ))}
             {competition.registrations.length === 0 && (
@@ -84,10 +86,11 @@ export default async function CompetitionDetailPage(props: { params: Promise<{ i
         <div className="space-y-6">
           <MatchLiveView
             competitionId={competition.id}
+            canManage={canManage}
             format={competition.format}
             competitionType={competition.type}
-            initialMatches={competition.matches as EnrichedMatch[]}
-            initialStandings={competition.standings as EnrichedStanding[]}
+            initialMatches={competition.matches}
+            initialStandings={competition.standings}
           />
           <CompetitionChat competitionId={competition.id} />
         </div>

@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import useSocket from '@/hooks/useSocket'
+import QuestionImage from '@/components/QuestionImage'
 
 type Player = { id: string; name: string }
 type Scores = Record<string, number>
 type GameState = 'lobby' | 'in_progress' | 'finished'
-type CurrentQuestion = { content: string; index: number; total: number }
+type CurrentQuestion = { content: string; imageUrl?: string | null; index: number; total: number }
 
 export default function LiveHostRunner({ assessmentId }: { assessmentId: string }) {
   const { data: session } = useSession()
@@ -38,7 +39,7 @@ export default function LiveHostRunner({ assessmentId }: { assessmentId: string 
     })
     socket.on('update-scores', (s: Scores) => setScores(s))
     socket.on('quiz-started', () => setGameState('in_progress'))
-    socket.on('new-question', (q: { content: string; index: number; total: number }) => {
+    socket.on('new-question', (q: CurrentQuestion) => {
       setCurrentQuestion(q)
     })
     socket.on('quiz-finished', (payload: { participantCount: number }) => {
@@ -111,6 +112,7 @@ export default function LiveHostRunner({ assessmentId }: { assessmentId: string 
               Soal {currentQuestion.index + 1} / {currentQuestion.total}
             </p>
             <p className="text-lg font-semibold text-gray-900">{currentQuestion.content}</p>
+            <QuestionImage url={currentQuestion.imageUrl} />
           </div>
           <div className="bg-white border border-gray-200 rounded-2xl p-5">
             <h3 className="font-semibold text-gray-700 mb-3">

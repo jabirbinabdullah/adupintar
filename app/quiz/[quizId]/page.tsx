@@ -4,19 +4,24 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import useSocket from '@/hooks/useSocket'
-import type { Question } from '@/pages/api/quizzes'
+import type { RoomQuestion } from '@/lib/roomStore'
 import Leaderboard from '@/components/Leaderboard'
+import QuestionImage from '@/components/QuestionImage'
 import EngagementPrompt from '@/components/EngagementPrompt'
 import { Trophy } from '@/components/icons'
 
 type Player = { id: string; name: string }
 type Scores = Record<string, number>
 type GameState = 'lobby' | 'in_progress' | 'finished'
-type ClientQuestion = Omit<Question, 'correctAnswer'> & {
-  timeLimit?: number
-  difficulty?: string
+// Bentuk soal yang dikirim server lewat forClient() — tanpa kunci dan pembahasan
+type ClientQuestion = Omit<RoomQuestion, 'correctAnswer' | 'explanation'> & {
   index: number
+  // Hanya pada soal susulan untuk koneksi yang mengambil alih di tengah kuis
+  timeLeft?: number
+  alreadyAnswered?: boolean
 }
+type AnswerResult = { questionIndex: number; correct: boolean; xpAwarded?: number }
+type JoinPayload = { quizId: string; name: string; userId?: string; matchId?: string }
 
 export default function QuizPage() {
   const params = useParams()
@@ -35,8 +40,10 @@ export default function QuizPage() {
   const [currentQuestion, setCurrentQuestion] = useState<ClientQuestion | null>(null)
   const [scores, setScores] = useState<Scores>({})
   const [hasAnswered, setHasAnswered] = useState(false)
-  const [answerResult, setAnswerResult] = useState<boolean | null>(null)
-  const [xpAwarded, setXpAwarded] = useState(0)
+  // Jawaban yang terlambat dibuang server, jadi "terkirim" menunggu konfirmasinya
+  const [answerReceived, setAnswerReceived] = useState(false)
+  // Hasil jawaban baru datang setelah soalnya ditutup, jadi menyebut nomor soalnya
+  const [lastResult, setLastResult] = useState<AnswerResult | null>(null)
   const [timePerQuestion, setTimePerQuestion] = useState(30)
   // Dibaca di handler 'new-question' (lihat efek socket di bawah), yang hanya
   // di-pasang sekali per koneksi socket — closure-nya bisa jadi stale kalau
@@ -46,6 +53,12 @@ export default function QuizPage() {
   const [questionTimeLimit, setQuestionTimeLimit] = useState<number | null>(null)
   const [spectatorCount, setSpectatorCount] = useState(0)
   const [linkCopied, setLinkCopied] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  // Reconnect memberi socket.id baru yang belum ada di room — data join disimpan
+  // untuk dikirim ulang. Ref, karena dibaca dari handler socket di bawah.
+  const joinPayloadRef = useRef<JoinPayload | null>(null)
+  const needsRejoinRef = useRef(false)
+  const questionIndexRef = useRef<number | null>(null)
 
   const spectatorUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/quiz/${quizId}/spectate` : ''
@@ -60,31 +73,73 @@ export default function QuizPage() {
     if (!socket) return
     socket.on('update-player-list', (list: Player[]) => {
       setPlayers(list)
-      if (socket.id === list[0]?.id) setIsHost(true)
+      // Bisa turun lagi: setelah join ulang, pemain ini ada di urutan belakang.
+      setIsHost(socket.id === list[0]?.id)
     })
     socket.on('quiz-started', ({ timePerQuestion: tpq }: { timePerQuestion: number }) => {
       timePerQuestionRef.current = tpq
       setTimePerQuestion(tpq)
       setGameState('in_progress')
+      setNotice(null)
+      setLastResult(null)
     })
     socket.on('new-question', (q: ClientQuestion) => {
+      questionIndexRef.current = q.index
+      setNotice(null)
       setCurrentQuestion(q)
-      setHasAnswered(false)
-      setAnswerResult(null)
-      setXpAwarded(0)
+      setHasAnswered(Boolean(q.alreadyAnswered))
+      setAnswerReceived(Boolean(q.alreadyAnswered))
       const limit = q.timeLimit ?? timePerQuestionRef.current
-      setTimeLeft(limit)
+      setTimeLeft(q.timeLeft ?? limit)
       setQuestionTimeLimit(limit)
     })
     socket.on('update-scores', (s: Scores) => setScores(s))
-    socket.on(
-      'answer-result',
-      ({ correct, xpAwarded: xp }: { correct: boolean; xpAwarded?: number }) => {
-        setAnswerResult(correct)
-        setXpAwarded(xp ?? 0)
-      }
-    )
+    socket.on('answer-received', ({ questionIndex }: { questionIndex: number }) => {
+      if (questionIndex === questionIndexRef.current) setAnswerReceived(true)
+    })
+    socket.on('answer-result', (result: AnswerResult) => setLastResult(result))
+    socket.on('answer-rejected', ({ questionIndex }: { questionIndex: number }) => {
+      if (questionIndex !== questionIndexRef.current) return
+      setHasAnswered(false)
+      setNotice('Jawaban belum terkirim. Silakan pilih lagi.')
+    })
+    socket.on('disconnect', () => {
+      // Hanya setelah pernah join. Koneksi pertama tidak ikut: join-room yang
+      // diemit sebelum tersambung sudah dibuffer oleh socket.io.
+      needsRejoinRef.current = joinPayloadRef.current !== null
+    })
+    socket.on('connect', () => {
+      if (!needsRejoinRef.current) return
+      needsRejoinRef.current = false
+      socket.emit(
+        'join-room',
+        joinPayloadRef.current,
+        ({ quizRunning }: { quizRunning: boolean }) => {
+          if (quizRunning || questionIndexRef.current === null) return
+          questionIndexRef.current = null
+          setCurrentQuestion(null)
+          setGameState('lobby')
+          setNotice('Koneksi sempat terputus dan sesi kuis sudah berakhir.')
+        }
+      )
+    })
+    socket.on('player-replaced', () => {
+      // Setelah kuis selesai (ref sudah null) layar hasil dibiarkan.
+      if (!joinPayloadRef.current) return
+      // Jangan merebut tempatnya lagi secara otomatis saat reconnect.
+      joinPayloadRef.current = null
+      needsRejoinRef.current = false
+      questionIndexRef.current = null
+      setHasJoined(false)
+      setIsHost(false)
+      setPlayers([])
+      setCurrentQuestion(null)
+      setLastResult(null)
+      setGameState('lobby')
+      setNotice('Akun ini bergabung dari tab atau perangkat lain. Kuis dilanjutkan di sana.')
+    })
     socket.on('quiz-finished', (s: Scores) => {
+      joinPayloadRef.current = null
       setScores(s)
       setGameState('finished')
     })
@@ -95,7 +150,12 @@ export default function QuizPage() {
         'quiz-started',
         'new-question',
         'update-scores',
+        'answer-received',
         'answer-result',
+        'answer-rejected',
+        'disconnect',
+        'connect',
+        'player-replaced',
         'quiz-finished',
         'update-spectator-count',
       ].forEach((e) => socket.off(e))
@@ -112,7 +172,8 @@ export default function QuizPage() {
   const handleJoin = () => {
     if (name.trim() && socket && quizId) {
       const userId = session?.user?.id
-      socket.emit('join-room', { quizId, name, userId, matchId })
+      joinPayloadRef.current = { quizId, name, userId, matchId }
+      socket.emit('join-room', joinPayloadRef.current)
       setHasJoined(true)
     }
   }
@@ -131,6 +192,7 @@ export default function QuizPage() {
         questionIndex: currentQuestion.index,
       })
       setHasAnswered(true)
+      setNotice(null)
     }
   }
 
@@ -142,6 +204,21 @@ export default function QuizPage() {
         })
       : null
   const winnerName = winner ? players.find((p) => p.id === winner.id)?.name : null
+
+  // Di layar soal yang dikabarkan hasil soal sebelumnya; di layar selesai, soal terakhir.
+  const shownResultIndex = currentQuestion
+    ? currentQuestion.index - (gameState === 'finished' ? 0 : 1)
+    : null
+  const resultBanner = lastResult && lastResult.questionIndex === shownResultIndex && (
+    <p
+      className={`text-center text-sm font-semibold py-2 rounded-lg ${lastResult.correct ? 'text-green-700 bg-green-50' : 'text-red-700 bg-red-50'}`}
+    >
+      {gameState === 'finished' ? 'Soal terakhir' : 'Soal sebelumnya'}:{' '}
+      {lastResult.correct
+        ? `✅ Jawaban Benar! +${lastResult.xpAwarded ?? 0} XP`
+        : '❌ Jawaban Salah.'}
+    </p>
+  )
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -157,6 +234,15 @@ export default function QuizPage() {
             </span>
           )}
         </div>
+
+        {notice && (
+          <div
+            role="alert"
+            className="mb-4 text-center text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg py-2 px-3"
+          >
+            {notice}
+          </div>
+        )}
 
         {gameState === 'lobby' && (
           <div className="space-y-6">
@@ -253,9 +339,12 @@ export default function QuizPage() {
 
         {gameState === 'in_progress' && currentQuestion && (
           <div className="space-y-6">
+            {resultBanner}
             <div className="bg-white border border-gray-200 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-4">
-                <p className="text-lg font-semibold text-gray-900 flex-1">{currentQuestion.text}</p>
+                <p className="text-lg font-semibold text-gray-900 flex-1">
+                  {currentQuestion.content}
+                </p>
                 {timeLeft !== null && timeLeft <= 10 && (
                   <span
                     className={`ml-4 text-2xl font-bold tabular-nums transition-colors ${timeLeft <= 5 ? 'text-red-600 animate-pulse' : 'text-orange-500'}`}
@@ -264,6 +353,7 @@ export default function QuizPage() {
                   </span>
                 )}
               </div>
+              <QuestionImage url={currentQuestion.imageUrl} />
               <div className="grid grid-cols-2 gap-3">
                 {currentQuestion.options.map((opt, i) => (
                   <button
@@ -277,16 +367,11 @@ export default function QuizPage() {
                 ))}
               </div>
               {hasAnswered && (
-                <div
-                  className={`mt-4 text-center text-sm font-semibold py-2 rounded-lg ${answerResult === null ? '' : answerResult ? 'text-green-700 bg-green-50' : 'text-red-700 bg-red-50'}`}
-                >
-                  {answerResult === null
-                    ? ''
-                    : answerResult
-                      ? `✅ Jawaban Benar! +${xpAwarded} XP`
-                      : '❌ Jawaban Salah.'}{' '}
-                  Menunggu pertanyaan berikutnya...
-                </div>
+                <p className="mt-4 text-center text-sm font-medium text-brand-600 bg-brand-50 py-2 rounded-lg">
+                  {answerReceived
+                    ? '✓ Jawaban terkirim. Hasilnya muncul setelah soal berakhir.'
+                    : 'Mengirim jawaban...'}
+                </p>
               )}
             </div>
             {isHost && hasAnswered && (
@@ -315,6 +400,7 @@ export default function QuizPage() {
                 </p>
               )}
             </div>
+            {resultBanner}
             <Leaderboard scores={scores} players={players} />
             <EngagementPrompt />
             <button

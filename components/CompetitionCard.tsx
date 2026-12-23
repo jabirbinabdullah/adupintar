@@ -12,6 +12,8 @@ type Props = {
   status: CompetitionStatus
   participantCount: number
   showRegisterButton?: boolean
+  /** Tujuan klik. Default halaman publik kompetisi. */
+  href?: string
 }
 
 // Warna gradient fallback berdasarkan tipe kompetisi (Opsi C)
@@ -64,13 +66,14 @@ export default function CompetitionCard({
   status,
   participantCount,
   showRegisterButton,
+  href = `/competitions/${id}`,
 }: Props) {
   const badge = statusBadge[status]
   const TypeIcon = iconByType[type]
 
   return (
     <Link
-      href={`/competitions/${id}`}
+      href={href}
       className="group block rounded-2xl overflow-hidden border border-gray-200 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 bg-white"
     >
       {/* ── Poster atau Fallback Gradient ── */}

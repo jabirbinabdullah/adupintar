@@ -5,11 +5,13 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import useSocket from '@/hooks/useSocket'
 import { useAntiCheatCapture } from '@/hooks/useAntiCheatCapture'
+import QuestionImage from '@/components/QuestionImage'
 
 type GameState = 'not_joined' | 'lobby' | 'in_progress' | 'finished'
 type ClientQuestion = {
   content: string
   options: string[]
+  imageUrl?: string | null
   index: number
   total: number
   timeLimit?: number
@@ -168,6 +170,7 @@ export default function LiveAttemptRunner({
           <p className="text-lg font-semibold text-gray-900 select-none mb-4">
             {currentQuestion.content}
           </p>
+          <QuestionImage url={currentQuestion.imageUrl} />
           <div className="grid grid-cols-2 gap-3">
             {currentQuestion.options.map((opt, i) => (
               <button

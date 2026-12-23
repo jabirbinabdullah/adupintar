@@ -1,11 +1,13 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
 import CreateTeamForm from './CreateTeamForm'
 import AvatarUpload from './AvatarUpload'
+import DemographicsForm from './DemographicsForm'
 import XpBar from '@/components/gamification/XpBar'
 import StreakIndicator from '@/components/gamification/StreakIndicator'
 import StreakWagerForm from '@/components/gamification/StreakWagerForm'
@@ -62,6 +64,9 @@ export default async function ProfilePage() {
         quizResults: {
           orderBy: { playedAt: 'desc' },
           take: 10,
+        },
+        demographics: {
+          select: { gender: true, birthYear: true, country: true, province: true },
         },
         xp: true,
         streak: true,
@@ -367,6 +372,22 @@ export default async function ProfilePage() {
             <CreateTeamForm />
           </div>
         )}
+        {user.teamId && (
+          <Link
+            href="/team"
+            className="inline-block mt-4 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-lg transition-colors"
+          >
+            {user.ledTeam ? 'Kelola Kompetisi Tim' : 'Lihat Kompetisi Tim'}
+          </Link>
+        )}
+      </div>
+
+      {/* Profil demografis opsional */}
+      <div className="bg-white border border-gray-200 rounded-2xl p-6 mb-6">
+        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
+          Data Statistik (Opsional)
+        </h2>
+        <DemographicsForm initial={user.demographics} />
       </div>
 
       {/* Statistik Tim */}

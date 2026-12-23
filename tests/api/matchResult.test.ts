@@ -20,7 +20,7 @@ vi.mock('@/lib/prisma', () => ({
       count: vi.fn(),
     },
     leagueStanding: { updateMany: vi.fn() },
-    competition: { update: vi.fn() },
+    competition: { findUnique: vi.fn(), update: vi.fn() },
     registration: { findUnique: vi.fn() },
   },
 }))

@@ -10,6 +10,21 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 ### Ditambahkan
 
 - **Sekolah Fase 2 Milestone 1 (susulan) — Grading Isian Singkat (`SHORT_ANSWER`)**: item yang sengaja ditunda saat Milestone 1 (lihat `ROADMAP.md`) sekarang selesai. Picker soal ujian tidak lagi menolak tipe `SHORT_ANSWER`; `AttemptRunner.tsx` sekarang punya input teks untuk tipe ini (sebelumnya tidak ada jalur render sama sekali, bukan cuma dibatasi). Jawaban `SHORT_ANSWER` sengaja tidak di-auto-grade (`gradeAndFinalizeAttempt` membiarkan `isCorrect`/`pointsAwarded` `null` — reuse field yang memang sudah nullable sejak M1) sehingga siswa langsung lihat skor sementara dari soal yang auto-graded, lalu diupdate + dinotifikasi (`ASSESSMENT_SCORE_UPDATED`, enum `NotificationType` baru) begitu guru menilai manual lewat UI baru `/admin/assessments/[id]/grading` (daftar soal isian + jumlah menunggu) → `/admin/assessments/[id]/grading/[questionId]` (nilai per-soal, lintas semua siswa sekaligus, partial credit 0..poin maksimal) lewat endpoint baru `PATCH /api/admin/assessments/[id]/questions/[questionId]/grade` (`lib/assessment.ts#gradeShortAnswerBatch`, transaksional). Ujian yang berisi soal isian **tidak bisa dijalankan sebagai sesi live** (M2 Slice B cuma punya tombol pilihan): server menolak saat siswa join dan saat guru memulai, sebelum `AssessmentAttempt` dibuat, dan UI tidak lagi menawarkan sesi live untuk ujian tersebut. `maxScore` kini dihitung dari jumlah poin sebenarnya (`computeAssessmentMaxScore`), menggantikan simplifikasi lama `assessment._count.questions` yang cuma benar kalau semua soal 1 poin (dipakai juga di rekap admin & ekspor Excel, kolom baru "Penilaian"). Test baru: `tests/api/assessmentGrading.test.ts`.
+- **Langganan Organizer per tim** (Fase 8.4) — model `Subscription`, kuota 3 kompetisi per bulan (WIB) untuk tier gratis, dan tanpa batas untuk tier berbayar. Admin mengatur paket, status, dan masa berlaku secara manual di `/admin/subscriptions`; belum ada payment gateway.
+- **Halaman `/team`** — ketua tim membuat dan mengelola kompetisinya sendiri, melihat sisa kuota dan status langganan. Endpoint `start`, `finish`, `edit`, `delete`, `poster`, `invite`, dan `matches/[matchId]` kini menerima admin atau ketua tim penyelenggara (`lib/competitionAccess.ts`).
+- **Branding dan sponsor** (berbayar) — nama tampilan, warna aksen, logo tim, dan satu sponsor utama per kompetisi di halaman kompetisi, scoreboard, dan file export.
+- **Export lanjutan** (berbayar) — sheet Performa Peserta, Analisis Soal, dan Profil Peserta, plus rekap semua kompetisi tim. Export admin selalu memuat sheet ini.
+- **Profil demografis opsional** — diisi dengan persetujuan yang bisa dicabut di halaman profil, dan hanya tampil sebagai agregat anonim: jumlahnya diberi derau acak, kelompok di bawah 10 orang disembunyikan, dan hasil per kompetisi dibekukan pada export pertama.
+
+### Diubah
+
+- Statistik match di `/leaderboard` hanya menghitung kompetisi platform, karena hasil kompetisi tim diisi oleh ketua timnya sendiri.
+- Hasil match divalidasi dengan Zod, dan pemenang wajib salah satu peserta match itu.
+
+### Keamanan
+
+- **Injeksi HTML di email undangan** — nama kompetisi dan nama pengundang kini di-escape (`lib/email.ts`), karena nama kompetisi bisa diisi ketua tim, bukan hanya admin.
+- Data peserta di halaman kompetisi, scoreboard, klasemen, dan hasil match dibatasi ke id, nama, dan avatar lewat `select` eksplisit di `lib/publicParticipant.ts`.
 
 ---
 
