@@ -3,6 +3,7 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { assessmentHasShortAnswer } from '@/lib/assessment'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StartAttemptButton from './StartAttemptButton'
 
@@ -46,6 +47,7 @@ export default async function AssessmentDetailPage({
   const myAttempt = assessment.attempts[0] ?? null
   const now = new Date()
   const windowOpen = now >= assessment.windowStart && now <= assessment.windowEnd
+  const liveAvailable = !(await assessmentHasShortAnswer(id))
 
   return (
     <NavbarWrapper>
@@ -128,12 +130,14 @@ export default async function AssessmentDetailPage({
         ) : windowOpen ? (
           <div className="space-y-2">
             <StartAttemptButton assessmentId={id} />
-            <Link
-              href={`/assessments/${id}/live`}
-              className="block text-center w-full px-4 py-2.5 text-sm text-gray-600 hover:text-brand-600 border border-gray-200 hover:border-brand-300 rounded-lg transition-colors"
-            >
-              Atau ikuti Sesi Live (kalau gurumu sedang menjalankannya sekarang)
-            </Link>
+            {liveAvailable && (
+              <Link
+                href={`/assessments/${id}/live`}
+                className="block text-center w-full px-4 py-2.5 text-sm text-gray-600 hover:text-brand-600 border border-gray-200 hover:border-brand-300 rounded-lg transition-colors"
+              >
+                Atau ikuti Sesi Live (kalau gurumu sedang menjalankannya sekarang)
+              </Link>
+            )}
           </div>
         ) : now < assessment.windowStart ? (
           <p className="text-center text-sm text-gray-400 bg-gray-50 rounded-lg p-3">

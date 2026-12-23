@@ -40,7 +40,11 @@ type Props = {
 }
 
 const diffLabel: Record<string, string> = { EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' }
-const typeLabel: Record<string, string> = { MULTIPLE_CHOICE: 'PG', TRUE_FALSE: 'B/S' }
+const typeLabel: Record<string, string> = {
+  MULTIPLE_CHOICE: 'PG',
+  TRUE_FALSE: 'B/S',
+  SHORT_ANSWER: 'Isian',
+}
 
 function toLocalInput(iso: string): string {
   const d = new Date(iso)
@@ -93,6 +97,9 @@ export default function AssessmentEditor({
 
   const isDraft = status === 'DRAFT'
   const isPublished = status === 'PUBLISHED'
+  // Sesi live belum mendukung soal isian (lihat assessmentHasShortAnswer) — server
+  // tetap menolak, ini cuma supaya tombol yang pasti gagal tidak ditawarkan.
+  const hasShortAnswer = questions.some((q) => q.type === 'SHORT_ANSWER')
 
   const filteredBank = useMemo(() => {
     const inAssessment = new Set(questions.map((q) => q.id))
@@ -222,12 +229,26 @@ export default function AssessmentEditor({
           <div className="flex items-center gap-2">
             {metaMsg && <span className="text-xs text-green-600">{metaMsg}</span>}
             {isPublished && (
-              <Link
-                href={`/admin/assessments/${assessment.id}/live`}
-                className="text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 px-3 py-1.5 rounded-lg"
-              >
-                Mulai Sesi Live
-              </Link>
+              <>
+                <Link
+                  href={`/admin/assessments/${assessment.id}/grading`}
+                  className="text-xs font-semibold text-gray-700 border border-gray-300 hover:bg-gray-50 px-3 py-1.5 rounded-lg"
+                >
+                  Penilaian Isian Singkat
+                </Link>
+                {hasShortAnswer ? (
+                  <span className="text-xs text-gray-500">
+                    Sesi live tidak tersedia (ada soal isian)
+                  </span>
+                ) : (
+                  <Link
+                    href={`/admin/assessments/${assessment.id}/live`}
+                    className="text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 px-3 py-1.5 rounded-lg"
+                  >
+                    Mulai Sesi Live
+                  </Link>
+                )}
+              </>
             )}
             {isDraft ? (
               <button
@@ -400,7 +421,8 @@ export default function AssessmentEditor({
               Bank Soal ({filteredBank.length})
             </p>
             <p className="text-xs text-gray-400 mb-2">
-              Hanya soal Pilihan Ganda &amp; Benar/Salah yang bisa dipakai untuk ujian.
+              Soal Isian Singkat butuh penilaian manual setelah siswa submit (lihat halaman
+              Penilaian setelah ujian dipublikasikan).
             </p>
             <div className="space-y-2">
               <input
