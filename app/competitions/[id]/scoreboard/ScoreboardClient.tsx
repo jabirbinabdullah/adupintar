@@ -3,7 +3,9 @@
 import { useEffect, useState, useCallback } from 'react'
 import { io } from 'socket.io-client'
 import StatusBadge from '@/components/StatusBadge'
+import OrganizerBanner from '@/components/competitions/OrganizerBanner'
 import { Trophy } from '@/components/icons'
+import type { CompetitionBranding } from '@/lib/subscription'
 
 type Participant = {
   user: { name: string; avatarUrl?: string | null } | null
@@ -35,12 +37,14 @@ const pName = (p: Participant | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
 export default function ScoreboardClient({
   competitionId,
   competitionName,
+  branding,
   format,
   initialMatches,
   initialStandings,
 }: {
   competitionId: string
   competitionName: string
+  branding: CompetitionBranding | null
   format: string
   initialMatches: Match[]
   initialStandings: Standing[]
@@ -106,6 +110,8 @@ export default function ScoreboardClient({
 
   return (
     <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+      {branding && <OrganizerBanner branding={branding} flush />}
+
       {/* Header */}
       <header className="flex items-center justify-between px-8 py-5 border-b border-gray-800">
         <div>

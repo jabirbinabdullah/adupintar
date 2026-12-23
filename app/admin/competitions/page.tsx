@@ -5,7 +5,7 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
-import AdminCompetitionActions from './AdminCompetitionActions'
+import CompetitionLifecycleActions from '@/components/competitions/CompetitionLifecycleActions'
 
 export default async function AdminCompetitionsPage() {
   const session = await getServerSession(authOptions)
@@ -16,6 +16,7 @@ export default async function AdminCompetitionsPage() {
     orderBy: { createdAt: 'desc' },
     include: {
       _count: { select: { registrations: true, matches: true } },
+      organizerTeam: { select: { name: true } },
     },
   })
 
@@ -39,7 +40,16 @@ export default async function AdminCompetitionsPage() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-gray-500 uppercase text-xs border-b border-gray-200">
               <tr>
-                {['Nama', 'Tipe', 'Format', 'Status', 'Peserta', 'Match', 'Tindakan'].map((h) => (
+                {[
+                  'Nama',
+                  'Penyelenggara',
+                  'Tipe',
+                  'Format',
+                  'Status',
+                  'Peserta',
+                  'Match',
+                  'Tindakan',
+                ].map((h) => (
                   <th key={h} className="px-4 py-3 text-left font-semibold">
                     {h}
                   </th>
@@ -57,6 +67,9 @@ export default async function AdminCompetitionsPage() {
                       {comp.name}
                     </Link>
                   </td>
+                  <td className="px-4 py-3 text-sm text-gray-600">
+                    {comp.organizerTeam?.name ?? 'Platform'}
+                  </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={comp.type} />
                   </td>
@@ -69,13 +82,17 @@ export default async function AdminCompetitionsPage() {
                   <td className="px-4 py-3 text-sm text-gray-600">{comp._count.registrations}</td>
                   <td className="px-4 py-3 text-sm text-gray-600">{comp._count.matches}</td>
                   <td className="px-4 py-3">
-                    <AdminCompetitionActions competitionId={comp.id} status={comp.status} />
+                    <CompetitionLifecycleActions
+                      competitionId={comp.id}
+                      status={comp.status}
+                      area="admin"
+                    />
                   </td>
                 </tr>
               ))}
               {competitions.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
                     Belum ada kompetisi.
                   </td>
                 </tr>

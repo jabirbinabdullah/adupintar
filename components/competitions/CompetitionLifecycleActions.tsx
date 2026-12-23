@@ -6,10 +6,13 @@ import { useRouter } from 'next/navigation'
 type Props = {
   competitionId: string
   status: string
+  /** Halaman pengelolaan asal: menentukan tautan Edit dan tujuan setelah hapus. */
+  area: 'admin' | 'team'
 }
 
-export default function AdminCompetitionActions({ competitionId, status }: Props) {
+export default function CompetitionLifecycleActions({ competitionId, status, area }: Props) {
   const router = useRouter()
+  const base = `/${area}/competitions/${competitionId}`
 
   const handleStart = async () => {
     const res = await fetch(`/api/competitions/${competitionId}/start`, { method: 'POST' })
@@ -36,6 +39,7 @@ export default function AdminCompetitionActions({ competitionId, status }: Props
     if (!confirm('Hapus kompetisi ini? Tindakan ini tidak dapat dibatalkan.')) return
     const res = await fetch(`/api/competitions/${competitionId}/delete`, { method: 'DELETE' })
     if (res.ok) {
+      if (area === 'team') router.push('/team')
       router.refresh()
     } else {
       const data = await res.json()
@@ -63,18 +67,20 @@ export default function AdminCompetitionActions({ competitionId, status }: Props
       )}
       {status !== 'FINISHED' && (
         <Link
-          href={`/admin/competitions/${competitionId}/edit`}
+          href={`${base}/edit`}
           className="text-xs font-semibold text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors"
         >
           Edit
         </Link>
       )}
-      <Link
-        href={`/admin/competitions/${competitionId}/paket-soal`}
-        className="text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg transition-colors"
-      >
-        Paket Soal
-      </Link>
+      {area === 'admin' && (
+        <Link
+          href={`${base}/paket-soal`}
+          className="text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg transition-colors"
+        >
+          Paket Soal
+        </Link>
+      )}
       {status === 'PENDING' && (
         <button
           onClick={handleDelete}

@@ -26,6 +26,8 @@ async function fetchLeaderboard(): Promise<LeaderboardRow[]> {
   // supaya cost query tidak ikut membesar seiring jumlah user & match bertambah.
   // "competitions" dihitung terpisah dari match_stats: itu jumlah SEMUA kompetisi yang
   // diikuti user (termasuk yang belum ada match FINISHED-nya), bukan cuma yang sudah ada hasil.
+  // Hasil match kompetisi milik tim (Fase 8.4) tidak dihitung: ketua tim bisa mengisi
+  // hasilnya sendiri, jadi peringkat global hanya memakai kompetisi platform.
   return prisma.$queryRaw<LeaderboardRow[]>`
     WITH match_stats AS (
       SELECT
@@ -35,6 +37,7 @@ async function fetchLeaderboard(): Promise<LeaderboardRow[]> {
         COALESCE(SUM(CASE WHEN m."winnerId" IS NOT NULL AND m."winnerId" != r.id THEN 1 ELSE 0 END), 0)::int AS losses,
         COUNT(m.id)::int AS played
       FROM "Registration" r
+      JOIN "Competition" c ON c.id = r."competitionId" AND c."organizerTeamId" IS NULL
       JOIN "Match" m ON m.status = 'FINISHED' AND (m."participant1Id" = r.id OR m."participant2Id" = r.id)
       WHERE r."userId" IS NOT NULL
       GROUP BY r."userId"

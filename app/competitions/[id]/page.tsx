@@ -1,10 +1,14 @@
 import { notFound } from 'next/navigation'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { organizerTeamSelect, resolveBranding } from '@/lib/subscription'
 import {
   participantName,
   publicMatchInclude,
   publicParticipantInclude,
 } from '@/lib/publicParticipant'
+import OrganizerBanner from '@/components/competitions/OrganizerBanner'
 import NavbarWrapper from '@/components/NavbarWrapper'
 import StatusBadge from '@/components/StatusBadge'
 import CompetitionActions from './CompetitionActions'
@@ -18,6 +22,7 @@ export default async function CompetitionDetailPage(props: { params: Promise<{ i
   const competition = await prisma.competition.findUnique({
     where: { id: params.id },
     include: {
+      organizerTeam: { select: { ...organizerTeamSelect, leaderId: true } },
       registrations: { include: publicParticipantInclude },
       matches: {
         orderBy: { round: 'asc' },
@@ -32,8 +37,15 @@ export default async function CompetitionDetailPage(props: { params: Promise<{ i
 
   if (!competition) notFound()
 
+  const session = await getServerSession(authOptions)
+  const canManage =
+    session?.user.role === 'ADMIN' ||
+    (!!session && competition.organizerTeam?.leaderId === session.user.id)
+  const branding = resolveBranding(competition)
+
   return (
     <NavbarWrapper>
+      {branding && <OrganizerBanner branding={branding} />}
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{competition.name}</h1>
@@ -74,6 +86,7 @@ export default async function CompetitionDetailPage(props: { params: Promise<{ i
         <div className="space-y-6">
           <MatchLiveView
             competitionId={competition.id}
+            canManage={canManage}
             format={competition.format}
             competitionType={competition.type}
             initialMatches={competition.matches}
