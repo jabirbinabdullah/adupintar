@@ -2,9 +2,12 @@ import type { NextApiRequest } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { canManageCompetition } from '@/lib/competitionAccess'
+import { updateMatchSchema } from '@/lib/schemas'
 import type { NextApiResponseServerIO } from '../../../socket'
 import { createNotifications } from '@/lib/notifications'
 import { recordActivity } from '@/lib/activity'
+import { publicMatchInclude } from '@/lib/publicParticipant'
 
 // Kalkulasi ulang standing round robin setelah match selesai
 async function updateRoundRobinStanding(
@@ -145,20 +148,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
 
   const session = await getServerSession(req, res, authOptions)
   if (!session) return res.status(401).json({ error: 'Silakan login terlebih dahulu' })
-  if (session.user.role !== 'ADMIN')
-    return res.status(403).json({ error: 'Hanya admin yang dapat mengupdate hasil match' })
 
   const competitionId = String(req.query.id)
   const matchId = String(req.query.matchId)
-
-  const { status, score1, score2, winnerId, scheduledAt, force } = req.body as {
-    status?: 'IN_PROGRESS' | 'FINISHED'
-    score1?: number
-    score2?: number
-    winnerId?: string | null
-    scheduledAt?: string | null
-    force?: boolean
+  if (!(await canManageCompetition(session.user, competitionId))) {
+    return res.status(403).json({ error: 'Hanya penyelenggara yang dapat mengupdate hasil match' })
   }
+
+  const parsed = updateMatchSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message })
+  const { status, score1, score2, winnerId, scheduledAt, force } = parsed.data
 
   try {
     const match = await prisma.match.findFirst({
@@ -167,6 +166,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     })
 
     if (!match) return res.status(404).json({ error: 'Match tidak ditemukan' })
+
+    // Tanpa ini, ID registrasi dari kompetisi lain bisa dipasang sebagai pemenang.
+    if (winnerId && winnerId !== match.participant1Id && winnerId !== match.participant2Id) {
+      return res.status(400).json({ error: 'Pemenang harus salah satu peserta match ini' })
+    }
 
     // Blokir edit match selesai kecuali admin memaksa (force override)
     if (match.status === 'FINISHED' && !force) {
@@ -255,11 +259,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     const updatedMatch = await prisma.match.update({
       where: { id: matchId },
       data: updateData,
-      include: {
-        participant1: { include: { user: true, team: true } },
-        participant2: { include: { user: true, team: true } },
-        winner: { include: { user: true, team: true } },
-      },
+      include: publicMatchInclude,
     })
 
     // Update standing round robin
