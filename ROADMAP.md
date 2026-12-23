@@ -304,7 +304,7 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 
 - [x] Tier gratis vs **Langganan Organizer** (batas kompetisi per bulan untuk tier gratis; tanpa batas + export XLSX lanjutan + branding kustom untuk tier berbayar)
 - [ ] Entry fee per-kompetisi tetap tersedia sebagai opsi tambahan (bukan wajib) via Midtrans, khusus kompetisi berhadiah — melanjutkan rencana 7.3 awal sebagai pelengkap, bukan satu-satunya jalur monetisasi. **Ditunda (23 Des 2026):** butuh akun merchant dan status legal bisnis; sengaja tidak disentuh di sprint 8.4.
-- [x] Model baru: `Subscription` (teamId, plan, status, periodEnd) — migrasi `add_team_subscription`, lalu `add_demographics_snapshot`
+- [x] Model baru: `Subscription` (teamId, plan, status, periodEnd) — migrasi `add_team_subscription`
 
 **Status:** ✅ Langganan Organizer selesai (23 Des 2026). Entry fee Midtrans masih ditunda.
 
@@ -322,8 +322,8 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 - Status efektif selalu dihitung dari `plan` + `status` + `periodEnd` saat dibaca (`isOrganizerActive`), jadi langganan berhenti tepat waktu tanpa cron.
 - Kuota dicek di dalam transaksi yang mengunci baris `Team` (`SELECT ... FOR UPDATE`), supaya request bersamaan tidak bisa menembus batas.
 - Branding: logo dan nama tim, nama tampilan khusus, warna aksen, dan satu sponsor utama per kompetisi (nama, logo, tautan) di halaman kompetisi, scoreboard, dan file export.
-- Export lanjutan: performa per peserta, analisis soal, profil peserta, dan rekap semua kompetisi tim. Export untuk ketua tim tidak memuat email peserta.
-- Profil demografis (gender, tahun lahir, negara, provinsi) opsional dengan persetujuan yang bisa dicabut (data dihapus), disimpan di tabel terpisah `UserDemographics`, dan hanya tampil sebagai agregat. Ambang jumlah saja bisa ditembus dengan akun buatan penyelenggara, jadi jumlahnya diberi derau acak, kelompok di bawah 10 orang disembunyikan, dan hasil per kompetisi dibekukan pada export pertama (`DemographicsSnapshot`). Teks persetujuan dan izin orang tua untuk pengguna di bawah umur perlu ditinjau terhadap UU PDP.
+- Export lanjutan: performa per peserta, analisis soal, dan rekap semua kompetisi tim. Export untuk ketua tim tidak memuat email peserta.
+- **Profil demografis peserta dicoret dari sprint ini (23 Des 2026)** — implementasi awal (tabel `UserDemographics` + agregat `DemographicsSnapshot`, opt-in dengan persetujuan yang bisa dicabut) sudah secara teknis solid (derau acak, ambang kelompok minimal 10 orang, dibekukan per export), tapi mengumpulkan data gender/tahun lahir/negara/provinsi perlu tinjauan izin orang tua untuk pengguna di bawah umur terhadap UU PDP sebelum diputuskan, dan itu di luar scope sprint ini. Diajukan ulang terpisah kalau memang mau dilanjutkan.
 - Ketua tim hanya bisa memakai paket kuis yang ditandai publik oleh admin, supaya soal yang belum dirilis tidak terbuka.
 - Statistik match di `/leaderboard` hanya menghitung kompetisi platform, karena ketua tim mengisi hasil kompetisinya sendiri.
 
@@ -428,7 +428,7 @@ Riset awal menemukan mesin kuis real-time (Socket.io) yang ada punya gap untuk k
 
 **Ditunda dari Milestone 1 (keputusan sadar, bukan gap):**
 
-- [ ] Ekspor PDF rekap nilai — belum ada library PDF sama sekali di codebase ini; ditunda sampai ada keputusan pilihan library
+- [x] ~~Ekspor PDF rekap nilai~~ — selesai, lihat "Susulan Milestone 1 — Ekspor PDF" di bawah (23 Des 2026)
 - [x] ~~Grading soal tipe Isian Singkat (`SHORT_ANSWER`)~~ — selesai, lihat "Susulan Milestone 1" di bawah (23 Des 2026)
 
 #### Susulan Milestone 1 — Grading Isian Singkat (`SHORT_ANSWER`)
@@ -471,6 +471,23 @@ Implementasi:
 - [x] Test baru: `tests/api/assessmentGrading.test.ts` (endpoint + `gradeShortAnswerBatch`), update
       `tests/api/assessmentAttempt.test.ts` (kasus submit dengan `SHORT_ANSWER` pending) dan
       `tests/api/assessments.test.ts` (picker sekarang menerima `SHORT_ANSWER`, bukan menolak)
+
+**Status:** ✅ Selesai (23 Des 2026).
+
+#### Susulan Milestone 1 — Ekspor PDF rekap nilai
+
+Item yang sengaja ditunda di atas, dikerjakan setelah 2 keputusan diambil:
+
+1. **Library** — `pdfkit` (MIT, tanpa temuan `npm audit`, tabel bawaan yang pindah halaman sendiri),
+   dipilih atas `@react-pdf/renderer` dan `pdfmake` yang lebih besar dan sama-sama memakai `pdfkit`
+   sebagai mesinnya.
+2. **Isi** — versi ringkas untuk dicetak (arsip / kepala sekolah), bukan salinan Excel: tanpa email,
+   jam mulai/submit, dan event anti-cheat. Karena memuat nilai semua siswa, dokumen ini tidak
+   ditujukan untuk dibagikan ke orang tua.
+
+- [x] `GET /api/admin/assessments/[id]/export-pdf` (admin-only) + generator `lib/assessmentPdf.ts`
+- [x] Tombol "Export PDF" di halaman rekap, di sebelah "Export Excel"
+- [x] Test `tests/api/assessmentExportPdf.test.ts`; verifikasi via browser di dev server dan production build
 
 **Status:** ✅ Selesai (23 Des 2026).
 
