@@ -3,15 +3,15 @@ import { useEffect, useCallback, useRef } from 'react'
 export type CheatEventType = 'TAB_SWITCH' | 'WINDOW_BLUR' | 'COPY_ATTEMPT' | 'PASTE_ATTEMPT'
 
 // Tangkap sinyal anti-cheat (tab-switch/blur, copy/paste) dan kirim ke server
-// dibatch tiap 5 detik (+ beforeunload) via POST /api/assessments/attempts/[attemptId]/events —
-// dipakai baik mode async (AttemptRunner) maupun sesi ujian live.
+// dibatch tiap 5 detik (+ beforeunload) ke postUrl — dipakai mode async (AttemptRunner),
+// sesi ujian live, dan match live kompetisi tipe QUIZ (app/quiz/[quizId]).
 export function useAntiCheatCapture({
-  attemptId,
+  postUrl,
   active,
   detectTabSwitch,
   blockCopyPaste,
 }: {
-  attemptId: string
+  postUrl: string
   active: boolean
   detectTabSwitch: boolean
   blockCopyPaste: boolean
@@ -19,16 +19,16 @@ export function useAntiCheatCapture({
   const eventBuffer = useRef<{ type: CheatEventType; occurredAt: string }[]>([])
 
   const flushEvents = useCallback(() => {
-    if (eventBuffer.current.length === 0) return
+    if (eventBuffer.current.length === 0 || !postUrl) return
     const events = eventBuffer.current
     eventBuffer.current = []
-    fetch(`/api/assessments/attempts/${attemptId}/events`, {
+    fetch(postUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ events }),
       keepalive: true,
     }).catch(() => {})
-  }, [attemptId])
+  }, [postUrl])
 
   useEffect(() => {
     if (!active) return

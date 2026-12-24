@@ -4,6 +4,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import useSocket from '@/hooks/useSocket'
+import { useAntiCheatCapture } from '@/hooks/useAntiCheatCapture'
 import type { RoomQuestion } from '@/lib/roomStore'
 import Leaderboard from '@/components/Leaderboard'
 import QuestionImage from '@/components/QuestionImage'
@@ -29,6 +30,7 @@ export default function QuizPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const matchId = searchParams?.get('matchId') ?? undefined
+  const competitionId = searchParams?.get('competitionId') ?? undefined
   const socket = useSocket()
   const { data: session } = useSession()
 
@@ -59,6 +61,18 @@ export default function QuizPage() {
   const joinPayloadRef = useRef<JoinPayload | null>(null)
   const needsRejoinRef = useRef(false)
   const questionIndexRef = useRef<number | null>(null)
+
+  // Anti-cheat (Fase 9.3) — hanya untuk match live kompetisi tipe QUIZ (matchId &
+  // competitionId ada di query string), bukan untuk sesi kuis santai berdiri sendiri.
+  useAntiCheatCapture({
+    postUrl:
+      matchId && competitionId
+        ? `/api/competitions/${competitionId}/matches/${matchId}/cheat-events`
+        : '',
+    active: Boolean(matchId && competitionId) && hasJoined && gameState !== 'finished',
+    detectTabSwitch: true,
+    blockCopyPaste: true,
+  })
 
   const spectatorUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/quiz/${quizId}/spectate` : ''

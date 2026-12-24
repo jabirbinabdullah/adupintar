@@ -65,6 +65,8 @@ model User {
   duelsAsChallenger Duel[]        @relation("DuelChallenger")
   duelsAsOpponent   Duel[]        @relation("DuelOpponent")
 
+  quizCheatEvents AntiCheatEvent[]
+
   @@index([kelasId])
 }
 
@@ -727,6 +729,7 @@ model Competition {
   chatMessages    ChatMessage[]
   invitations     Invitation[]
   questionAnswers QuestionAnswer[]
+  cheatEvents     AntiCheatEvent[]
 
   @@index([organizerTeamId, createdAt])
 }
@@ -827,6 +830,8 @@ model Match {
 
   winnerId String?
   winner   Registration? @relation("Winner", fields: [winnerId], references: [id])
+
+  cheatEvents AntiCheatEvent[]
 
   @@unique([participant1Id, participant2Id, competitionId, round, bracket])
 }
@@ -963,9 +968,22 @@ model AntiCheatEvent {
   occurredAt DateTime           @default(now())
   meta       Json?
 
-  attemptId String
-  attempt   AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  // Asesmen (mode async/live, Fase 2) — attemptId diisi.
+  attemptId String?
+  attempt   AssessmentAttempt? @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  // Match kompetisi tipe QUIZ (Fase 9.3) — competitionId/matchId/userId diisi, attemptId kosong.
+  competitionId String?
+  competition   Competition? @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+
+  matchId String?
+  match   Match?  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([attemptId])
+  @@index([competitionId])
+  @@index([matchId])
   @@index([type])
 }

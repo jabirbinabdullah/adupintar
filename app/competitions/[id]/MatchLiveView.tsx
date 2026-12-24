@@ -138,7 +138,7 @@ function MatchCard({
             <button
               onClick={async () => {
                 await sendUpdate({ status: 'IN_PROGRESS', score1: 0, score2: 0 })
-                router.push(`/quiz/${match.id}?matchId=${match.id}`)
+                router.push(`/quiz/${match.id}?matchId=${match.id}&competitionId=${competitionId}`)
               }}
               disabled={saving}
               className="text-sm px-3 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-lg"
@@ -150,7 +150,11 @@ function MatchCard({
           {match.status === 'IN_PROGRESS' && isQuiz && (
             <div className="flex items-center gap-2">
               <button
-                onClick={() => router.push(`/quiz/${match.id}?matchId=${match.id}`)}
+                onClick={() =>
+                  router.push(
+                    `/quiz/${match.id}?matchId=${match.id}&competitionId=${competitionId}`
+                  )
+                }
                 className="text-sm px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
               >
                 Gabung Kuis
