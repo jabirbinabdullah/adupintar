@@ -383,11 +383,29 @@ Kajian lanjutan yang secara eksplisit membedah pengalaman web vs mobile (Kahoot,
 
 Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hilang untuk evaluasi Fase 9+):
 
-- **Format turnamen lanjutan (Swiss/double-elimination) + fair-play/anti-cheat** — Challonge/Toornament menunjukkan format bracket lanjutan & auto-scheduling jadi pembeda platform kompetisi serius; deteksi tab-switch/focus-loss relevan untuk kompetisi berhadiah. Layak dievaluasi lagi mengingat Adu Pintar fokus ke kompetisi tim, bukan cuma kuis kasual.
+- **Format turnamen lanjutan (Swiss/double-elimination)** — Challonge/Toornament menunjukkan format bracket lanjutan & auto-scheduling jadi pembeda platform kompetisi serius. Layak dievaluasi lagi mengingat Adu Pintar fokus ke kompetisi tim, bukan cuma kuis kasual.
 
   > **Catatan (13 Agu 2026):** Riset benchmarking lanjutan menemukan Challonge dan Toornament — pemain besar di kategori tournament tool — sama-sama lemah di pengelolaan bracket dari HP (mobile-first admin tooling), bukan di format itu sendiri. Ini celah kompetitif yang lebih realistis diisi lebih dulu dibanding Swiss/double-elimination, kalau item ini dievaluasi ulang di Fase 9+.
 
 - **i18n / multi-bahasa** — ditunda karena target pasar masih domestik Indonesia; investasi arsitektur (routing, konten DB) baru sepadan kalau ada rencana ekspansi regional.
+
+---
+
+## Fase 9 — Fair-Play & Anti-Cheat
+
+**Tujuan:** Deteksi tab-switch/focus-loss & percobaan copy-paste selama match live kompetisi tipe Kuis — perluasan dari anti-cheat Asesmen (Sekolah Fase 2 M1) ke mesin kompetisi umum, relevan untuk kompetisi berhadiah/serius.
+
+### 9.1 Fair-Play / Anti-Cheat untuk Kompetisi QUIZ
+
+Lingkup disepakati (24 Des 2026): berlaku untuk semua kompetisi `CompetitionType.QUIZ` (bukan field "berhadiah" baru — tidak ada field prize di model `Competition`), log anti-cheat bisa dilihat admin **dan** ketua tim penyelenggara.
+
+- [x] Generalisasi model `AntiCheatEvent` (sebelumnya khusus `AssessmentAttempt`) — `attemptId` jadi nullable, tambah `competitionId`/`matchId`/`userId` + relasi, reuse enum `AntiCheatEventType` yang sama
+- [x] Endpoint `POST /api/competitions/[id]/matches/[matchId]/cheat-events` — auth memastikan pengirim adalah salah satu peserta match, event diam-diam diabaikan untuk match yang sudah selesai (sama seperti pola Asesmen)
+- [x] Hook `useAntiCheatCapture` digeneralisasi (`postUrl` alih-alih `attemptId` khusus Asesmen) dan dipasang di `app/quiz/[quizId]/page.tsx` — aktif hanya saat halaman ini dibuka sebagai match kompetisi (query `matchId`+`competitionId`), tidak untuk sesi kuis santai berdiri sendiri
+- [x] Halaman log `app/competitions/[id]/anti-cheat` (admin & ketua tim lewat `canManageCompetition`), dikelompokkan per peserta dengan ringkasan jumlah per tipe event. Link ditambahkan di detail kompetisi admin & tim, hanya untuk kompetisi tipe QUIZ
+- [x] Test unit & integration (endpoint baru + regresi jalur Asesmen lama setelah `attemptId` jadi nullable), verifikasi end-to-end terhadap Postgres nyata (termasuk cascade delete)
+
+**Status:** ✅ Selesai (24 Des 2026).
 
 ---
 
@@ -607,7 +625,8 @@ Fase 1 (Fondasi)  →  Fase 2 (Arsitektur)  →  Fase 3 (Fitur)  →  Fase 4 (Po
 Selesaikan Fase 1 sepenuhnya sebelum masuk Fase 2. Fase 3 bisa dikerjakan item per item tanpa urutan ketat.
 Fase 4–6 bisa dikerjakan per item sesuai prioritas. Fase 7 (7.1–7.2) sudah selesai; 7.3 (monetisasi) direvisi
 di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 (langganan)
-sudah selesai, sisanya entry fee Midtrans yang ditunda.
+sudah selesai, sisanya entry fee Midtrans yang ditunda. Fase 9 (fair-play/anti-cheat, promosi
+dari "Dipertimbangkan, Belum Diprioritaskan"): 9.1 selesai.
 
 ---
 
@@ -650,3 +669,4 @@ sudah selesai, sisanya entry fee Midtrans yang ditunda.
 | —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live      | ✅ Selesai (8 Sep 2026)                                 |
 | —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment      | ✅ Selesai (10 Sep 2026)                                |
 | —    | **Sekolah** Fase 2 M1 (susulan) — Grading Isian Singkat | ✅ Selesai (23 Des 2026)                                |
+| 9    | Fair-play / anti-cheat kompetisi QUIZ                   | ✅ Selesai (24 Des 2026)                                |

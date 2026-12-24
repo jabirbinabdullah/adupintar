@@ -71,6 +71,14 @@ export default async function ManageTeamCompetitionPage(props: {
           >
             Scoreboard
           </Link>
+          {competition.type === 'QUIZ' && (
+            <Link
+              href={`/competitions/${id}/anti-cheat`}
+              className="text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition-colors"
+            >
+              ⚠ Anti-Cheat
+            </Link>
+          )}
           <CompetitionLifecycleActions competitionId={id} status={competition.status} area="team" />
         </div>
       </div>

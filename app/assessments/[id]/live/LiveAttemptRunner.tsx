@@ -41,7 +41,7 @@ export default function LiveAttemptRunner({
   const [result, setResult] = useState<FinishedResult | null>(null)
 
   useAntiCheatCapture({
-    attemptId: attemptId ?? '',
+    postUrl: attemptId ? `/api/assessments/attempts/${attemptId}/events` : '',
     active: Boolean(attemptId) && gameState !== 'finished',
     detectTabSwitch,
     blockCopyPaste,

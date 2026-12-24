@@ -92,6 +92,14 @@ export default async function AdminCompetitionDetailPage(props: {
             >
               Lihat Halaman
             </Link>
+            {competition.type === 'QUIZ' && (
+              <Link
+                href={`/competitions/${competition.id}/anti-cheat`}
+                className="text-sm font-medium px-3 py-1.5 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+              >
+                ⚠ Anti-Cheat
+              </Link>
+            )}
           </div>
         </div>
       </div>
