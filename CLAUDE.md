@@ -20,7 +20,7 @@ Platform kuis multiplayer real-time dan manajemen kompetisi tim/individu. Versi 
 | Email            | Nodemailer via SMTP (undangan kompetisi)                                                            |
 | Error monitoring | Sentry                                                                                              |
 | Testing          | Vitest + Testing Library                                                                            |
-| Deploy           | Vercel + Neon + Upstash                                                                             |
+| Deploy           | Vercel + Neon + Upstash, atau server Linux (`docs/deploy-linux.md`)                                 |
 
 ## Keputusan Router
 

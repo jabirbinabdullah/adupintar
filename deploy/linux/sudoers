@@ -1,0 +1,3 @@
+# Salin ke /etc/sudoers.d/adupintar (mode 0440). Hanya dua perintah ini yang
+# dibutuhkan deploy.sh.
+adupintar ALL=(root) NOPASSWD: /usr/bin/systemctl restart adupintar.service, /usr/bin/systemctl start adupintar-backup.service

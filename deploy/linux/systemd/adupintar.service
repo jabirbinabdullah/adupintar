@@ -1,0 +1,26 @@
+[Unit]
+Description=Adu Pintar (Next.js + Socket.io)
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+User=adupintar
+WorkingDirectory=/opt/adupintar/current
+Environment=NODE_ENV=production
+# Next.js membaca .env sendiri dari WorkingDirectory
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+# Server Socket.io baru dibuat saat /api/socket dibuka pertama kali. Tanpa
+# panggilan ini, koneksi WebSocket menggantung setelah setiap restart.
+ExecStartPost=/usr/bin/curl --noproxy * -fsS -o /dev/null --max-time 10 --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/api/socket
+Restart=always
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+# Cache gambar dan halaman di .next/cache
+ReadWritePaths=/opt/adupintar/releases
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Jadwal weekly-ai-summary Adu Pintar
+
+[Timer]
+# Sama dengan vercel.json; Senin 00.30 WIB
+OnCalendar=Sun *-*-* 17:30:00 UTC
+AccuracySec=1min
+Unit=adupintar-cron@weekly-ai-summary.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Jadwal streak-reminder Adu Pintar
+
+[Timer]
+# Sama dengan vercel.json; setiap hari 19.00 WIB
+OnCalendar=*-*-* 12:00:00 UTC
+AccuracySec=1min
+Unit=adupintar-cron@streak-reminder.service
+
+[Install]
+WantedBy=timers.target

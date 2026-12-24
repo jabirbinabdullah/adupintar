@@ -1,0 +1,17 @@
+[Unit]
+Description=Cadangan database Adu Pintar
+Requires=postgresql.service
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+UMask=0077
+# Perintahnya ditulis di sini, bukan di skrip dalam folder aplikasi: berjalan
+# sebagai postgres, jadi tidak boleh bisa diubah oleh pengguna adupintar.
+ExecStart=/bin/sh -ec 'f=/var/backups/adupintar/adupintar-$$(date -u +%%Y%%m%%d%%H%%M%%S).dump; pg_dump -Fc adupintar -f "$$f.sementara"; mv "$$f.sementara" "$$f"; find /var/backups/adupintar -name "adupintar-*.dump*" -mtime +14 -delete'
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/backups/adupintar

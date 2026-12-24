@@ -1,0 +1,11 @@
+[Unit]
+Description=Jadwal league-finalize Adu Pintar
+
+[Timer]
+# Sama dengan vercel.json; Senin 00.10 WIB
+OnCalendar=Sun *-*-* 17:10:00 UTC
+AccuracySec=1min
+Unit=adupintar-cron@league-finalize.service
+
+[Install]
+WantedBy=timers.target

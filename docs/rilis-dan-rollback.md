@@ -2,6 +2,8 @@
 
 Dokumen ini menjawab tiga pertanyaan: versi mana yang sedang berjalan, bagaimana membuat rilis, dan bagaimana kembali ke versi sebelumnya.
 
+Dokumen ini membahas deploy di Vercel. Untuk server Linux sendiri, lihat [Deploy ke server Linux](deploy-linux.md).
+
 ## Versi yang sedang berjalan
 
 - Tiap rilis punya tag Git `vX.Y.Z` di GitHub (daftar: `git tag -l 'v*'`).
