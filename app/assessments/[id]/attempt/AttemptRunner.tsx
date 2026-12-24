@@ -180,7 +180,7 @@ export default function AttemptRunner({
 
   // ── Anti-cheat (tab-switch/blur, copy-paste) ────────────────────────────
   const { flush: flushEvents } = useAntiCheatCapture({
-    attemptId,
+    postUrl: `/api/assessments/attempts/${attemptId}/events`,
     active: attempt?.status === 'IN_PROGRESS',
     detectTabSwitch,
     blockCopyPaste,

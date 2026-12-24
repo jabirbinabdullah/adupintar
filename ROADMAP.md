@@ -417,9 +417,13 @@ Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hil
 
 Lingkup disepakati (24 Des 2026): berlaku untuk semua kompetisi `CompetitionType.QUIZ` (bukan field "berhadiah" baru — tidak ada field prize di model `Competition`), log anti-cheat bisa dilihat admin **dan** ketua tim penyelenggara.
 
-- [ ] Belum dimulai — sprint terpisah setelah format bracket (9.1–9.2) selesai.
+- [x] Generalisasi model `AntiCheatEvent` (sebelumnya khusus `AssessmentAttempt`) — `attemptId` jadi nullable, tambah `competitionId`/`matchId`/`userId` + relasi, reuse enum `AntiCheatEventType` yang sama
+- [x] Endpoint `POST /api/competitions/[id]/matches/[matchId]/cheat-events` — auth memastikan pengirim adalah salah satu peserta match, event diam-diam diabaikan untuk match yang sudah selesai (sama seperti pola Asesmen)
+- [x] Hook `useAntiCheatCapture` digeneralisasi (`postUrl` alih-alih `attemptId` khusus Asesmen) dan dipasang di `app/quiz/[quizId]/page.tsx` — aktif hanya saat halaman ini dibuka sebagai match kompetisi (query `matchId`+`competitionId`), tidak untuk sesi kuis santai berdiri sendiri
+- [x] Halaman log `app/competitions/[id]/anti-cheat` (admin & ketua tim lewat `canManageCompetition`), dikelompokkan per peserta dengan ringkasan jumlah per tipe event. Link ditambahkan di detail kompetisi admin & tim, hanya untuk kompetisi tipe QUIZ
+- [x] Test unit & integration (endpoint baru + regresi jalur Asesmen lama setelah `attemptId` jadi nullable), verifikasi end-to-end terhadap Postgres nyata (termasuk cascade delete)
 
-**Status:** ⏳ Belum dimulai.
+**Status:** ✅ Selesai (24 Des 2026).
 
 ---
 
@@ -640,8 +644,7 @@ Selesaikan Fase 1 sepenuhnya sebelum masuk Fase 2. Fase 3 bisa dikerjakan item p
 Fase 4–6 bisa dikerjakan per item sesuai prioritas. Fase 7 (7.1–7.2) sudah selesai; 7.3 (monetisasi) direvisi
 di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 (langganan)
 sudah selesai, sisanya entry fee Midtrans yang ditunda. Fase 9 (promosi dari "Dipertimbangkan, Belum
-Diprioritaskan"): 9.1 (double-elimination) dan 9.2 (Swiss) selesai; 9.3 (anti-cheat QUIZ) sprint terpisah,
-belum dimulai.
+Diprioritaskan"): 9.1 (double-elimination), 9.2 (Swiss), dan 9.3 (anti-cheat QUIZ) selesai.
 
 ---
 
@@ -686,4 +689,4 @@ belum dimulai.
 | —    | **Sekolah** Fase 2 M1 (susulan) — Grading Isian Singkat | ✅ Selesai (23 Des 2026)                                |
 | 9    | Format turnamen double-elimination                      | ✅ Selesai (24 Des 2026)                                |
 | 9    | Format turnamen Swiss                                   | ✅ Selesai (24 Des 2026)                                |
-| 9    | Fair-play / anti-cheat kompetisi QUIZ                   | ⏳ Belum dimulai                                        |
+| 9    | Fair-play / anti-cheat kompetisi QUIZ                   | ✅ Selesai (24 Des 2026)                                |
