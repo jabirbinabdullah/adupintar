@@ -401,7 +401,7 @@ Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hil
 - [x] UI: pilihan format baru di form buat kompetisi, label di `CompetitionCard`/profil/invite/`StatusBadge`, dan label bagian bracket (Winners/Losers/Grand Final) di daftar match, live view, scoreboard, serta export Excel (kolom "Babak/Ronde" + juara akhir dari grand final, bukan sekadar ronde dengan nomor terbesar)
 - [x] Test unit (`tests/unit/doubleElimination.test.ts`) — konvergensi 2–16 peserta, invariant "tereliminasi = tepat 2 kekalahan", bracket reset, idempotensi — dan integration test `start.ts`/`matches/[matchId].ts`
 
-**Status:** ✅ Selesai (24 Des 2026).
+**Status:** ✅ Selesai & merge ke `master` (24 Des 2026, PR #108, commit `7dd5f10`).
 
 ### 9.2 Format Swiss
 
@@ -411,7 +411,7 @@ Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hil
 - [x] UI: pilihan format baru di form buat kompetisi, label format, dan panel Klasemen (sebelumnya cuma tampil untuk ROUND_ROBIN) kini juga tampil untuk SWISS di halaman kompetisi, scoreboard, dan detail admin. Sekalian memperbaiki gap yang tertinggal dari sprint 9.1: tombol finish match & validasi wajib-pemenang di `MatchResultEditor.tsx`/`MatchLiveView.tsx` ternyata belum pernah diperluas ke `DOUBLE_ELIMINATION` — sekarang diperbaiki sekaligus (format gugur manapun kini konsisten wajib pilih pemenang manual, tidak ada opsi seri).
 - [x] Test unit (`tests/unit/swissSystem.test.ts`) — formula jumlah ronde, seeding, konvergensi 2–16 peserta, seri, idempotensi, dan tingkat rematch yang tetap rendah secara agregat — dan integration test `start.ts`/`matches/[matchId].ts`
 
-**Status:** ✅ Selesai (24 Des 2026).
+**Status:** ✅ Selesai & merge ke `master` (24 Des 2026, PR #109, commit `3e77773`).
 
 ### 9.3 Fair-Play / Anti-Cheat untuk Kompetisi QUIZ
 
@@ -423,7 +423,7 @@ Lingkup disepakati (24 Des 2026): berlaku untuk semua kompetisi `CompetitionType
 - [x] Halaman log `app/competitions/[id]/anti-cheat` (admin & ketua tim lewat `canManageCompetition`), dikelompokkan per peserta dengan ringkasan jumlah per tipe event. Link ditambahkan di detail kompetisi admin & tim, hanya untuk kompetisi tipe QUIZ
 - [x] Test unit & integration (endpoint baru + regresi jalur Asesmen lama setelah `attemptId` jadi nullable), verifikasi end-to-end terhadap Postgres nyata (termasuk cascade delete)
 
-**Status:** ✅ Selesai (24 Des 2026).
+**Status:** ✅ Selesai & merge ke `master` (24 Des 2026, PR #110, commit `097d414`).
 
 ---
 
@@ -687,6 +687,6 @@ Diprioritaskan"): 9.1 (double-elimination), 9.2 (Swiss), dan 9.3 (anti-cheat QUI
 | —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live      | ✅ Selesai (8 Sep 2026)                                 |
 | —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment      | ✅ Selesai (10 Sep 2026)                                |
 | —    | **Sekolah** Fase 2 M1 (susulan) — Grading Isian Singkat | ✅ Selesai (23 Des 2026)                                |
-| 9    | Format turnamen double-elimination                      | ✅ Selesai (24 Des 2026)                                |
-| 9    | Format turnamen Swiss                                   | ✅ Selesai (24 Des 2026)                                |
-| 9    | Fair-play / anti-cheat kompetisi QUIZ                   | ✅ Selesai (24 Des 2026)                                |
+| 9    | Format turnamen double-elimination                      | ✅ Selesai & merge (24 Des 2026, PR #108)               |
+| 9    | Format turnamen Swiss                                   | ✅ Selesai & merge (24 Des 2026, PR #109)               |
+| 9    | Fair-play / anti-cheat kompetisi QUIZ                   | ✅ Selesai & merge (24 Des 2026, PR #110)               |
