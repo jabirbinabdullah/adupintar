@@ -1,0 +1,14 @@
+[Unit]
+Description=Cron Adu Pintar: %i
+Requires=adupintar.service
+After=adupintar.service
+
+[Service]
+Type=oneshot
+User=adupintar
+EnvironmentFile=/opt/adupintar/.env
+ExecStart=/opt/adupintar/current/deploy/linux/cron.sh %i
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

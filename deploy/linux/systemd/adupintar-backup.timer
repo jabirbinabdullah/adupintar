@@ -1,0 +1,10 @@
+[Unit]
+Description=Jadwal cadangan database Adu Pintar
+
+[Timer]
+# 02.15 WIB
+OnCalendar=*-*-* 19:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
