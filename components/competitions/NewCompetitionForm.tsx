@@ -282,6 +282,7 @@ export default function NewCompetitionForm({ teamQuizzes }: Props) {
             <option value="SINGLE_ELIMINATION">Sistem Gugur</option>
             <option value="ROUND_ROBIN">Round Robin</option>
             <option value="DOUBLE_ELIMINATION">Double Elimination</option>
+            <option value="SWISS">Swiss</option>
             <option value="HYBRID" disabled>
               Hybrid (belum tersedia)
             </option>

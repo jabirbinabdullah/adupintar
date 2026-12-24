@@ -9,9 +9,11 @@ import { createNotifications } from '@/lib/notifications'
 import { recordActivity } from '@/lib/activity'
 import { publicMatchInclude } from '@/lib/publicParticipant'
 import { advanceDoubleElimination } from '@/lib/doubleElimination'
+import { advanceSwiss } from '@/lib/swissSystem'
 
-// Kalkulasi ulang standing round robin setelah match selesai
-async function updateRoundRobinStanding(
+// Kalkulasi ulang standing (LeagueStanding) setelah match selesai — dipakai ROUND_ROBIN & SWISS,
+// keduanya reuse model standing poin yang sama (menang 3, seri 1, kalah 0).
+async function updatePointsStanding(
   competitionId: string,
   p1Id: string,
   p2Id: string,
@@ -54,8 +56,8 @@ async function updateRoundRobinStanding(
   }
 }
 
-// Balikkan standing round robin (untuk koreksi hasil)
-async function reverseRoundRobinStanding(
+// Balikkan standing (untuk koreksi hasil) — ROUND_ROBIN & SWISS
+async function reversePointsStanding(
   competitionId: string,
   p1Id: string,
   p2Id: string,
@@ -172,6 +174,53 @@ async function advanceDoubleEliminationBracket(competitionId: string) {
   }
 }
 
+// Regenerasi ronde Swiss berikutnya via lib/swissSystem.ts — jumlah peserta dihitung dari
+// ronde 1 (semua peserta pasti main di ronde 1, termasuk yang dapat bye).
+async function advanceSwissBracket(competitionId: string) {
+  const existing = await prisma.match.findMany({
+    where: { competitionId },
+    select: {
+      round: true,
+      participant1Id: true,
+      participant2Id: true,
+      winnerId: true,
+      status: true,
+    },
+  })
+
+  const participantCount = new Set(
+    existing
+      .filter((m) => m.round === 1)
+      .flatMap((m) => [m.participant1Id, m.participant2Id])
+      .filter((id): id is string => !!id)
+  ).size
+
+  const { newMatches, tournamentFinished } = advanceSwiss(existing, participantCount)
+
+  if (newMatches.length > 0) {
+    await prisma.match.createMany({
+      data: newMatches.map((m) => ({ ...m, competitionId })),
+    })
+
+    // Bye otomatis menang — tidak lewat handler PUT biasa, poinnya dikreditkan manual di sini.
+    for (const m of newMatches) {
+      if (m.status === 'FINISHED' && m.winnerId) {
+        await prisma.leagueStanding.updateMany({
+          where: { competitionId, registrationId: m.winnerId },
+          data: { wins: { increment: 1 }, points: { increment: 3 }, played: { increment: 1 } },
+        })
+      }
+    }
+  }
+
+  if (tournamentFinished) {
+    await prisma.competition.update({
+      where: { id: competitionId },
+      data: { status: 'FINISHED' },
+    })
+  }
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponseServerIO) {
   if (req.method !== 'PUT') {
     return res.status(405).json({ error: 'Method not allowed' })
@@ -214,11 +263,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     const isOverride = match.status === 'FINISHED' && force === true
     if (
       isOverride &&
-      match.competition.format === 'ROUND_ROBIN' &&
+      (match.competition.format === 'ROUND_ROBIN' || match.competition.format === 'SWISS') &&
       match.participant1Id &&
       match.participant2Id
     ) {
-      await reverseRoundRobinStanding(
+      await reversePointsStanding(
         competitionId,
         match.participant1Id,
         match.participant2Id,
@@ -297,14 +346,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       include: publicMatchInclude,
     })
 
-    // Update standing round robin
+    // Update standing (ROUND_ROBIN & SWISS reuse model LeagueStanding yang sama)
     if (
       status === 'FINISHED' &&
-      match.competition.format === 'ROUND_ROBIN' &&
+      (match.competition.format === 'ROUND_ROBIN' || match.competition.format === 'SWISS') &&
       match.participant1Id &&
       match.participant2Id
     ) {
-      await updateRoundRobinStanding(
+      await updatePointsStanding(
         competitionId,
         match.participant1Id,
         match.participant2Id,
@@ -320,6 +369,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     // Regenerasi bracket double elimination (winners/losers/grand final)
     if (status === 'FINISHED' && match.competition.format === 'DOUBLE_ELIMINATION' && !isOverride) {
       await advanceDoubleEliminationBracket(competitionId)
+    }
+
+    // Regenerasi ronde Swiss berikutnya (atau selesaikan kompetisi) begitu ronde saat ini tuntas
+    if (status === 'FINISHED' && match.competition.format === 'SWISS' && !isOverride) {
+      await advanceSwissBracket(competitionId)
     }
 
     // Auto-finish round robin jika semua match selesai

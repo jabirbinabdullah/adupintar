@@ -29,6 +29,11 @@ type Props = {
 
 type Mode = 'idle' | 'schedule' | 'result' | 'override'
 
+// Format gugur (single/double elimination) mewajibkan pemenang — tidak ada hasil seri.
+// ROUND_ROBIN & SWISS membolehkan seri (winnerId dikosongkan).
+const requiresWinner = (format: string) =>
+  format === 'SINGLE_ELIMINATION' || format === 'DOUBLE_ELIMINATION'
+
 function pName(p: Participant | null): string {
   if (!p) return 'BYE'
   return p.user?.name ?? p.team?.name ?? '?'
@@ -123,7 +128,7 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
         <div className="flex gap-2 pt-1">
           <button
             onClick={() => handleFinish(true)}
-            disabled={loading || (format === 'SINGLE_ELIMINATION' && !winnerId)}
+            disabled={loading || (requiresWinner(format) && !winnerId)}
             className="flex-1 py-1.5 bg-yellow-600 hover:bg-yellow-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors"
           >
             {loading ? '...' : 'Simpan Koreksi'}
@@ -217,7 +222,7 @@ export default function MatchResultEditor({ match, competitionId, format }: Prop
       <div className="flex gap-2 pt-1">
         <button
           onClick={() => handleFinish(false)}
-          disabled={loading || (format === 'SINGLE_ELIMINATION' && !winnerId)}
+          disabled={loading || (requiresWinner(format) && !winnerId)}
           className="flex-1 py-1.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors"
         >
           {loading ? '...' : 'Selesaikan Match'}
@@ -287,15 +292,15 @@ function ScoreWinnerFields({
 
       <div>
         <label className="text-xs text-gray-500">
-          {format === 'SINGLE_ELIMINATION' ? 'Pemenang (wajib)' : 'Pemenang (kosongkan jika seri)'}
+          {requiresWinner(format) ? 'Pemenang (wajib)' : 'Pemenang (kosongkan jika seri)'}
         </label>
         <select
           value={winnerId}
           onChange={(e) => onWinner(e.target.value)}
           className="w-full mt-0.5 px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white"
         >
-          {format !== 'SINGLE_ELIMINATION' && <option value="">Seri</option>}
-          {format === 'SINGLE_ELIMINATION' && <option value="">-- Pilih Pemenang --</option>}
+          {!requiresWinner(format) && <option value="">Seri</option>}
+          {requiresWinner(format) && <option value="">-- Pilih Pemenang --</option>}
           {participant1 && <option value={participant1.id}>{p1}</option>}
           {participant2 && <option value={participant2.id}>{p2}</option>}
         </select>

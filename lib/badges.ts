@@ -62,6 +62,7 @@ export const STATUS_TONE: Record<string, BadgeTone> = {
   ROUND_ROBIN: 'success',
   HYBRID: 'neutral',
   DOUBLE_ELIMINATION: 'purple',
+  SWISS: 'brand',
 
   // StageType (paket soal)
   WAJIB: 'info',

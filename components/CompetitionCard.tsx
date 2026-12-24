@@ -34,6 +34,7 @@ const labelByFormat: Record<CompetitionFormat, string> = {
   ROUND_ROBIN: 'Round Robin',
   HYBRID: 'Hybrid',
   DOUBLE_ELIMINATION: 'Double Elimination',
+  SWISS: 'Swiss',
 }
 
 const labelByType: Record<CompetitionType, string> = {
