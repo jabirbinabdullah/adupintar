@@ -94,20 +94,7 @@ git commit -m "chore(db): <deskripsi perubahan schema>"
 git push origin <branch>
 ```
 
-**Saat deploy ke production**, Vercel perlu menjalankan `prisma migrate deploy` (bukan `dev`).
-Pastikan script build di `package.json` sudah termasuk:
-
-```json
-"build": "prisma generate && prisma migrate deploy && next build"
-```
-
-Atau migration bisa dijalankan manual via Neon Console jika perlu.
-
-Cek `package.json` untuk konfirmasi:
-
-```bash
-grep -A2 '"build"' package.json
-```
+**Saat deploy ke production**, Vercel menjalankan `npm run vercel-build` (`vercel.json`), yang menerapkan `prisma migrate deploy` hanya untuk build production. Tidak perlu langkah manual; detailnya di `docs/rilis-dan-rollback.md`.
 
 ## Aturan
 
