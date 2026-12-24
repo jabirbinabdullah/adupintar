@@ -6,6 +6,8 @@ import { canManageCompetition } from '@/lib/competitionAccess'
 import type { Registration } from '@prisma/client'
 import { createNotifications } from '@/lib/notifications'
 import type { NextApiResponseServerIO } from '../../socket'
+import { seedDoubleEliminationBracket } from '@/lib/doubleElimination'
+import { seedSwissBracket } from '@/lib/swissSystem'
 
 function shuffle<T>(array: T[]): T[] {
   const result = [...array]
@@ -97,6 +99,54 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
           data: { status: 'IN_PROGRESS' },
         }),
       ])
+    } else if (competition.format === 'DOUBLE_ELIMINATION') {
+      if (competition.registrations.length < 2) {
+        return res.status(400).json({ error: 'Double elimination membutuhkan minimal 2 peserta' })
+      }
+      const bracketMatches = seedDoubleEliminationBracket(
+        competition.registrations.map((r) => r.id)
+      ).map((m) => ({ ...m, competitionId: competition.id }))
+
+      await prisma.$transaction([
+        prisma.match.createMany({ data: bracketMatches }),
+        prisma.competition.update({
+          where: { id: competition.id },
+          data: { status: 'IN_PROGRESS' },
+        }),
+      ])
+    } else if (competition.format === 'SWISS') {
+      const regs = competition.registrations
+      if (regs.length < 2) {
+        return res.status(400).json({ error: 'Swiss membutuhkan minimal 2 peserta' })
+      }
+
+      const bracketMatches = seedSwissBracket(regs.map((r) => r.id)).map((m) => ({
+        ...m,
+        competitionId: competition.id,
+      }))
+      const standings = regs.map((reg: Registration) => ({
+        competitionId: competition.id,
+        registrationId: reg.id,
+      }))
+
+      await prisma.$transaction([
+        prisma.leagueStanding.createMany({ data: standings }),
+        prisma.match.createMany({ data: bracketMatches }),
+        prisma.competition.update({
+          where: { id: competition.id },
+          data: { status: 'IN_PROGRESS' },
+        }),
+      ])
+
+      // Bye ronde 1 (peserta ganjil) langsung FINISHED saat dibuat — tidak lewat handler
+      // PUT biasa, jadi poin kemenangannya di-kreditkan manual di sini.
+      const byeWinnerId = bracketMatches.find((m) => m.status === 'FINISHED')?.winnerId
+      if (byeWinnerId) {
+        await prisma.leagueStanding.updateMany({
+          where: { competitionId: competition.id, registrationId: byeWinnerId },
+          data: { wins: { increment: 1 }, points: { increment: 3 }, played: { increment: 1 } },
+        })
+      }
     } else {
       return res.status(400).json({ error: 'Format kompetisi ini belum didukung' })
     }

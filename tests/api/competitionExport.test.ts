@@ -138,21 +138,36 @@ describe('resolveChampion', () => {
   const p = (name: string) => ({ user: { name }, team: null })
   const base = { status: 'FINISHED', format: 'SINGLE_ELIMINATION', matches: [], standings: [] }
 
+  const m = (round: number, winner: ReturnType<typeof p>, bracket = 'WINNERS') => ({
+    round,
+    bracket,
+    status: 'FINISHED',
+    winner,
+  })
+
   it('sistem gugur: pemenang match final', () => {
-    const matches = [
-      { round: 1, winner: p('A') },
-      { round: 1, winner: p('B') },
-      { round: 2, winner: p('B') },
-    ]
+    const matches = [m(1, p('A')), m(1, p('B')), m(2, p('B'))]
     expect(resolveChampion({ ...base, matches })).toBe('B')
   })
 
   it('sistem gugur yang dihentikan sebelum final tidak punya juara', () => {
-    const matches = [
-      { round: 1, winner: p('A') },
-      { round: 1, winner: p('B') },
-    ]
+    const matches = [m(1, p('A')), m(1, p('B'))]
     expect(resolveChampion({ ...base, matches })).toBe('-')
+  })
+
+  it('double elimination: pemenang grand final', () => {
+    const matches = [m(2, p('A'), 'WINNERS'), m(3, p('B'), 'LOSERS'), m(1, p('A'), 'GRAND_FINAL')]
+    expect(resolveChampion({ ...base, format: 'DOUBLE_ELIMINATION', matches })).toBe('A')
+  })
+
+  it('double elimination dengan bracket reset: pemenang grand final ronde 2', () => {
+    const matches = [m(1, p('A'), 'GRAND_FINAL'), m(2, p('B'), 'GRAND_FINAL')]
+    expect(resolveChampion({ ...base, format: 'DOUBLE_ELIMINATION', matches })).toBe('B')
+  })
+
+  it('double elimination yang belum sampai grand final tidak punya juara', () => {
+    const matches = [m(2, p('A'), 'WINNERS')]
+    expect(resolveChampion({ ...base, format: 'DOUBLE_ELIMINATION', matches })).toBe('-')
   })
 
   it('round robin: semua pemuncak dengan poin sama disebut', () => {

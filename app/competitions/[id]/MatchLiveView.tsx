@@ -16,6 +16,11 @@ const statusLabel: Record<string, string> = {
   FINISHED: 'Selesai',
 }
 
+// Format gugur (single/double elimination) mewajibkan pemenang dipilih manual — tidak ada
+// hasil seri. ROUND_ROBIN & SWISS membolehkan seri, pemenang diturunkan otomatis dari skor.
+const requiresManualWinner = (format: string) =>
+  format === 'SINGLE_ELIMINATION' || format === 'DOUBLE_ELIMINATION'
+
 // ── MatchCard ─────────────────────────────────────────────────────────────────
 
 function MatchCard({
@@ -189,7 +194,7 @@ function MatchCard({
                 </div>
               </div>
 
-              {format === 'SINGLE_ELIMINATION' && (
+              {requiresManualWinner(format) && (
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleFinishElimination(match.participant1Id!)}
@@ -208,7 +213,7 @@ function MatchCard({
                 </div>
               )}
 
-              {format === 'ROUND_ROBIN' && (
+              {!requiresManualWinner(format) && (
                 <button
                   onClick={handleFinishRoundRobin}
                   disabled={saving}
@@ -295,7 +300,7 @@ export default function MatchLiveView({
 
     // Refresh standings dari server setelah match selesai (agar akurat)
     socket.on('match-updated', async (updated: PublicMatch) => {
-      if (updated.status === 'FINISHED' && format === 'ROUND_ROBIN') {
+      if (updated.status === 'FINISHED' && (format === 'ROUND_ROBIN' || format === 'SWISS')) {
         const res = await fetch(`/api/competitions/${competitionId}/standings`)
         if (res.ok) {
           const { data } = await res.json()
@@ -314,18 +319,35 @@ export default function MatchLiveView({
     setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
   }
 
-  // Kelompokkan match per babak
+  // Kelompokkan match per (bracket, babak) — nomor babak tidak unik lintas bracket
+  // di double elimination (winners/losers/grand final bisa sama-sama babak 1).
+  const bracketOrder = ['WINNERS', 'LOSERS', 'GRAND_FINAL']
   const rounds = matches.reduce(
     (acc, m) => {
-      ;(acc[m.round] = acc[m.round] ?? []).push(m)
+      const key = `${m.bracket}:${m.round}`
+      ;(acc[key] = acc[key] ?? []).push(m)
       return acc
     },
-    {} as Record<number, PublicMatch[]>
+    {} as Record<string, PublicMatch[]>
   )
+  const roundKeys = Object.keys(rounds).sort((a, b) => {
+    const [bracketA, roundA] = a.split(':')
+    const [bracketB, roundB] = b.split(':')
+    if (bracketA !== bracketB)
+      return bracketOrder.indexOf(bracketA) - bracketOrder.indexOf(bracketB)
+    return Number(roundA) - Number(roundB)
+  })
+  const roundLabel = (key: string) => {
+    const [bracket, round] = key.split(':')
+    if (bracket === 'GRAND_FINAL') return round === '2' ? 'Grand Final (Reset)' : 'Grand Final'
+    return format === 'DOUBLE_ELIMINATION'
+      ? `Babak ${round} — ${bracket === 'WINNERS' ? 'Winners' : 'Losers'}`
+      : `Babak ${round}`
+  }
 
   return (
     <div className="space-y-6">
-      {format === 'ROUND_ROBIN' && standings.length > 0 && (
+      {(format === 'ROUND_ROBIN' || format === 'SWISS') && standings.length > 0 && (
         <div>
           <h2 className="font-semibold text-gray-800 mb-3">Klasemen</h2>
           <LeagueTable standings={standings} />
@@ -337,11 +359,13 @@ export default function MatchLiveView({
           {format === 'SINGLE_ELIMINATION' ? 'Bagan Pertandingan' : 'Pertandingan'}
         </h2>
         <div className="space-y-6">
-          {Object.entries(rounds).map(([round, roundMatches]) => (
-            <div key={round}>
-              <h4 className="text-sm font-semibold text-gray-500 uppercase mb-2">Babak {round}</h4>
+          {roundKeys.map((key) => (
+            <div key={key}>
+              <h4 className="text-sm font-semibold text-gray-500 uppercase mb-2">
+                {roundLabel(key)}
+              </h4>
               <div className="space-y-2">
-                {roundMatches.map((m) => (
+                {rounds[key].map((m) => (
                   <MatchCard
                     key={m.id}
                     match={m}

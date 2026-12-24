@@ -14,7 +14,7 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     competition: { findUnique: vi.fn(), update: vi.fn() },
     match: { createMany: vi.fn() },
-    leagueStanding: { createMany: vi.fn() },
+    leagueStanding: { createMany: vi.fn(), updateMany: vi.fn() },
     registration: { findMany: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -250,6 +250,125 @@ describe('POST /api/competitions/[id]/start', () => {
 
       const [standingArg] = vi.mocked(prisma.leagueStanding.createMany).mock.calls[0]
       expect((standingArg as { data: unknown[] }).data).toHaveLength(4)
+    })
+  })
+
+  describe('DOUBLE_ELIMINATION', () => {
+    it('menolak jika kurang dari 2 peserta', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'DOUBLE_ELIMINATION',
+        registrations: REGS.slice(0, 1),
+      } as never)
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+      expect(res._status).toBe(400)
+      expect((res._json as { error: string }).error).toMatch(/minimal 2 peserta/)
+    })
+
+    it('memulai dengan 4 peserta — membuat 2 match winners bracket ronde 1', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'DOUBLE_ELIMINATION',
+        registrations: REGS,
+      } as never)
+
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+
+      expect(res._status).toBe(200)
+      expect(prisma.$transaction).toHaveBeenCalledOnce()
+
+      const [matchArg] = vi.mocked(prisma.match.createMany).mock.calls[0]
+      const matches = (matchArg as { data: { round: number; bracket: string }[] }).data
+      expect(matches).toHaveLength(2)
+      expect(matches.every((m) => m.round === 1 && m.bracket === 'WINNERS')).toBe(true)
+    })
+
+    it('memulai dengan 3 peserta — peserta ganjil mendapat bye (FINISHED otomatis)', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'DOUBLE_ELIMINATION',
+        registrations: REGS.slice(0, 3),
+      } as never)
+
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+
+      expect(res._status).toBe(200)
+      const [matchArg] = vi.mocked(prisma.match.createMany).mock.calls[0]
+      const matches = (matchArg as { data: { status?: string; winnerId?: string }[] }).data
+      const byeMatch = matches.find((m) => m.status === 'FINISHED')
+      expect(byeMatch).toBeDefined()
+      expect(byeMatch?.winnerId).toBeDefined()
+    })
+  })
+
+  describe('SWISS', () => {
+    it('menolak jika kurang dari 2 peserta', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'SWISS',
+        registrations: REGS.slice(0, 1),
+      } as never)
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+      expect(res._status).toBe(400)
+      expect((res._json as { error: string }).error).toMatch(/minimal 2 peserta/)
+    })
+
+    it('memulai dengan 4 peserta — membuat 2 match ronde 1 dan 4 standing', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'SWISS',
+        registrations: REGS,
+      } as never)
+
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+
+      expect(res._status).toBe(200)
+      expect(prisma.$transaction).toHaveBeenCalledOnce()
+
+      const [matchArg] = vi.mocked(prisma.match.createMany).mock.calls[0]
+      const matches = (matchArg as { data: { round: number }[] }).data
+      expect(matches).toHaveLength(2)
+      expect(matches.every((m) => m.round === 1)).toBe(true)
+
+      const [standingArg] = vi.mocked(prisma.leagueStanding.createMany).mock.calls[0]
+      expect((standingArg as { data: unknown[] }).data).toHaveLength(4)
+
+      // Jumlah peserta genap — tidak ada bye, jadi tidak ada kredit poin manual.
+      expect(prisma.leagueStanding.updateMany).not.toHaveBeenCalled()
+    })
+
+    it('memulai dengan 3 peserta — peserta ganjil dapat bye & langsung dikredit 3 poin', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'SWISS',
+        registrations: REGS.slice(0, 3),
+      } as never)
+
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+
+      expect(res._status).toBe(200)
+      const [matchArg] = vi.mocked(prisma.match.createMany).mock.calls[0]
+      const matches = (matchArg as { data: { status?: string; winnerId?: string }[] }).data
+      const byeMatch = matches.find((m) => m.status === 'FINISHED')
+      expect(byeMatch).toBeDefined()
+      expect(byeMatch?.winnerId).toBeDefined()
+
+      expect(prisma.leagueStanding.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { competitionId: 'comp-1', registrationId: byeMatch?.winnerId },
+          data: expect.objectContaining({
+            wins: { increment: 1 },
+            points: { increment: 3 },
+            played: { increment: 1 },
+          }),
+        })
+      )
     })
   })
 
