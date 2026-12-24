@@ -86,7 +86,12 @@ export function summarizeAnswers(
 
 const championInclude = {
   matches: {
-    select: { round: true, winner: { include: publicParticipantInclude } },
+    select: {
+      round: true,
+      bracket: true,
+      status: true,
+      winner: { include: publicParticipantInclude },
+    },
   },
   standings: { include: { registration: { include: publicParticipantInclude } } },
 } satisfies Prisma.CompetitionInclude
@@ -94,7 +99,12 @@ const championInclude = {
 type ChampionSource = {
   status: string
   format: string
-  matches: { round: number; winner: Parameters<typeof participantName>[0] }[]
+  matches: {
+    round: number
+    bracket: string
+    status: string
+    winner: Parameters<typeof participantName>[0]
+  }[]
   standings: { points: number; registration: Parameters<typeof participantName>[0] }[]
 }
 
@@ -104,6 +114,15 @@ export function resolveChampion(c: ChampionSource): string {
     const top = Math.max(...c.standings.map((s) => s.points))
     const leaders = c.standings.filter((s) => s.points === top && top > 0)
     return leaders.map((s) => participantName(s.registration)).join(', ') || '-'
+  }
+  if (c.format === 'DOUBLE_ELIMINATION') {
+    // Juara = pemenang match grand final terakhir (ronde 2 kalau sampai bracket reset).
+    const grandFinals = c.matches.filter(
+      (m) => m.bracket === 'GRAND_FINAL' && m.status === 'FINISHED'
+    )
+    if (grandFinals.length === 0) return '-'
+    const last = grandFinals.reduce((a, b) => (b.round > a.round ? b : a))
+    return participantName(last.winner, '-')
   }
   // Sistem gugur: juara hanya pasti kalau babak terakhir tinggal satu match.
   const lastRound = Math.max(...c.matches.map((m) => m.round))
@@ -215,7 +234,9 @@ export async function buildCompetitionWorkbook(competitionId: string, options: E
         'Dijadwalkan',
       ],
       ...competition.matches.map((m) => [
-        m.round,
+        competition.format === 'DOUBLE_ELIMINATION'
+          ? `${m.round} (${m.bracket === 'GRAND_FINAL' ? 'Grand Final' : m.bracket === 'LOSERS' ? 'Losers' : 'Winners'})`
+          : m.round,
         participantName(m.participant1),
         m.score1 ?? '-',
         m.score2 ?? '-',

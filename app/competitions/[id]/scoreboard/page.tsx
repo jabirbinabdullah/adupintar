@@ -30,6 +30,7 @@ export default async function ScoreboardPage(props: { params: Promise<{ id: stri
   const serializeMatch = (m: (typeof competition.matches)[0]) => ({
     id: m.id,
     round: m.round,
+    bracket: m.bracket,
     status: m.status,
     score1: m.score1,
     score2: m.score2,

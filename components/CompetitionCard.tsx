@@ -33,6 +33,7 @@ const labelByFormat: Record<CompetitionFormat, string> = {
   SINGLE_ELIMINATION: 'Sistem Gugur',
   ROUND_ROBIN: 'Round Robin',
   HYBRID: 'Hybrid',
+  DOUBLE_ELIMINATION: 'Double Elimination',
 }
 
 const labelByType: Record<CompetitionType, string> = {
