@@ -672,6 +672,7 @@ enum CompetitionFormat {
   ROUND_ROBIN
   HYBRID
   DOUBLE_ELIMINATION
+  SWISS
 }
 
 enum CompetitionStatus {

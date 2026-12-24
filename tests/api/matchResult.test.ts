@@ -87,6 +87,12 @@ const DE_MATCH_BASE = {
   competition: { id: 'comp-1', name: 'Piala Sains', format: 'DOUBLE_ELIMINATION' },
 }
 
+// Match dasar untuk Swiss (ronde 1)
+const SWISS_MATCH_BASE = {
+  ...RR_MATCH_BASE,
+  competition: { id: 'comp-1', name: 'Turnamen Swiss', format: 'SWISS' },
+}
+
 // Participant mock
 const P1_REG = { id: 'reg-1', user: { id: 'u-1', name: 'Budi' }, team: null }
 const P2_REG = { id: 'reg-2', user: { id: 'u-2', name: 'Ani' }, team: null }
@@ -351,6 +357,177 @@ describe('PUT /api/competitions/[id]/matches/[matchId]', () => {
           expect.objectContaining({ round: 1, bracket: 'LOSERS', competitionId: 'comp-1' }),
         ])
       )
+    })
+  })
+
+  describe('SWISS', () => {
+    beforeEach(() => {
+      ;(prisma.match as unknown as { findMany: ReturnType<typeof vi.fn> }).findMany = vi
+        .fn()
+        .mockResolvedValue([])
+      ;(prisma.match as unknown as { createMany: ReturnType<typeof vi.fn> }).createMany = vi
+        .fn()
+        .mockResolvedValue({} as never)
+    })
+
+    it('membolehkan finish tanpa winnerId (seri)', async () => {
+      vi.mocked(prisma.match.findFirst).mockResolvedValue(SWISS_MATCH_BASE as never)
+      vi.mocked(prisma.match.update).mockResolvedValue(makeUpdatedMatch(null) as never)
+      vi.mocked(prisma.leagueStanding.updateMany).mockResolvedValue({ count: 1 } as never)
+
+      const res = makeRes()
+      await matchHandler(
+        makeReq({ status: 'FINISHED', score1: 1, score2: 1 }, { id: 'comp-1', matchId: 'match-1' }),
+        res
+      )
+
+      expect(res._status).toBe(200)
+      // Seri: masing-masing peserta +1 poin (bukan menang/kalah)
+      expect(prisma.leagueStanding.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { competitionId: 'comp-1', registrationId: 'reg-1' },
+          data: expect.objectContaining({ draws: { increment: 1 }, points: { increment: 1 } }),
+        })
+      )
+    })
+
+    it('belum meregenerasi ronde 2 kalau ronde 1 belum semua selesai', async () => {
+      vi.mocked(prisma.match.findFirst).mockResolvedValue(SWISS_MATCH_BASE as never)
+      vi.mocked(prisma.match.update).mockResolvedValue(makeUpdatedMatch('reg-1') as never)
+      vi.mocked(prisma.leagueStanding.updateMany).mockResolvedValue({ count: 1 } as never)
+
+      const findManyMock = vi.fn().mockResolvedValue([
+        {
+          round: 1,
+          participant1Id: 'reg-1',
+          participant2Id: 'reg-2',
+          winnerId: 'reg-1',
+          status: 'FINISHED',
+        },
+        {
+          round: 1,
+          participant1Id: 'reg-3',
+          participant2Id: 'reg-4',
+          winnerId: null,
+          status: 'PENDING',
+        },
+      ] as never)
+      const createManyMock = vi.fn().mockResolvedValue({} as never)
+      ;(prisma.match as unknown as { findMany: typeof findManyMock }).findMany = findManyMock
+      ;(prisma.match as unknown as { createMany: typeof createManyMock }).createMany =
+        createManyMock
+
+      const res = makeRes()
+      await matchHandler(
+        makeReq(
+          { status: 'FINISHED', score1: 3, score2: 1, winnerId: 'reg-1' },
+          { id: 'comp-1', matchId: 'match-1' }
+        ),
+        res
+      )
+
+      expect(res._status).toBe(200)
+      expect(createManyMock).not.toHaveBeenCalled()
+    })
+
+    it('meregenerasi ronde 2 saat ronde 1 tuntas (4 peserta)', async () => {
+      vi.mocked(prisma.match.findFirst).mockResolvedValue(SWISS_MATCH_BASE as never)
+      vi.mocked(prisma.match.update).mockResolvedValue(makeUpdatedMatch('reg-1') as never)
+      vi.mocked(prisma.leagueStanding.updateMany).mockResolvedValue({ count: 1 } as never)
+
+      const findManyMock = vi.fn().mockResolvedValue([
+        {
+          round: 1,
+          participant1Id: 'reg-1',
+          participant2Id: 'reg-2',
+          winnerId: 'reg-1',
+          status: 'FINISHED',
+        },
+        {
+          round: 1,
+          participant1Id: 'reg-3',
+          participant2Id: 'reg-4',
+          winnerId: 'reg-3',
+          status: 'FINISHED',
+        },
+      ] as never)
+      const createManyMock = vi.fn().mockResolvedValue({} as never)
+      ;(prisma.match as unknown as { findMany: typeof findManyMock }).findMany = findManyMock
+      ;(prisma.match as unknown as { createMany: typeof createManyMock }).createMany =
+        createManyMock
+
+      const res = makeRes()
+      await matchHandler(
+        makeReq(
+          { status: 'FINISHED', score1: 3, score2: 1, winnerId: 'reg-1' },
+          { id: 'comp-1', matchId: 'match-1' }
+        ),
+        res
+      )
+
+      expect(res._status).toBe(200)
+      expect(createManyMock).toHaveBeenCalledTimes(1)
+      const created = createManyMock.mock.calls[0][0].data as Array<{ round: number }>
+      expect(created.every((m) => m.round === 2)).toBe(true)
+      expect(created).toHaveLength(2) // reg-1 vs reg-3 (menang), reg-2 vs reg-4 (kalah)
+      expect(vi.mocked(prisma.competition.update)).not.toHaveBeenCalled()
+    })
+
+    it('menyelesaikan kompetisi saat ronde terakhir tuntas (4 peserta, 2 ronde)', async () => {
+      vi.mocked(prisma.match.findFirst).mockResolvedValue(SWISS_MATCH_BASE as never)
+      vi.mocked(prisma.match.update).mockResolvedValue(makeUpdatedMatch('reg-1') as never)
+      vi.mocked(prisma.leagueStanding.updateMany).mockResolvedValue({ count: 1 } as never)
+
+      const findManyMock = vi.fn().mockResolvedValue([
+        {
+          round: 1,
+          participant1Id: 'reg-1',
+          participant2Id: 'reg-2',
+          winnerId: 'reg-1',
+          status: 'FINISHED',
+        },
+        {
+          round: 1,
+          participant1Id: 'reg-3',
+          participant2Id: 'reg-4',
+          winnerId: 'reg-3',
+          status: 'FINISHED',
+        },
+        {
+          round: 2,
+          participant1Id: 'reg-1',
+          participant2Id: 'reg-3',
+          winnerId: 'reg-1',
+          status: 'FINISHED',
+        },
+        {
+          round: 2,
+          participant1Id: 'reg-2',
+          participant2Id: 'reg-4',
+          winnerId: 'reg-4',
+          status: 'FINISHED',
+        },
+      ] as never)
+      const createManyMock = vi.fn().mockResolvedValue({} as never)
+      ;(prisma.match as unknown as { findMany: typeof findManyMock }).findMany = findManyMock
+      ;(prisma.match as unknown as { createMany: typeof createManyMock }).createMany =
+        createManyMock
+
+      const res = makeRes()
+      await matchHandler(
+        makeReq(
+          { status: 'FINISHED', score1: 3, score2: 1, winnerId: 'reg-1' },
+          { id: 'comp-1', matchId: 'match-1' }
+        ),
+        res
+      )
+
+      expect(res._status).toBe(200)
+      expect(createManyMock).not.toHaveBeenCalled()
+      expect(prisma.competition.update).toHaveBeenCalledWith({
+        where: { id: 'comp-1' },
+        data: { status: 'FINISHED' },
+      })
     })
   })
 

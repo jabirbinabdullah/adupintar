@@ -35,6 +35,9 @@ type Standing = {
 
 const pName = (p: Participant | null) => p?.user?.name ?? p?.team?.name ?? 'TBD'
 
+// ROUND_ROBIN & SWISS sama-sama pakai model LeagueStanding untuk klasemen.
+const usesStandings = (format: string) => format === 'ROUND_ROBIN' || format === 'SWISS'
+
 export default function ScoreboardClient({
   competitionId,
   competitionName,
@@ -79,7 +82,7 @@ export default function ScoreboardClient({
           : [...prev, updated]
       )
       setLastUpdate(new Date())
-      if (updated.status === 'FINISHED' && format === 'ROUND_ROBIN') {
+      if (updated.status === 'FINISHED' && usesStandings(format)) {
         refreshStandings()
       }
     })
@@ -162,7 +165,7 @@ export default function ScoreboardClient({
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-0">
         {/* Kolom kiri — Klasemen (Round Robin) */}
-        {format === 'ROUND_ROBIN' && (
+        {usesStandings(format) && (
           <div className="lg:col-span-1 border-r border-gray-800 p-6">
             <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">
               Klasemen
@@ -201,7 +204,7 @@ export default function ScoreboardClient({
         )}
 
         {/* Kolom kanan — Match aktif */}
-        <div className={`p-6 ${format === 'ROUND_ROBIN' ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+        <div className={`p-6 ${usesStandings(format) ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
           {/* Tab babak */}
           {roundKeys.length > 1 && (
             <div className="flex gap-2 mb-5 flex-wrap">

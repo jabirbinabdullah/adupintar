@@ -183,47 +183,48 @@ export default async function AdminCompetitionDetailPage(props: {
             )}
           </div>
 
-          {/* Klasemen (Round Robin) */}
-          {competition.format === 'ROUND_ROBIN' && competition.standings.length > 0 && (
-            <div className="mt-6">
-              <h2 className="text-base font-semibold text-gray-800 mb-3">Klasemen</h2>
-              <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-                <table className="w-full text-xs">
-                  <thead className="bg-gray-50 text-gray-400 uppercase border-b border-gray-100">
-                    <tr>
-                      <th className="px-3 py-2 text-left">#</th>
-                      <th className="px-3 py-2 text-left">Nama</th>
-                      <th className="px-3 py-2 text-center">M</th>
-                      <th className="px-3 py-2 text-center">W</th>
-                      <th className="px-3 py-2 text-center">D</th>
-                      <th className="px-3 py-2 text-center">L</th>
-                      <th className="px-3 py-2 text-center font-bold text-gray-600">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {competition.standings.map((s, idx) => {
-                      const name = s.registration.user?.name ?? s.registration.team?.name ?? '?'
-                      return (
-                        <tr key={s.id} className={idx === 0 ? 'bg-yellow-50' : ''}>
-                          <td className="px-3 py-2 text-gray-400">{idx + 1}</td>
-                          <td className="px-3 py-2 font-medium text-gray-900 truncate max-w-[80px]">
-                            {name}
-                          </td>
-                          <td className="px-3 py-2 text-center text-gray-600">{s.played}</td>
-                          <td className="px-3 py-2 text-center text-green-600">{s.wins}</td>
-                          <td className="px-3 py-2 text-center text-gray-500">{s.draws}</td>
-                          <td className="px-3 py-2 text-center text-red-400">{s.losses}</td>
-                          <td className="px-3 py-2 text-center font-bold text-gray-900">
-                            {s.points}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+          {/* Klasemen (Round Robin & Swiss — sama-sama pakai LeagueStanding) */}
+          {(competition.format === 'ROUND_ROBIN' || competition.format === 'SWISS') &&
+            competition.standings.length > 0 && (
+              <div className="mt-6">
+                <h2 className="text-base font-semibold text-gray-800 mb-3">Klasemen</h2>
+                <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-gray-50 text-gray-400 uppercase border-b border-gray-100">
+                      <tr>
+                        <th className="px-3 py-2 text-left">#</th>
+                        <th className="px-3 py-2 text-left">Nama</th>
+                        <th className="px-3 py-2 text-center">M</th>
+                        <th className="px-3 py-2 text-center">W</th>
+                        <th className="px-3 py-2 text-center">D</th>
+                        <th className="px-3 py-2 text-center">L</th>
+                        <th className="px-3 py-2 text-center font-bold text-gray-600">Pts</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {competition.standings.map((s, idx) => {
+                        const name = s.registration.user?.name ?? s.registration.team?.name ?? '?'
+                        return (
+                          <tr key={s.id} className={idx === 0 ? 'bg-yellow-50' : ''}>
+                            <td className="px-3 py-2 text-gray-400">{idx + 1}</td>
+                            <td className="px-3 py-2 font-medium text-gray-900 truncate max-w-[80px]">
+                              {name}
+                            </td>
+                            <td className="px-3 py-2 text-center text-gray-600">{s.played}</td>
+                            <td className="px-3 py-2 text-center text-green-600">{s.wins}</td>
+                            <td className="px-3 py-2 text-center text-gray-500">{s.draws}</td>
+                            <td className="px-3 py-2 text-center text-red-400">{s.losses}</td>
+                            <td className="px-3 py-2 text-center font-bold text-gray-900">
+                              {s.points}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          )}
+            )}
         </div>
 
         {/* Kolom kanan: Match per Round */}

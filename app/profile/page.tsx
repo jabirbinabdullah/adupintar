@@ -25,6 +25,7 @@ const formatLabel: Record<string, string> = {
   ROUND_ROBIN: 'Round Robin',
   HYBRID: 'Hybrid',
   DOUBLE_ELIMINATION: 'Double Elimination',
+  SWISS: 'Swiss',
 }
 
 const compStatusLabel: Record<string, string> = {

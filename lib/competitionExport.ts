@@ -110,7 +110,7 @@ type ChampionSource = {
 
 export function resolveChampion(c: ChampionSource): string {
   if (c.status !== 'FINISHED') return '-'
-  if (c.format === 'ROUND_ROBIN') {
+  if (c.format === 'ROUND_ROBIN' || c.format === 'SWISS') {
     const top = Math.max(...c.standings.map((s) => s.points))
     const leaders = c.standings.filter((s) => s.points === top && top > 0)
     return leaders.map((s) => participantName(s.registration)).join(', ') || '-'
@@ -249,7 +249,10 @@ export async function buildCompetitionWorkbook(competitionId: string, options: E
     [12, 22, 8, 8, 22, 22, 12, 25]
   )
 
-  if (competition.format === 'ROUND_ROBIN' && competition.standings.length > 0) {
+  if (
+    (competition.format === 'ROUND_ROBIN' || competition.format === 'SWISS') &&
+    competition.standings.length > 0
+  ) {
     addSheet(
       wb,
       'Klasemen',
