@@ -253,6 +253,57 @@ describe('POST /api/competitions/[id]/start', () => {
     })
   })
 
+  describe('DOUBLE_ELIMINATION', () => {
+    it('menolak jika kurang dari 2 peserta', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'DOUBLE_ELIMINATION',
+        registrations: REGS.slice(0, 1),
+      } as never)
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+      expect(res._status).toBe(400)
+      expect((res._json as { error: string }).error).toMatch(/minimal 2 peserta/)
+    })
+
+    it('memulai dengan 4 peserta — membuat 2 match winners bracket ronde 1', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'DOUBLE_ELIMINATION',
+        registrations: REGS,
+      } as never)
+
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+
+      expect(res._status).toBe(200)
+      expect(prisma.$transaction).toHaveBeenCalledOnce()
+
+      const [matchArg] = vi.mocked(prisma.match.createMany).mock.calls[0]
+      const matches = (matchArg as { data: { round: number; bracket: string }[] }).data
+      expect(matches).toHaveLength(2)
+      expect(matches.every((m) => m.round === 1 && m.bracket === 'WINNERS')).toBe(true)
+    })
+
+    it('memulai dengan 3 peserta — peserta ganjil mendapat bye (FINISHED otomatis)', async () => {
+      vi.mocked(prisma.competition.findUnique).mockResolvedValue({
+        ...BASE_COMPETITION,
+        format: 'DOUBLE_ELIMINATION',
+        registrations: REGS.slice(0, 3),
+      } as never)
+
+      const res = makeRes()
+      await startHandler(makeReq({ id: 'comp-1' }), res)
+
+      expect(res._status).toBe(200)
+      const [matchArg] = vi.mocked(prisma.match.createMany).mock.calls[0]
+      const matches = (matchArg as { data: { status?: string; winnerId?: string }[] }).data
+      const byeMatch = matches.find((m) => m.status === 'FINISHED')
+      expect(byeMatch).toBeDefined()
+      expect(byeMatch?.winnerId).toBeDefined()
+    })
+  })
+
   it('menolak format HYBRID yang belum didukung', async () => {
     vi.mocked(prisma.competition.findUnique).mockResolvedValue({
       ...BASE_COMPETITION,

@@ -80,6 +80,13 @@ const SE_MATCH_BASE = {
   competition: { id: 'comp-1', name: 'Piala Sains', format: 'SINGLE_ELIMINATION' },
 }
 
+// Match dasar untuk double elimination (winners bracket ronde 1)
+const DE_MATCH_BASE = {
+  ...RR_MATCH_BASE,
+  bracket: 'WINNERS',
+  competition: { id: 'comp-1', name: 'Piala Sains', format: 'DOUBLE_ELIMINATION' },
+}
+
 // Participant mock
 const P1_REG = { id: 'reg-1', user: { id: 'u-1', name: 'Budi' }, team: null }
 const P2_REG = { id: 'reg-2', user: { id: 'u-2', name: 'Ani' }, team: null }
@@ -231,6 +238,118 @@ describe('PUT /api/competitions/[id]/matches/[matchId]', () => {
         expect.objectContaining({
           data: expect.objectContaining({ status: 'FINISHED', winnerId: 'reg-1' }),
         })
+      )
+    })
+  })
+
+  describe('DOUBLE_ELIMINATION', () => {
+    it('menolak finish tanpa winnerId', async () => {
+      vi.mocked(prisma.match.findFirst).mockResolvedValue(DE_MATCH_BASE as never)
+      const res = makeRes()
+      await matchHandler(
+        makeReq({ status: 'FINISHED', score1: 3, score2: 1 }, { id: 'comp-1', matchId: 'match-1' }),
+        res
+      )
+      expect(res._status).toBe(400)
+      expect((res._json as { error: string }).error).toMatch(/membutuhkan pemenang/)
+    })
+
+    it('menyelesaikan match dan meregenerasi bracket losers/grand final via lib/doubleElimination', async () => {
+      vi.mocked(prisma.match.findFirst).mockResolvedValue(DE_MATCH_BASE as never)
+      vi.mocked(prisma.match.update).mockResolvedValue(makeUpdatedMatch('reg-1') as never)
+
+      // Simulasikan state bracket setelah match ini selesai: 1 match winners bracket lain
+      // (belum selesai) — advanceDoubleElimination hanya akan melihat match yang sudah ada.
+      const findManyMock = vi.fn().mockResolvedValue([
+        {
+          round: 1,
+          bracket: 'WINNERS',
+          participant1Id: 'reg-1',
+          participant2Id: 'reg-2',
+          winnerId: 'reg-1',
+          status: 'FINISHED',
+        },
+        {
+          round: 1,
+          bracket: 'WINNERS',
+          participant1Id: 'reg-3',
+          participant2Id: 'reg-4',
+          winnerId: null,
+          status: 'PENDING',
+        },
+      ] as never)
+      const createManyMock = vi.fn().mockResolvedValue({} as never)
+      ;(prisma.match as unknown as { findMany: typeof findManyMock }).findMany = findManyMock
+      ;(prisma.match as unknown as { createMany: typeof createManyMock }).createMany =
+        createManyMock
+
+      const res = makeRes()
+      await matchHandler(
+        makeReq(
+          { status: 'FINISHED', score1: 3, score2: 1, winnerId: 'reg-1' },
+          { id: 'comp-1', matchId: 'match-1' }
+        ),
+        res
+      )
+
+      expect(res._status).toBe(200)
+      expect(findManyMock).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { competitionId: 'comp-1' } })
+      )
+      // Winners bracket ronde 1 belum semua selesai (match reg-3 vs reg-4 masih pending) —
+      // belum ada match baru yang perlu dibuat.
+      expect(createManyMock).not.toHaveBeenCalled()
+    })
+
+    it('meregenerasi winners bracket ronde 2 saat semua match ronde 1 selesai', async () => {
+      vi.mocked(prisma.match.findFirst).mockResolvedValue(DE_MATCH_BASE as never)
+      vi.mocked(prisma.match.update).mockResolvedValue(makeUpdatedMatch('reg-1') as never)
+
+      const findManyMock = vi.fn().mockResolvedValue([
+        {
+          round: 1,
+          bracket: 'WINNERS',
+          participant1Id: 'reg-1',
+          participant2Id: 'reg-2',
+          winnerId: 'reg-1',
+          status: 'FINISHED',
+        },
+        {
+          round: 1,
+          bracket: 'WINNERS',
+          participant1Id: 'reg-3',
+          participant2Id: 'reg-4',
+          winnerId: 'reg-3',
+          status: 'FINISHED',
+        },
+      ] as never)
+      const createManyMock = vi.fn().mockResolvedValue({} as never)
+      ;(prisma.match as unknown as { findMany: typeof findManyMock }).findMany = findManyMock
+      ;(prisma.match as unknown as { createMany: typeof createManyMock }).createMany =
+        createManyMock
+
+      const res = makeRes()
+      await matchHandler(
+        makeReq(
+          { status: 'FINISHED', score1: 3, score2: 1, winnerId: 'reg-1' },
+          { id: 'comp-1', matchId: 'match-1' }
+        ),
+        res
+      )
+
+      expect(res._status).toBe(200)
+      expect(createManyMock).toHaveBeenCalledTimes(1)
+      const created = createManyMock.mock.calls[0][0].data as Array<{
+        round: number
+        bracket: string
+      }>
+      // Winners bracket ronde 2 (reg-1 vs reg-3) DAN losers bracket ronde 1 (reg-2 vs reg-4)
+      // harus dibuat sekaligus.
+      expect(created).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ round: 2, bracket: 'WINNERS', competitionId: 'comp-1' }),
+          expect.objectContaining({ round: 1, bracket: 'LOSERS', competitionId: 'comp-1' }),
+        ])
       )
     })
   })

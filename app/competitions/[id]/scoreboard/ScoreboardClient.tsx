@@ -14,6 +14,7 @@ type Participant = {
 type Match = {
   id: string
   round: number
+  bracket: string
   status: string
   score1: number | null
   score2: number | null
@@ -94,14 +95,30 @@ export default function ScoreboardClient({
     }
   }, [competitionId, format, refreshStandings])
 
-  // Kelompokkan match per round
-  const rounds = matches.reduce<Record<number, Match[]>>((acc, m) => {
-    ;(acc[m.round] = acc[m.round] ?? []).push(m)
+  // Kelompokkan match per (bracket, round) — nomor ronde tidak unik lintas bracket
+  // di double elimination (winners/losers/grand final bisa sama-sama ronde 1).
+  const bracketOrder = ['WINNERS', 'LOSERS', 'GRAND_FINAL']
+  const rounds = matches.reduce<Record<string, Match[]>>((acc, m) => {
+    const key = `${m.bracket}:${m.round}`
+    ;(acc[key] = acc[key] ?? []).push(m)
     return acc
   }, {})
-  const roundKeys = Object.keys(rounds)
-    .map(Number)
-    .sort((a, b) => a - b)
+  const roundKeys = Object.keys(rounds).sort((a, b) => {
+    const [bracketA, roundA] = a.split(':')
+    const [bracketB, roundB] = b.split(':')
+    if (bracketA !== bracketB)
+      return bracketOrder.indexOf(bracketA) - bracketOrder.indexOf(bracketB)
+    return Number(roundA) - Number(roundB)
+  })
+
+  const roundLabel = (key: string) => {
+    const [bracket, round] = key.split(':')
+    if (bracket === 'GRAND_FINAL') return round === '2' ? 'Grand Final (Reset)' : 'Grand Final'
+    const base = format === 'SINGLE_ELIMINATION' ? `Babak ${round}` : `Ronde ${round}`
+    return format === 'DOUBLE_ELIMINATION'
+      ? `${base} — ${bracket === 'WINNERS' ? 'Winners' : 'Losers'}`
+      : base
+  }
 
   // Babak aktif (ada match IN_PROGRESS atau round terbesar)
   const activeRound =
@@ -197,7 +214,7 @@ export default function ScoreboardClient({
                       r === activeRound ? 'bg-white text-gray-900' : 'bg-gray-800 text-gray-400'
                     } ${hasLive ? 'ring-2 ring-green-500' : ''}`}
                   >
-                    {format === 'SINGLE_ELIMINATION' ? `Babak ${r}` : `Ronde ${r}`}
+                    {roundLabel(r)}
                     {hasLive && <span className="ml-1 text-green-400">●</span>}
                   </span>
                 )
@@ -208,7 +225,7 @@ export default function ScoreboardClient({
           {activeRound !== undefined && (
             <div className="space-y-3">
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">
-                {format === 'SINGLE_ELIMINATION' ? `Babak ${activeRound}` : `Ronde ${activeRound}`}
+                {roundLabel(activeRound)}
               </h2>
               {(rounds[activeRound] ?? []).map((m) => {
                 const p1Win = Boolean(m.winnerId) && pName(m.winner) === pName(m.participant1)

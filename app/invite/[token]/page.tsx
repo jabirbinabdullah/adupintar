@@ -30,6 +30,7 @@ export default async function InvitePage(props: { params: Promise<{ token: strin
     SINGLE_ELIMINATION: 'Sistem Gugur',
     ROUND_ROBIN: 'Round Robin',
     HYBRID: 'Hybrid',
+    DOUBLE_ELIMINATION: 'Double Elimination',
   }
 
   return (

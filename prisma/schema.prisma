@@ -671,6 +671,7 @@ enum CompetitionFormat {
   SINGLE_ELIMINATION
   ROUND_ROBIN
   HYBRID
+  DOUBLE_ELIMINATION
 }
 
 enum CompetitionStatus {
@@ -796,15 +797,23 @@ enum MatchStatus {
   FINISHED
 }
 
+// Hanya relevan untuk CompetitionFormat.DOUBLE_ELIMINATION — format lain selalu WINNERS.
+enum MatchBracket {
+  WINNERS
+  LOSERS
+  GRAND_FINAL
+}
+
 model Match {
-  id          String      @id @default(cuid())
+  id          String       @id @default(cuid())
   round       Int
-  status      MatchStatus @default(PENDING)
+  bracket     MatchBracket @default(WINNERS)
+  status      MatchStatus  @default(PENDING)
   score1      Int?
   score2      Int?
   quizRoomId  String?
   scheduledAt DateTime?
-  createdAt   DateTime    @default(now())
+  createdAt   DateTime     @default(now())
 
   competitionId String
   competition   Competition @relation(fields: [competitionId], references: [id])
@@ -818,7 +827,7 @@ model Match {
   winnerId String?
   winner   Registration? @relation("Winner", fields: [winnerId], references: [id])
 
-  @@unique([participant1Id, participant2Id, competitionId, round])
+  @@unique([participant1Id, participant2Id, competitionId, round, bracket])
 }
 
 // ─── Asesmen / Ujian (Fase 2, Milestone 1 — mode async individual) ───────────

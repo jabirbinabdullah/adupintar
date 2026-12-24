@@ -6,6 +6,7 @@ import { canManageCompetition } from '@/lib/competitionAccess'
 import type { Registration } from '@prisma/client'
 import { createNotifications } from '@/lib/notifications'
 import type { NextApiResponseServerIO } from '../../socket'
+import { seedDoubleEliminationBracket } from '@/lib/doubleElimination'
 
 function shuffle<T>(array: T[]): T[] {
   const result = [...array]
@@ -92,6 +93,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       await prisma.$transaction([
         prisma.leagueStanding.createMany({ data: standings }),
         prisma.match.createMany({ data: matches }),
+        prisma.competition.update({
+          where: { id: competition.id },
+          data: { status: 'IN_PROGRESS' },
+        }),
+      ])
+    } else if (competition.format === 'DOUBLE_ELIMINATION') {
+      if (competition.registrations.length < 2) {
+        return res.status(400).json({ error: 'Double elimination membutuhkan minimal 2 peserta' })
+      }
+      const bracketMatches = seedDoubleEliminationBracket(
+        competition.registrations.map((r) => r.id)
+      ).map((m) => ({ ...m, competitionId: competition.id }))
+
+      await prisma.$transaction([
+        prisma.match.createMany({ data: bracketMatches }),
         prisma.competition.update({
           where: { id: competition.id },
           data: { status: 'IN_PROGRESS' },

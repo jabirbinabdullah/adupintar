@@ -383,11 +383,39 @@ Kajian lanjutan yang secara eksplisit membedah pengalaman web vs mobile (Kahoot,
 
 Dua temuan riset relevan tapi sengaja tidak masuk Fase 8 (dicatat agar tidak hilang untuk evaluasi Fase 9+):
 
-- **Format turnamen lanjutan (Swiss/double-elimination) + fair-play/anti-cheat** — Challonge/Toornament menunjukkan format bracket lanjutan & auto-scheduling jadi pembeda platform kompetisi serius; deteksi tab-switch/focus-loss relevan untuk kompetisi berhadiah. Layak dievaluasi lagi mengingat Adu Pintar fokus ke kompetisi tim, bukan cuma kuis kasual.
-
-  > **Catatan (13 Agu 2026):** Riset benchmarking lanjutan menemukan Challonge dan Toornament — pemain besar di kategori tournament tool — sama-sama lemah di pengelolaan bracket dari HP (mobile-first admin tooling), bukan di format itu sendiri. Ini celah kompetitif yang lebih realistis diisi lebih dulu dibanding Swiss/double-elimination, kalau item ini dievaluasi ulang di Fase 9+.
-
 - **i18n / multi-bahasa** — ditunda karena target pasar masih domestik Indonesia; investasi arsitektur (routing, konten DB) baru sepadan kalau ada rencana ekspansi regional.
+
+  > **Catatan (24 Des 2026):** Item "Format turnamen lanjutan (Swiss/double-elimination) + fair-play/anti-cheat" yang sebelumnya ada di sini dipromosikan jadi sprint aktif — lihat [Fase 9](#fase-9--format-turnamen-lanjutan--fair-play).
+
+---
+
+## Fase 9 — Format Turnamen Lanjutan & Fair-Play
+
+**Tujuan:** Promosikan item "Format turnamen lanjutan (Swiss/double-elimination) + fair-play/anti-cheat" dari daftar "Dipertimbangkan, Belum Diprioritaskan" (riset benchmarking 13 Agu 2026) jadi sprint aktif. Dikerjakan sebagai 2 sprint terpisah untuk format bracket, plus sprint anti-cheat terpisah untuk kompetisi tipe QUIZ.
+
+### 9.1 Format Double-Elimination
+
+- [x] Algoritma bracket murni (tanpa Prisma) di `lib/doubleElimination.ts` — winners bracket, losers bracket (model simplifikasi: tiap ronde losers bracket menggabungkan sisa pemenang ronde losers sebelumnya dengan pecundang baru winners bracket ronde yang sama, dipasangkan berurutan — bukan seeding minor/major round tradisional esports), grand final dengan bracket reset
+- [x] Migrasi Prisma: enum `CompetitionFormat.DOUBLE_ELIMINATION`, enum `MatchBracket` (`WINNERS`/`LOSERS`/`GRAND_FINAL`), kolom `Match.bracket` (default `WINNERS`, aman untuk format lama), unique constraint `[participant1Id, participant2Id, competitionId, round, bracket]`
+- [x] Sambungkan ke `start.ts` (seeding ronde 1) dan `matches/[matchId].ts` (regenerasi bracket tiap match selesai, idempotent)
+- [x] UI: pilihan format baru di form buat kompetisi, label di `CompetitionCard`/profil/invite/`StatusBadge`, dan label bagian bracket (Winners/Losers/Grand Final) di daftar match, live view, scoreboard, serta export Excel (kolom "Babak/Ronde" + juara akhir dari grand final, bukan sekadar ronde dengan nomor terbesar)
+- [x] Test unit (`tests/unit/doubleElimination.test.ts`) — konvergensi 2–16 peserta, invariant "tereliminasi = tepat 2 kekalahan", bracket reset, idempotensi — dan integration test `start.ts`/`matches/[matchId].ts`
+
+**Status:** ✅ Selesai (24 Des 2026).
+
+### 9.2 Format Swiss
+
+- [ ] Sprint terpisah, belum dimulai — menyusul setelah 9.1 selesai sesuai keputusan "dua sprint terpisah".
+
+**Status:** ⏳ Belum dimulai.
+
+### 9.3 Fair-Play / Anti-Cheat untuk Kompetisi QUIZ
+
+Lingkup disepakati (24 Des 2026): berlaku untuk semua kompetisi `CompetitionType.QUIZ` (bukan field "berhadiah" baru — tidak ada field prize di model `Competition`), log anti-cheat bisa dilihat admin **dan** ketua tim penyelenggara.
+
+- [ ] Belum dimulai — sprint terpisah setelah format bracket (9.1–9.2) selesai.
+
+**Status:** ⏳ Belum dimulai.
 
 ---
 
@@ -607,7 +635,9 @@ Fase 1 (Fondasi)  →  Fase 2 (Arsitektur)  →  Fase 3 (Fitur)  →  Fase 4 (Po
 Selesaikan Fase 1 sepenuhnya sebelum masuk Fase 2. Fase 3 bisa dikerjakan item per item tanpa urutan ketat.
 Fase 4–6 bisa dikerjakan per item sesuai prioritas. Fase 7 (7.1–7.2) sudah selesai; 7.3 (monetisasi) direvisi
 di Fase 8.4. Fase 8 (8.1–8.3, 8.5–8.6) bisa dikerjakan item per item; 8.4 (langganan)
-sudah selesai, sisanya entry fee Midtrans yang ditunda.
+sudah selesai, sisanya entry fee Midtrans yang ditunda. Fase 9 (promosi dari "Dipertimbangkan, Belum
+Diprioritaskan"): 9.1 (double-elimination) selesai; 9.2 (Swiss) dan 9.3 (anti-cheat QUIZ) sprint terpisah,
+belum dimulai.
 
 ---
 
@@ -650,3 +680,6 @@ sudah selesai, sisanya entry fee Midtrans yang ditunda.
 | —    | **Sekolah** Fase 2 M2 Slice A — Perkuat Mesin Live      | ✅ Selesai (8 Sep 2026)                                 |
 | —    | **Sekolah** Fase 2 M2 Slice B — Live ke Assessment      | ✅ Selesai (10 Sep 2026)                                |
 | —    | **Sekolah** Fase 2 M1 (susulan) — Grading Isian Singkat | ✅ Selesai (23 Des 2026)                                |
+| 9    | Format turnamen double-elimination                      | ✅ Selesai (24 Des 2026)                                |
+| 9    | Format turnamen Swiss                                   | ⏳ Belum dimulai                                        |
+| 9    | Fair-play / anti-cheat kompetisi QUIZ                   | ⏳ Belum dimulai                                        |

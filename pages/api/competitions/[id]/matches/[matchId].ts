@@ -8,6 +8,7 @@ import type { NextApiResponseServerIO } from '../../../socket'
 import { createNotifications } from '@/lib/notifications'
 import { recordActivity } from '@/lib/activity'
 import { publicMatchInclude } from '@/lib/publicParticipant'
+import { advanceDoubleElimination } from '@/lib/doubleElimination'
 
 // Kalkulasi ulang standing round robin setelah match selesai
 async function updateRoundRobinStanding(
@@ -141,6 +142,36 @@ async function advanceSingleEliminationBracket(competitionId: string, currentRou
   await prisma.match.createMany({ data: nextMatches })
 }
 
+// Regenerasi bracket double elimination (winners/losers/grand final) via lib/doubleElimination.ts
+async function advanceDoubleEliminationBracket(competitionId: string) {
+  const existing = await prisma.match.findMany({
+    where: { competitionId },
+    select: {
+      round: true,
+      bracket: true,
+      participant1Id: true,
+      participant2Id: true,
+      winnerId: true,
+      status: true,
+    },
+  })
+
+  const { newMatches, tournamentFinished } = advanceDoubleElimination(existing)
+
+  if (newMatches.length > 0) {
+    await prisma.match.createMany({
+      data: newMatches.map((m) => ({ ...m, competitionId })),
+    })
+  }
+
+  if (tournamentFinished) {
+    await prisma.competition.update({
+      where: { id: competitionId },
+      data: { status: 'FINISHED' },
+    })
+  }
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponseServerIO) {
   if (req.method !== 'PUT') {
     return res.status(405).json({ error: 'Method not allowed' })
@@ -203,8 +234,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
       updateData.scheduledAt = scheduledAt ? new Date(scheduledAt) : null
 
     if (status === 'FINISHED') {
-      if (match.competition.format === 'SINGLE_ELIMINATION' && !winnerId) {
-        return res.status(400).json({ error: 'Single elimination membutuhkan pemenang' })
+      if (
+        (match.competition.format === 'SINGLE_ELIMINATION' ||
+          match.competition.format === 'DOUBLE_ELIMINATION') &&
+        !winnerId
+      ) {
+        return res.status(400).json({ error: 'Format eliminasi membutuhkan pemenang' })
       }
       if (winnerId !== undefined) updateData.winnerId = winnerId
     }
@@ -280,6 +315,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponseS
     // Regenerasi bracket single elimination jika semua match round selesai
     if (status === 'FINISHED' && match.competition.format === 'SINGLE_ELIMINATION' && !isOverride) {
       await advanceSingleEliminationBracket(competitionId, match.round)
+    }
+
+    // Regenerasi bracket double elimination (winners/losers/grand final)
+    if (status === 'FINISHED' && match.competition.format === 'DOUBLE_ELIMINATION' && !isOverride) {
+      await advanceDoubleEliminationBracket(competitionId)
     }
 
     // Auto-finish round robin jika semua match selesai
