@@ -1,5 +1,6 @@
 {
   "framework": "nextjs",
+  "buildCommand": "npm run vercel-build",
   "regions": ["sin1"],
   "crons": [
     { "path": "/api/cron/streak-reminder", "schedule": "0 12 * * *" },

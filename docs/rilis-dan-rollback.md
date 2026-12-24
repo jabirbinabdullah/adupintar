@@ -34,9 +34,19 @@ Tag hanya dibuat dari commit di `master`. Tag yang sudah dikirim tidak diubah; b
 - Tulis migrasi yang kompatibel dengan kode lama: tambah kolom dulu (boleh kosong), baru hapus kolom di rilis berikutnya setelah kode tidak lagi memakainya.
 - Sebelum merilis versi yang berisi migrasi, pastikan ada cadangan atau titik pemulihan database di penyedia database (Neon).
 
-## Yang belum dipastikan
+## Migrasi database saat deploy
 
-- **Cara migrasi dijalankan di production.** Skrip `build` hanya `prisma generate && next build`. Skill `prisma-migrate` menyebut `prisma migrate deploy` perlu dijalankan saat deploy, tetapi belum tercatat di mana langkah itu dijalankan. Pemilik proyek perlu mengisi bagian ini setelah memeriksa pengaturan build di Vercel.
+Di Vercel, build command-nya `npm run vercel-build` (lihat `vercel.json`, yang mengalahkan pengaturan Build Command di dashboard):
+
+- **Production:** `prisma generate` → `prisma migrate deploy` → `next build`. Kalau migrasi gagal, build gagal dan deploy production yang lama tetap berjalan. Kalau `next build` yang gagal, migrasi **sudah terlanjur diterapkan**, jadi migrasi harus tetap cocok dengan kode lama.
+- **Preview:** migrasi tidak dijalankan.
+
+Pengaturan di Vercel:
+
+- "Enable access to System Environment Variables" harus aktif. Tanpa `VERCEL_ENV`, build sengaja gagal.
+- Isi `DATABASE_URL_UNPOOLED` (environment Production) dengan connection string Neon tanpa `-pooler`. Kalau kosong, migrasi memakai `DATABASE_URL`.
+
+Build lokal dan CI tetap `npm run build`, yang tidak menyentuh database.
 
 ## Jadwal cron
 
