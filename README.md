@@ -88,10 +88,18 @@ FACEBOOK_CLIENT_SECRET=...
 ### Kompetisi & Tim
 
 - Tiga jenis kompetisi: Individu, Tim, dan Kuis
-- Pendaftaran, jadwal match, dan klasemen liga
+- Format: gugur tunggal, gugur ganda (double elimination), round robin, hybrid, dan Swiss
+- Pendaftaran, undangan, jadwal match, dan klasemen
 - Chat real-time per kompetisi
 - Share hasil dengan OG image (Twitter/X + copy link)
 - Upload poster kompetisi (rasio 16:9, via Cloudinary)
+
+### Tim Penyelenggara & Langganan
+
+- Ketua tim membuat dan mengelola kompetisinya sendiri di `/team`
+- Tier gratis: 3 kompetisi per bulan kalender (WIB); tim berlangganan tanpa batas
+- Tim berlangganan mendapat branding dan satu sponsor per kompetisi, serta export lanjutan
+- Belum ada payment gateway: pembayaran diterima di luar aplikasi, lalu admin mengaktifkan paket di `/admin/subscriptions`
 
 ### Kuis Real-time (Live)
 
@@ -99,6 +107,7 @@ FACEBOOK_CLIENT_SECRET=...
 - Timer countdown client-side
 - Resolusi otomatis match kuis saat kuis selesai
 - Mode spectator — penonton bergabung tanpa ikut bermain (`/quiz/[quizId]/spectate`)
+- Fair-play untuk kompetisi tipe Kuis: pindah tab/jendela dan percobaan copy-paste selama match live terdeteksi
 
 ### Kuis Asinkron — Solo & Duel
 
@@ -122,6 +131,9 @@ FACEBOOK_CLIENT_SECRET=...
 
 - Hierarki Sekolah → Kelas, pembuatan tim otomatis dari roster kelas
 - Ujian/asesmen async (pretest, posttest, ujian harian/akhir semester) dengan timer server-enforced, anti-cheat (deteksi tab-switch/blur, blokir copy-paste), dan autosave
+- Sesi ujian live yang dipandu guru
+- Penilaian manual untuk soal Isian Singkat
+- Ekspor rekap nilai ke Excel dan PDF
 
 ### Autentikasi
 
@@ -142,7 +154,8 @@ FACEBOOK_CLIENT_SECRET=...
 - Metrik platform: user, kompetisi, match, pendaftaran
 - Grafik bar aktivitas 7 hari
 - Manajemen user: filter, ban/unban, reset password
-- Manajemen kompetisi
+- Manajemen kompetisi, sekolah & kelas, ujian, soal, paket kuis, dan kategori
+- Manajemen langganan tim (`/admin/subscriptions`)
 
 ### Notifikasi & PWA
 
@@ -156,6 +169,8 @@ app/                    # App Router — halaman UI
   page.tsx              # Homepage (hero, kompetisi, kuis, statistik)
   admin/                # Dashboard admin (kompetisi, soal, kuis, user, kategori)
   assessments/          # UI ujian/asesmen Sekolah
+  team/                 # Area ketua tim: kompetisi sendiri, kuota, branding
+  invite/[token]/       # Terima undangan
   competitions/[id]/    # Detail kompetisi + chat + live match + share + scoreboard
   duel/                 # Duel kuis asinkron 1v1
   solo/                 # Kuis solo/self-paced
@@ -173,7 +188,7 @@ pages/api/              # Pages Router — hanya API routes
   quizzes/                # Endpoint kuis solo & duel (attempts, answer)
   duels/                  # Endpoint duel 1v1
   gamification/           # Endpoint liga mingguan, achievement, streak wager
-  cron/                   # Endpoint terjadwal (Vercel Cron): reminder streak, finalisasi liga, ringkasan AI mingguan
+  cron/                   # Endpoint terjadwal (Vercel Cron atau systemd): reminder streak, finalisasi liga, ringkasan AI mingguan
   users/[userId]/         # Follow/unfollow, toggle AI insight
   feed.ts                 # Feed API
 lib/                    # Utilities & helpers
@@ -194,8 +209,9 @@ lib/                    # Utilities & helpers
   ai.ts                  # Client DeepSeek (generate soal, hint, ringkasan mingguan)
   recommendations.ts     # Rekomendasi latihan personal (rule-based)
 components/             # React components (termasuk components/skeletons untuk loading.tsx)
-tests/                  # 51 file, 439 test
+tests/                  # Tes API, unit, dan komponen (Vitest)
 prisma/                 # Schema + migrations
+deploy/linux/           # Skrip dan konfigurasi deploy ke server Linux
 ```
 
 ## Perintah Berguna
@@ -210,6 +226,11 @@ npx prisma migrate dev --name <nama>     # Buat migration baru
 npx prisma db seed                       # Isi database dengan data dummy (testing lokal)
 ```
 
+## Deploy
+
+- **Vercel:** build menjalankan `npm run vercel-build`; migrasi database otomatis hanya untuk build production. Lihat `docs/rilis-dan-rollback.md`.
+- **Server Linux:** PostgreSQL lokal, Redis tetap Upstash. Lihat `docs/deploy-linux.md`.
+
 ## Standar Pengembangan
 
 Proyek ini menerapkan beberapa best practices untuk menjaga kualitas kode:
@@ -222,5 +243,5 @@ Proyek ini menerapkan beberapa best practices untuk menjaga kualitas kode:
 ## Status Project
 
 - TypeScript: 0 error
-- Tests: 439 passed (51 file)
+- Tests: 717 passed (71 file), per 29 Desember 2026
 - Versi: 1.3.0 (lihat `CHANGELOG.md`; cara merilis dan kembali ke versi lama ada di `docs/rilis-dan-rollback.md`)
