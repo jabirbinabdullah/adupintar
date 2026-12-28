@@ -11,16 +11,16 @@ Dokumen ini berisi aturan dasar, arsitektur, dan konvensi proyek untuk agen AI y
 
 ## Arsitektur & Teknologi
 
-- **Framework:** Next.js 14 (Pages Router untuk API & Socket.io, App Router untuk UI).
+- **Framework:** Next.js 16 (Pages Router untuk API & Socket.io, App Router untuk UI).
 - **Database:** PostgreSQL via Prisma. Singleton instance ada di `@/lib/prisma`.
-- **Real-time:** Socket.io dengan Redis adapter (`@/lib/roomStore.ts`).
+- **Real-time:** Socket.io; state room kuis di Upstash Redis (`@/lib/roomStore.ts`).
 - **Validasi:** Selalu gunakan Zod untuk validasi input API (schema di `@/lib/schemas.ts`).
 
 ## Alur Kerja Git
 
-- **Branching:** Gunakan `main` untuk stable release, `develop` untuk integrasi fitur baru.
+- **Branching:** Branch utama `master`. Kerjakan di branch sendiri, masuk lewat PR.
 - **Commit Message:** Gunakan [Conventional Commits](https://www.conventionalcommits.org/). Contoh: `feat: tambah fitur kuis baru`, `fix: perbaiki bug chat`.
-- **Pull Request:** Selalu jalankan `npm run lint`, `npm run type-check`, dan `npm test` sebelum membuat PR.
+- **Pull Request:** Selalu jalankan `npm run lint`, `npm run type-check`, dan `npm test` sebelum membuat PR, atau seluruh gate: `scripts/ci-local.ps1`.
 
 ## Pengembangan API
 
