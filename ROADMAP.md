@@ -349,9 +349,13 @@ QuizUp tumbuh sampai 80 juta user tapi tutup karena bergantung ads-only tanpa la
 
 - [x] Tunda permintaan izin push notification sampai setelah momen bernilai (mis. user selesai kuis/kompetisi pertama), bukan langsung saat register — `components/EngagementPrompt.tsx`, dipasang di layar "selesai" (`app/quiz/[quizId]/page.tsx` untuk live, `app/solo/[quizId]/SoloRunner.tsx` untuk solo & duel karena duel reuse komponen ini). **Catatan audit (11 Okt 2026):** `PushNotificationToggle.tsx` dari 7.1 sebelumnya tidak pernah di-render di mana pun — checkbox `[x]` lama untuk "Toggle aktif/nonaktif di UI" tidak akurat; baru sekarang benar-benar tersambung ke UI.
 - [x] Prompt "add to home screen" yang muncul di momen bernilai (mis. setelah menang match pertama), bukan di landing page — `hooks/useInstallPrompt.ts` (singleton modul menangkap `beforeinstallprompt` sedini mungkin lewat `components/InstallPromptCapture.tsx` di root layout) + kartu di `EngagementPrompt.tsx` yang sama, muncul di layar "selesai" setelah push (kalau ada) dibereskan. Dismiss per jenis prompt disimpan di `sessionStorage` (bukan `localStorage`) supaya tidak mengganggu di setiap kuis selesai tapi tidak permanen menyembunyikannya.
-- [ ] Definisikan trigger eksplisit kapan strategi native dievaluasi ulang (mis. ambang user aktif mobile, atau kebutuhan opt-in push yang PWA tidak bisa penuhi) — melengkapi trigger teknis Socket.io yang sudah dicatat di [Keputusan Router](#keputusan-router)
+- [x] Definisikan trigger eksplisit kapan strategi native dievaluasi ulang (melengkapi trigger teknis Socket.io di [Keputusan Router](#keputusan-router)). Ditetapkan 29 Des 2026. Evaluasi ulang bila salah satu terpenuhi:
+  1. **Kebutuhan nyata:** ada fitur penting yang terbukti tidak bisa dilakukan PWA, atau sekolah/penyelenggara mensyaratkan aplikasi dari toko aplikasi.
+  2. **Angka:** minimal 1.000 pengguna aktif dalam 30 hari, **dan** kurang dari 20% di antaranya punya `PushSubscription`, pada dua pemeriksaan berturut-turut.
 
-**Status:** 🔄 Sebagian (11 Okt 2026), PR #44 — 2 dari 3 item selesai. Item ketiga adalah keputusan strategi (ambang/kriteria evaluasi ulang), bukan kode, dan belum diputuskan.
+  Diperiksa pemilik produk tiap tiga bulan. Pengguna aktif dihitung dari `Streak.lastActiveDate`, jadi hanya mencakup yang bermain kuis; jenis perangkat tidak dicatat. Terpenuhinya kriteria berarti dikaji ulang, bukan langsung membangun aplikasi native. Angka-angka ini pertimbangan awal, bukan hasil riset.
+
+**Status:** ✅ Selesai. Dua item pertama 11 Okt 2026 (PR #44); kriteria evaluasi ulang native ditetapkan 29 Des 2026.
 
 ### Dasar Riset Fase 8
 
