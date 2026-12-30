@@ -175,7 +175,7 @@ npx prisma generate                        # regenerate Prisma client
 
 ## CI Lokal dan Pemindaian Rahasia
 
-- Bukti "hijau" sebelum PR adalah `powershell -ExecutionPolicy Bypass -File scripts/ci-local.ps1` (Windows) atau `bash scripts/ci-local.sh` (Linux/macOS, termasuk sesi cloud). Workflow GitHub hanya dijalankan manual; gate lokal tetap menjadi acuan.
+- Bukti "hijau" sebelum PR adalah `powershell -ExecutionPolicy Bypass -File scripts/ci-local.ps1` (Windows) atau `bash scripts/ci-local.sh` (Linux/macOS, termasuk sesi cloud). Workflow GitHub berjalan pada setiap pull request ke `master` (bisa juga manual); bila job tidak bisa jalan, gate lokal menjadi acuan.
 - `.husky/pre-commit`, `scripts/ci-local.ps1`, dan `scripts/ci-local.sh` menjalankan gitleaks. Versi PowerShell butuh Docker Desktop menyala; hook pre-commit dan versi Bash memakai Docker bila daemon-nya berjalan, kalau tidak binary `gitleaks` native di `PATH`.
 - Salah deteksi yang sudah diperiksa: beri komentar `gitleaks:allow` di barisnya, atau catat fingerprint-nya di `.gitleaksignore` untuk temuan di riwayat lama. Jangan lewati hook dengan `--no-verify`.
 
