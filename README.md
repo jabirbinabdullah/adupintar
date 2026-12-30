@@ -237,7 +237,7 @@ Proyek ini menerapkan beberapa best practices untuk menjaga kualitas kode:
 
 1.  **Conventional Commits:** Gunakan format `tipe: deskripsi` (contoh: `feat: tambah kuis`, `fix: perbaiki bug`).
 2.  **Linting & Formatting:** Dijalankan otomatis saat commit via `husky` dan `lint-staged`.
-3.  **Automated Testing:** Sebelum PR, jalankan gate lokal `scripts/ci-local.ps1` (install, Prettier, lint, type-check, security audit, tests, dan pemindaian rahasia dengan gitleaks). Workflow GitHub Actions hanya berjalan manual (`workflow_dispatch`) agar tidak memakai kuota.
+3.  **Automated Testing:** Sebelum PR, jalankan gate lokal `scripts/ci-local.ps1` (install, Prettier, lint, type-check, security audit, tests, dan pemindaian rahasia dengan gitleaks). Workflow GitHub Actions berjalan otomatis pada setiap pull request ke `master`, dan bisa juga dijalankan manual.
 4.  **AI-Ready:** Gunakan dokumen `GEMINI.md` sebagai panduan bagi agen AI.
 
 ## Status Project
